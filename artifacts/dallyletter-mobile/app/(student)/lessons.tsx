@@ -10,9 +10,10 @@ import AuthenticatedMediaPreview from "@/components/AuthenticatedMediaPreview";
 import { saveOfflineMediaForAccount } from "@/components/OfflineMediaDownload";
 import { useAuth } from "@/contexts/AuthContext";
 import { putOfflineLearningRecord } from "@/components/OfflineLearningStore";
-import { OFFLINE_LEARNING_RETENTION_MS } from "@/components/OfflineLearningStoreCore";
+import { OFFLINE_LEARNING_RETENTION_MS as OFFLINE_LEARNING_RETENTION_POLICY_MS } from "@/components/OfflineLearningStoreCore";
 import { useEffect, useState } from "react";
 
+const OFFLINE_LEARNING_RETENTION_MS = OFFLINE_LEARNING_RETENTION_POLICY_MS;
 const LESSON_CACHE_KEY = "dallyletter_cached_lessons_v1";
 const typeIcon: Record<string, any> = { video: "play-circle", image: "image", audio: "headphones", notes: "file-text", mixed: "layers" };
 const typeColor: Record<string, string> = { video: "#8b5cf6", image: "#3b82f6", audio: "#10b981", notes: "#f59e0b", mixed: "#ef4444" };
