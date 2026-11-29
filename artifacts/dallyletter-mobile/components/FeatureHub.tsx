@@ -13,8 +13,8 @@ import * as Linking from "expo-linking";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, AppState, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { enqueueSubmission, listQueuedSubmissions, removeQueuedSubmission, updateQueuedSubmission, type QueuedSubmission } from "@/components/QueuedSubmissionStore";
-import { createSubmissionIdempotencyKey } from "@/components/QueuedSubmissionStoreCore";
+import { enqueueSubmission, listQueuedSubmissions, removeQueuedSubmission, updateQueuedSubmission, markQueuedSubmissionNeedsAttention, type QueuedSubmission } from "@/components/QueuedSubmissionStore";
+import { createSubmissionIdempotencyKey, isQueuedSubmissionExpired } from "@/components/QueuedSubmissionStoreCore";
 import { listOfflineLearningRecords, putOfflineLearningRecord, removeOfflineLearningRecord } from "@/components/OfflineLearningStore";
 import { uploadFileResumably } from "@/components/ResumableUpload";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -320,6 +320,11 @@ export default function FeatureHub() {
     try {
       const pending = await listQueuedSubmissions(user.id);
       for (const item of pending) {
+        if (item.needsAttention) continue;
+        if (isQueuedSubmissionExpired(item)) {
+          await markQueuedSubmissionNeedsAttention(user.id,item.id,"This saved submission is older than 90 days. Review the saved draft and submit it again manually.");
+          continue;
+        }
         try {
           if (item.kind === "exercise") {
             const current = await request(`/api/exercises/${item.targetId}/result`).catch(() => null);
