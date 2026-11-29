@@ -118,6 +118,7 @@ router.post("/sessions/:id/complete", requireAuth, async (req, res): Promise<voi
   if (!id) { res.status(400).json({ error: "Invalid upload session." }); return; }
   const client = await pool.connect();
   let tempPath: string | null = null;
+  let persistedStorageKey: string | null = null;
   try {
     await client.query("BEGIN");
     const result = await client.query("SELECT * FROM resumable_upload_sessions WHERE id=$1 AND user_id=$2 AND expires_at>now() FOR UPDATE", [id, req.currentUser!.id]);
@@ -143,6 +144,7 @@ router.post("/sessions/:id/complete", requireAuth, async (req, res): Promise<voi
     await writeFile(tempPath, Buffer.alloc(0));
     for (const chunk of chunks.rows) await appendFile(tempPath, Buffer.from(chunk.data));
     await persistUploadedMedia(storageKey, session.mime_type, tempPath);
+    persistedStorageKey = storageKey;
     tempPath = null;
     const mediaUrl = "/api/lessons/media/" + storageKey + "?type=" + encodeURIComponent(session.mime_type);
     await client.query("UPDATE resumable_upload_sessions SET status='complete',storage_key=$3,media_url=$4,completed_at=now() WHERE id=$1 AND user_id=$2", [id, req.currentUser!.id, storageKey, mediaUrl]);
@@ -151,6 +153,7 @@ router.post("/sessions/:id/complete", requireAuth, async (req, res): Promise<voi
     res.status(201).json({ storageKey, fileName: session.file_name, mimeType: session.mime_type, size: totalBytes, mediaUrl });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
+    if (persistedStorageKey) await removeStoredMedia(persistedStorageKey).catch(() => undefined);
     if (tempPath) await unlink(tempPath).catch(() => undefined);
     res.status(503).json({ error: error instanceof Error ? error.message : "Could not finalize upload. Resume with the same session." });
   } finally {
