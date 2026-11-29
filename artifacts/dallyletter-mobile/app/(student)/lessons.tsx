@@ -10,7 +10,7 @@ import AuthenticatedMediaPreview from "@/components/AuthenticatedMediaPreview";
 import { saveOfflineMediaForAccount } from "@/components/OfflineMediaDownload";
 import { useAuth } from "@/contexts/AuthContext";
 import { putOfflineLearningRecord } from "@/components/OfflineLearningStore";
-import { OFFLINE_LEARNING_RETENTION_MS } from "@/components/OfflineLearningStoreCore";
+import { OFFLINE_LEARNING_RETENTION_MS as OFFLINE_LEARNING_RETENTION_POLICY_MS } from "@/components/OfflineLearningStoreCore";
 import { useEffect, useState } from "react";
 
 const LESSON_CACHE_KEY = "dallyletter_cached_lessons_v1";
@@ -149,7 +149,7 @@ export default function StudentLessons() {
           if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
             const fresh = Object.fromEntries(Object.entries(parsed).filter(([, value]: [string, any]) => {
               const savedAt = Number(value && typeof value === "object" ? value.savedAt : 0);
-              return Number.isFinite(savedAt) && savedAt > 0 && Date.now() - savedAt <= OFFLINE_LEARNING_RETENTION_MS;
+              return Number.isFinite(savedAt) && savedAt > 0 && Date.now() - savedAt <= OFFLINE_LEARNING_RETENTION_POLICY_MS;
             }));
             setSavedBundles(fresh);
             setSavedForOffline(Object.fromEntries(Object.entries(fresh).map(([id, value]: [string, any]) => [id, Number(value.savedAt)])));
@@ -172,7 +172,7 @@ export default function StudentLessons() {
     if (!lessonCacheKey) { setCacheReady(true); return () => { active = false; }; }
     Promise.all([AsyncStorage.getItem(lessonCacheKey), AsyncStorage.getItem(lessonCacheKey + "_saved_at")]).then(async ([raw, savedAtRaw]) => {
       const savedAt = Number(savedAtRaw || 0);
-      if (active && raw && Number.isFinite(savedAt) && savedAt > 0 && Date.now() - savedAt <= OFFLINE_LEARNING_RETENTION_MS) {
+      if (active && raw && Number.isFinite(savedAt) && savedAt > 0 && Date.now() - savedAt <= OFFLINE_LEARNING_RETENTION_POLICY_MS) {
         try { setCachedLessons(JSON.parse(raw)); } catch { /* Ignore corrupt cache and keep network results usable. */ }
       } else if (active && (raw || savedAtRaw)) {
         await AsyncStorage.multiRemove([lessonCacheKey, lessonCacheKey + "_saved_at"]).catch(() => undefined);
