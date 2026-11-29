@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, AppState, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { enqueueSubmission, listQueuedSubmissions, removeQueuedSubmission, updateQueuedSubmission, markQueuedSubmissionNeedsAttention, type QueuedSubmission } from "@/components/QueuedSubmissionStore";
 import { createSubmissionIdempotencyKey, isQueuedSubmissionExpired } from "@/components/QueuedSubmissionStoreCore";
+import { OFFLINE_LEARNING_RETENTION_MS as OFFLINE_LEARNING_RETENTION_POLICY_MS } from "@/components/OfflineLearningStoreCore";
 import { listOfflineLearningRecords, putOfflineLearningRecord, removeOfflineLearningRecord } from "@/components/OfflineLearningStore";
 import { uploadFileResumably } from "@/components/ResumableUpload";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -30,7 +31,6 @@ import CloudStorageManager from "@/components/CloudStorageManager";
 
 type Section = "cloud" | "assignments" | "exercises" | "polls" | "notifications" | "groups" | "messages" | "payments" | "achievements" | "prefect" | "reports" | "audit";
 type Row = Record<string, any> & { id: number; title?: string; name?: string };
-const OFFLINE_LEARNING_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
 function stableValue(value: any): string {
   if (value === undefined) return "undefined";
@@ -509,7 +509,7 @@ export default function FeatureHub() {
           const bundleRaw = await AsyncStorage.getItem(bundleKey).catch(() => null);
           try {
             const bundles = bundleRaw ? JSON.parse(bundleRaw) : {};
-            const freshBundles = Object.values(bundles).filter((bundle: any) => Number(bundle?.accountId) === Number(user.id) && bundle?.role === role && Number(bundle?.savedAt) > 0 && Date.now() - Number(bundle.savedAt) <= OFFLINE_LEARNING_RETENTION_MS);
+            const freshBundles = Object.values(bundles).filter((bundle: any) => Number(bundle?.accountId) === Number(user.id) && bundle?.role === role && Number(bundle?.savedAt) > 0 && Date.now() - Number(bundle.savedAt) <= OFFLINE_LEARNING_RETENTION_POLICY_MS);
             const savedRows = freshBundles.flatMap((bundle: any) => Array.isArray(bundle?.[target]) ? bundle[target] : []);
             const merged = new Map<string, any>();
             [...savedRows, ...loadedRows].forEach(item => { if (item?.id != null) merged.set(String(item.id), item); });
@@ -523,7 +523,7 @@ export default function FeatureHub() {
       if (cacheKey) {
         const [cached, savedAtRaw] = await Promise.all([AsyncStorage.getItem(cacheKey).catch(() => null), AsyncStorage.getItem(cacheKey + "_saved_at").catch(() => null)]);
         const savedAt = Number(savedAtRaw || 0);
-        if (cached && Number.isFinite(savedAt) && savedAt > 0 && Date.now() - savedAt <= OFFLINE_LEARNING_RETENTION_MS) {
+        if (cached && Number.isFinite(savedAt) && savedAt > 0 && Date.now() - savedAt <= OFFLINE_LEARNING_RETENTION_POLICY_MS) {
           try {
             const saved = JSON.parse(cached);
             if (Array.isArray(saved)) {
@@ -578,7 +578,7 @@ export default function FeatureHub() {
             const registry = raw ? JSON.parse(raw) : {};
             const itemKey = section + ":" + String(row.id);
             const entry = registry[itemKey];
-            if (entry?.detail && Number(entry.accountId) === Number(user?.id) && entry.role === role && Number(entry.savedAt) > 0 && Date.now() - Number(entry.savedAt) <= OFFLINE_LEARNING_RETENTION_MS) {
+            if (entry?.detail && Number(entry.accountId) === Number(user?.id) && entry.role === role && Number(entry.savedAt) > 0 && Date.now() - Number(entry.savedAt) <= OFFLINE_LEARNING_RETENTION_POLICY_MS) {
               setDetail(entry.detail); restored = true;
             } else if (entry) {
               delete registry[itemKey];
@@ -592,7 +592,7 @@ export default function FeatureHub() {
             const registry = raw ? JSON.parse(raw) : {};
             const markedItemKey = "exercise:" + String(row.id);
             const marked = registry[markedItemKey];
-            if (marked?.result && Number(marked.savedAt) > 0 && Date.now() - Number(marked.savedAt) <= OFFLINE_LEARNING_RETENTION_MS) setExerciseResult(marked.result);
+            if (marked?.result && Number(marked.savedAt) > 0 && Date.now() - Number(marked.savedAt) <= OFFLINE_LEARNING_RETENTION_POLICY_MS) setExerciseResult(marked.result);
             else if (marked) { delete registry[markedItemKey]; await AsyncStorage.setItem(markedKey, JSON.stringify(registry)).catch(() => undefined); }
           } catch { /* Ignore corrupt marked-result snapshots. */ }
         }
