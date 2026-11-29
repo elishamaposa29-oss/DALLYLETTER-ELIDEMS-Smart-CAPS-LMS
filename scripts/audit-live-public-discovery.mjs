@@ -84,7 +84,7 @@ if (imageSitemapResult) {
     "https://raw.githubusercontent.com/elishamaposa29-oss/DALLYLETTER-ELIDEMS-Smart-CAPS-LMS/showcase-media/latest/prefect-dashboard.png",
     "https://raw.githubusercontent.com/elishamaposa29-oss/DALLYLETTER-ELIDEMS-Smart-CAPS-LMS/showcase-media/latest/teacher-dashboard.png",
   ]);
-  const sitemapImageUrls = [...imageSitemapResult.body.matchAll(/<image:loc>\\s*([^<]+)\\s*<\\/image:loc>/gi)].map((match) => match[1].trim());
+  const sitemapImageUrls = [...imageSitemapResult.body.matchAll(/<image:loc>\s*([^<]+)\s*<\/image:loc>/gi)].map((match) => match[1].trim());
   const externalImages = sitemapImageUrls.filter((url) => {
     try { return new URL(url).origin !== base.origin; } catch { return true; }
   });
