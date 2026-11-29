@@ -79,7 +79,7 @@ export async function persistUploadedMedia(storageKey: string, mimeType: string,
   let reserved = false;
   let stored: "object-storage" | "database" | null = null;
   const cloudStorageKey = "media/" + storageKey;
-  let lockClient: { query: (...args: any[]) => Promise<any>; release: () => void } | null = null;
+  let lockClient: { query: (text: string, values?: unknown[]) => Promise<unknown>; release: () => void } | null = null;
   try {
     if (owner) {
       if (!Number.isSafeInteger(owner.userId) || owner.userId <= 0 || !isCloudStorageCategory(owner.category)) throw new Error("Invalid cloud media owner or category");
