@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { enqueueSubmission, listQueuedSubmissions, removeQueuedSubmission, updateQueuedSubmission, type QueueStorage } from "../../dallyletter-mobile/components/QueuedSubmissionStoreCore.js";
-import { listOfflineLearningRecords, putOfflineLearningRecord, pruneOfflineLearningRecords } from "../../dallyletter-mobile/components/OfflineLearningStoreCore.js";
+import { listOfflineLearningRecords, putOfflineLearningRecord, pruneOfflineLearningRecords, isOfflineLearnerRole, isOfflineLearningQueryKey } from "../../dallyletter-mobile/components/OfflineLearningStoreCore.js";
 import { contiguousUploadOffset, uploadIsComplete, validateUploadChunk } from "../src/lib/resumable-upload-core.js";
 import { classifyIdempotencyRecord, hashIdempotentRequest, isValidIdempotencyKey } from "../src/lib/idempotency-core.js";
 import { CLOUD_STORAGE_QUOTA_BYTES, isCloudStorageCategory, safeCloudFileName } from "../src/lib/cloud-storage-core.js";
@@ -74,6 +74,24 @@ test("malformed stored data fails closed to an empty queue", async () => {
   const storage = new MemoryStorage();
   storage.values.set("dallyletter_pending_submissions_v1_user_11", "{not-json");
   assert.deepEqual(await listQueuedSubmissions(storage, 11), []);
+});
+
+test("only learner roles may persist the offline query cache", () => {
+  assert.equal(isOfflineLearnerRole("student"), true);
+  assert.equal(isOfflineLearnerRole("prefect"), true);
+  assert.equal(isOfflineLearnerRole("teacher"), false);
+  assert.equal(isOfflineLearnerRole("owner"), false);
+  assert.equal(isOfflineLearnerRole("admin"), false);
+  assert.equal(isOfflineLearnerRole("manager"), false);
+});
+
+test("offline query cache allowlist excludes chat, finance, identity and privileged endpoints", () => {
+  for (const key of [["/api/lessons"], ["/api/lessons/12"], ["/api/exercises/lessons/12/exercises"], ["/api/assignments"], ["/api/assignments/12"], ["/api/polls/12"], ["/api/classes"]]) {
+    assert.equal(isOfflineLearningQueryKey(key), true, String(key[0]) + " should be cacheable learning content");
+  }
+  for (const key of [["/api/messages"], ["/api/notifications"], ["/api/payments"], ["/api/users/me"], ["/api/academic-records"], ["/api/dashboard"], ["/api/assignments/12/submissions"], ["/api/exercises/12/result"], ["https://example.test/api/lessons"]]) {
+    assert.equal(isOfflineLearningQueryKey(key), false, String(key[0]) + " must not be persisted");
+  }
 });
 
 test("offline learning records are isolated by account and retained for at least 90 days", async () => {
