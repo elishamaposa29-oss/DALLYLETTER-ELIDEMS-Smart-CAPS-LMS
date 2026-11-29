@@ -79,7 +79,7 @@ export async function persistUploadedMedia(storageKey: string, mimeType: string,
   let reserved = false;
   let stored: "object-storage" | "database" | null = null;
   const cloudStorageKey = "media/" + storageKey;
-  let lockClient: Awaited<ReturnType<typeof pool.connect>> | null = null;
+  let lockClient: import("pg").PoolClient | null = null;
   try {
     if (owner) {
       if (!Number.isSafeInteger(owner.userId) || owner.userId <= 0 || !isCloudStorageCategory(owner.category)) throw new Error("Invalid cloud media owner or category");
@@ -170,8 +170,9 @@ export async function persistUploadedMedia(storageKey: string, mimeType: string,
     throw error;
   } finally {
     if (lockClient) {
-      await lockClient.query("SELECT pg_advisory_unlock(hashtext('dallyletter-cloud-media'),hashtext($1))", [storageKey]).catch(() => undefined);
-      lockClient.release();
+      const client = lockClient;
+      await client.query("SELECT pg_advisory_unlock(hashtext('dallyletter-cloud-media'),hashtext($1))", [storageKey]).catch(() => undefined);
+      client.release();
     }
   }
 }
