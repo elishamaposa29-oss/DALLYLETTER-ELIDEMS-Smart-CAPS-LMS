@@ -121,9 +121,9 @@ export async function persistUploadedMedia(storageKey: string, mimeType: string,
         if (owner) await putCloudObject(cloudStorageKey, mimeType, localPath);
         else await putObject(storageKey, mimeType, localPath);
         stored = "object-storage";
-      } catch (error) {
-        if (owner) throw error;
-        // Preserve the existing small-file PostgreSQL fallback for legacy media.
+      } catch {
+        // Provider outages must not strand small owner-scoped uploads. The
+        // PostgreSQL path below keeps the same quota reservation and ledger.
       }
     }
 
