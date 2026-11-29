@@ -255,34 +255,33 @@ export async function startRetentionCleanupScheduler(): Promise<void> {
   schedulerStarted = true;
   await ensureRetentionSchema();
   const tick = async (): Promise<void> => {
-    let client: Awaited<ReturnType<typeof pool.connect>> | null = null;
-    let locked = false;
     try {
-      // Connection acquisition is inside the guarded block: a transient pool
-      // outage must not become an unhandled rejection from the timer callback.
-      client = await pool.connect();
-      const lock = await client.query("SELECT pg_try_advisory_lock($1) AS locked", [RETENTION_CLEANUP_LOCK_ID]);
-      locked = Boolean(lock.rows[0]?.locked);
-      if (!locked) return;
-      const result = await client.query("SELECT enabled,categories,retention_days,interval_hours,next_run_at,updated_by FROM owner_retention_policies WHERE id=1");
-      const row = result.rows[0];
-      if (!row?.enabled || !row.next_run_at || new Date(row.next_run_at).getTime() > Date.now()) return;
-      const categories = validCategories(row.categories);
-      if (!categories.length) {
+      // Acquisition is guarded too: a transient pool outage must not become
+      // an unhandled rejection from the scheduler's timer callback.
+      const client = await pool.connect();
+      let locked = false;
+      try {
+        const lock = await client.query("SELECT pg_try_advisory_lock($1) AS locked", [RETENTION_CLEANUP_LOCK_ID]);
+        locked = Boolean(lock.rows[0]?.locked);
+        if (!locked) return;
+        const result = await client.query("SELECT enabled,categories,retention_days,interval_hours,next_run_at,updated_by FROM owner_retention_policies WHERE id=1");
+        const row = result.rows[0];
+        if (!row?.enabled || !row.next_run_at || new Date(row.next_run_at).getTime() > Date.now()) return;
+        const categories = validCategories(row.categories);
+        if (!categories.length) {
+          await client.query("UPDATE owner_retention_policies SET next_run_at=now()+make_interval(hours => interval_hours),last_run_at=now() WHERE id=1");
+          return;
+        }
         await client.query("UPDATE owner_retention_policies SET next_run_at=now()+make_interval(hours => interval_hours),last_run_at=now() WHERE id=1");
-        return;
+        await runRetentionCleanup({ triggerType: "scheduled", triggeredBy: Number(row.updated_by) || null, categories, retentionDays: Number(row.retention_days) });
+      } finally {
+        if (locked) await client.query("SELECT pg_advisory_unlock($1)", [RETENTION_CLEANUP_LOCK_ID]).catch(() => undefined);
+        client.release();
       }
-      await client.query("UPDATE owner_retention_policies SET next_run_at=now()+make_interval(hours => interval_hours),last_run_at=now() WHERE id=1");
-      await runRetentionCleanup({ triggerType: "scheduled", triggeredBy: Number(row.updated_by) || null, categories, retentionDays: Number(row.retention_days) });
     } catch (error) {
       // A failed run is recorded by runRetentionCleanup where possible. Pool
       // acquisition and scheduler failures are logged and retried next tick.
       console.error("[retention-cleanup] scheduler tick failed", error);
-    } finally {
-      if (client) {
-        if (locked) await client.query("SELECT pg_advisory_unlock($1)", [RETENTION_CLEANUP_LOCK_ID]).catch(() => undefined);
-        client.release();
-      }
     }
   };
   void tick();
