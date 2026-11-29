@@ -79,9 +79,36 @@ export async function persistUploadedMedia(storageKey: string, mimeType: string,
   let reserved = false;
   let stored: "object-storage" | "database" | null = null;
   const cloudStorageKey = "media/" + storageKey;
+  let lockClient: Awaited<ReturnType<typeof pool.connect>> | null = null;
   try {
     if (owner) {
       if (!Number.isSafeInteger(owner.userId) || owner.userId <= 0 || !isCloudStorageCategory(owner.category)) throw new Error("Invalid cloud media owner or category");
+      // Serialize retries for the same storage key. Without this lock, a second
+      // completion could overwrite/delete the first object's bytes after its
+      // quota ledger row has already committed.
+      lockClient = await pool.connect();
+      await lockClient.query("SELECT pg_advisory_lock(hashtext('dallyletter-cloud-media'),hashtext($1))", [storageKey]);
+      const hash = createHash("sha256");
+      for await (const part of createReadStream(localPath)) hash.update(part);
+      const checksum = hash.digest("hex");
+      const existing = await pool.query(
+        "SELECT user_id,mime_type,size_bytes,checksum_sha256 FROM user_cloud_objects WHERE storage_key=$1 LIMIT 1",
+        [cloudStorageKey],
+      );
+      if (existing.rows[0]) {
+        const row = existing.rows[0];
+        if (Number(row.user_id) !== owner.userId || String(row.mime_type) !== mimeType ||
+            Number(row.size_bytes) !== fileStats.size || String(row.checksum_sha256 || "") !== checksum) {
+          throw new Error("MEDIA_STORAGE_KEY_CONFLICT: This storage key is already registered to different content or another account.");
+        }
+        const chunks = await pool.query("SELECT 1 FROM media_object_chunks WHERE storage_key=$1 LIMIT 1", [storageKey]);
+        if (!chunks.rows.length && !isObjectStorageConfigured()) {
+          throw new Error("MEDIA_STORAGE_PROVIDER_UNAVAILABLE: The registered cloud object cannot currently be reached.");
+        }
+        await unlink(localPath).catch(() => undefined);
+        return chunks.rows.length ? "database" : "object-storage";
+      }
+
       await pool.query("INSERT INTO user_cloud_storage(user_id,quota_bytes,used_bytes) VALUES($1,$2,0) ON CONFLICT(user_id) DO NOTHING", [owner.userId, CLOUD_STORAGE_QUOTA_BYTES]);
       const reservation = await pool.query("UPDATE user_cloud_storage SET used_bytes=used_bytes+$2,updated_at=now() WHERE user_id=$1 AND used_bytes+$2<=quota_bytes RETURNING user_id", [owner.userId, fileStats.size]);
       if (!reservation.rows[0]) throw new Error("CLOUD_QUOTA_EXCEEDED: Your 10 GiB cloud storage allowance is full.");
@@ -140,6 +167,11 @@ export async function persistUploadedMedia(storageKey: string, mimeType: string,
     if (owner && reserved) await pool.query("UPDATE user_cloud_storage SET used_bytes=GREATEST(0,used_bytes-$2),updated_at=now() WHERE user_id=$1", [owner.userId, fileStats.size]).catch(() => undefined);
     await unlink(localPath).catch(() => undefined);
     throw error;
+  } finally {
+    if (lockClient) {
+      await lockClient.query("SELECT pg_advisory_unlock(hashtext('dallyletter-cloud-media'),hashtext($1))", [storageKey]).catch(() => undefined);
+      lockClient.release();
+    }
   }
 }
 
