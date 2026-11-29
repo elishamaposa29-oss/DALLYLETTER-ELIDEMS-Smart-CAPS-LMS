@@ -22,11 +22,18 @@ for (const contract of [
   "DALLYLETTER_OFFLINE_SUBMISSION_RESULT",
   "DALLYLETTER_OFFLINE_SUBMISSION_QUEUED",
   "offlineScope(a,userId)",
-  "messages)$/i.test(u.pathname)",
+  "assignments(?:\\/\\d+)?|polls",
+  "API_CACHE_MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000",
+  "![401,403,408,409,429].includes(r.status)",
+  "r.status>=500",
 ]) assert.ok(source.includes(contract), `Missing offline service-worker contract: ${contract}`);
 
 const entryStart = source.indexOf("const entry={id:key,idempotencyKey:key");
 const entryEnd = source.indexOf(";", entryStart);
 const entry = source.slice(entryStart, entryEnd);
 assert.ok(entryStart >= 0 && !entry.includes("authorization"), "Bearer credentials must never be persisted in the offline outbox.");
+const routePolicy = source.match(/const learnerReadRoutes = (\/\^.*?\/i);/)?.[1] || "";
+assert.ok(routePolicy && !/(?:messages|notifications|profile-connections|academic-records|attendance|dashboard|users|payments)/i.test(routePolicy), "only the explicit learning-content allowlist may be persisted by the service worker");
+assert.ok(source.includes("if(r.ok){") && source.includes("retryable:true") && source.includes("needsAttention:true"), "offline replay must acknowledge only successful server responses and preserve retryable work");
+
 console.log("OFFLINE_SERVICE_WORKER: PASS — syntax, account scoping, bounded outbox, drafts and idempotent replay.");
