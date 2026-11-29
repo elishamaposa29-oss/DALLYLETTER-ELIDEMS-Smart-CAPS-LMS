@@ -131,6 +131,32 @@ test("PostgreSQL quota reservation rejects overflow without consuming the ticket
   await pool.query("UPDATE public.user_cloud_storage SET quota_bytes=10737418240 WHERE user_id=$1", [userA]);
 });
 
+test("an expired verified upload ticket cannot be consumed or charged to quota", async () => {
+  const ticket = await issueMediaUploadTicket({
+    userId: userA, routeKey: "test.expired", targetType: "draft",
+    targetId: "expired-upload", mimeType: "application/pdf", maxBytes: 1024,
+  });
+  storageKeys.push(ticket.storageKey);
+  await markMediaUploadVerified({
+    ticket: ticket.ticket, userId: userA, routeKey: "test.expired",
+    targetType: "draft", targetId: "expired-upload", mimeType: "application/pdf",
+    size: 100, sha256: "f".repeat(64),
+  });
+  await pool.query("UPDATE media_upload_tickets SET expires_at=now()-interval '1 minute' WHERE id=$1", [ticket.ticketId]);
+  const quotaBefore = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+  const usedBefore = Number(quotaBefore.rows[0]?.used_bytes ?? 0);
+  await assert.rejects(consumeMediaUploadTicket({
+    ticket: ticket.ticket, userId: userA, routeKey: "test.expired",
+    targetType: "draft", targetId: "expired-upload", mimeType: "application/pdf",
+  }), /expired/i);
+  const state = await pool.query("SELECT status FROM media_upload_tickets WHERE id=$1", [ticket.ticketId]);
+  const ledger = await pool.query("SELECT id FROM public.user_cloud_objects WHERE storage_key=$1", ["media/" + ticket.storageKey]);
+  const quotaAfter = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+  assert.equal(state.rows[0]?.status, "uploaded");
+  assert.equal(ledger.rows.length, 0);
+  assert.equal(Number(quotaAfter.rows[0]?.used_bytes ?? 0), usedBefore);
+});
+
 test("uploaded PDF is MIME-sniffed, persisted, read back and SHA-256 verified", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "dallyletter-media-lifecycle-"));
   const localPath = path.join(dir, "sample.pdf");
