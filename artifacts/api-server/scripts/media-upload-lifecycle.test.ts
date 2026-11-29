@@ -94,7 +94,7 @@ test("route-bound tickets reject cross-account, route, target and MIME replay", 
     targetType: "assignment-submission", targetId: "assignment-123", mimeType: "application/pdf",
   });
   assert.deepEqual(duplicateConsume, consumed);
-  const ledger = await pool.query("SELECT user_id,size_bytes,category,checksum_sha256 FROM public.user_cloud_objects WHERE storage_key=$1", ["media/" + ticket.storageKey]);
+  const ledger = await pool.query("SELECT user_id,size_bytes,category,checksum_sha256 FROM public.user_cloud_objects WHERE storage_key=$1", [ticket.storageKey]);
   assert.equal(Number(ledger.rows[0]?.user_id), userA);
   assert.equal(Number(ledger.rows[0]?.size_bytes), 100);
   assert.equal(ledger.rows[0]?.category, "other");
@@ -125,7 +125,7 @@ test("PostgreSQL quota reservation rejects overflow without consuming the ticket
   }), /CLOUD_QUOTA_EXCEEDED/);
   const state = await pool.query("SELECT status FROM media_upload_tickets WHERE id=$1", [ticket.ticketId]);
   const quota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
-  const object = await pool.query("SELECT id FROM public.user_cloud_objects WHERE storage_key=$1", ["media/" + ticket.storageKey]);
+  const object = await pool.query("SELECT id FROM public.user_cloud_objects WHERE storage_key=$1", [ticket.storageKey]);
   assert.equal(state.rows[0]?.status, "uploaded");
   assert.equal(Number(quota.rows[0]?.used_bytes), 100);
   assert.equal(object.rows.length, 0);
@@ -585,7 +585,7 @@ test("direct object upload completion verifies HEAD metadata, actual bytes, chec
       targetType: "lesson-media-library", targetId: String(userA), mimeType: "application/pdf",
     }), /CLOUD_QUOTA_EXCEEDED/);
     const pending = await pool.query("SELECT status FROM media_upload_tickets WHERE id=$1", [ticket.ticketId]);
-    const noLedger = await pool.query("SELECT id FROM public.user_cloud_objects WHERE storage_key=$1", ["media/" + ticket.storageKey]);
+    const noLedger = await pool.query("SELECT id FROM public.user_cloud_objects WHERE storage_key=$1", [ticket.storageKey]);
     const unchangedQuota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
     assert.equal(pending.rows[0]?.status, "uploaded");
     assert.equal(noLedger.rows.length, 0);
