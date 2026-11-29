@@ -29,10 +29,6 @@ router.post("/sessions", requireAuth, async (req, res): Promise<void> => {
     res.status(400).json({ error: "Provide a supported file name, media type and size within the configured upload limit (" + Math.round(MAX_UPLOAD_BYTES / 1024 / 1024) + " MiB)." }); return;
   }
   await pool.query("DELETE FROM resumable_upload_sessions WHERE expires_at < now()");
-  const active = await pool.query("SELECT count(*)::int AS sessions,COALESCE(sum(total_bytes),0)::bigint AS bytes FROM resumable_upload_sessions WHERE user_id=$1 AND status='uploading' AND expires_at>now()", [user.id]);
-  if (Number(active.rows[0]?.sessions || 0) >= MAX_ACTIVE_SESSIONS_PER_USER || Number(active.rows[0]?.bytes || 0) + totalBytes > MAX_ACTIVE_UPLOAD_BYTES_PER_USER) {
-    res.status(429).json({ error: "Upload storage limit reached. Finish or cancel an existing upload before starting another." }); return;
-  }
   const suppliedId = req.body?.clientSessionId;
   if (suppliedId !== undefined && !validId(suppliedId)) { res.status(400).json({ error: "Invalid client upload session ID." }); return; }
   const id = validId(suppliedId) || randomUUID();
