@@ -71,3 +71,18 @@ export async function pruneOfflineLearningRecords(storage: QueueStorage, userId:
   await storage.setItem(keyFor(userId), JSON.stringify(rows));
   return rows;
 }
+
+const SAFE_OFFLINE_READ_ROUTE = /^\/api\/(?:lessons(?:\/\d+)?|assignments(?:\/\d+)?|polls(?:\/\d+)?|exercises(?:\/\d+|\/lessons\/\d+\/exercises)?|classes(?:\/\d+)?)$/i;
+
+/** Only learner sessions may persist query snapshots; staff and Owner data is never cached. */
+export function isOfflineLearnerRole(role: unknown): boolean {
+  return ["student", "learner", "prefect"].includes(String(role ?? "").trim().toLowerCase().replace(/[ -]+/g, "_"));
+}
+
+/** Restrict persisted API query data to read-only learning resources, never chat, identity, reports or finance. */
+export function isOfflineLearningQueryKey(queryKey: unknown): boolean {
+  const candidate = Array.isArray(queryKey) ? queryKey[0] : queryKey;
+  if (typeof candidate !== "string") return false;
+  const path = candidate.split("?", 1)[0];
+  return SAFE_OFFLINE_READ_ROUTE.test(path);
+}
