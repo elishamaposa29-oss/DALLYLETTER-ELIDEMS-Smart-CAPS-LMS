@@ -125,12 +125,16 @@ router.post("/owner/command-center/retention/run", requireOwner, async (req,res)
     res.status(400).json({error:"Explicit confirmation is required: DELETE EXPIRED CONTENT."});
     return;
   }
+  const previewId = typeof req.body?.previewId === "string" ? req.body.previewId : "";
+  if (!previewId) {
+    res.status(400).json({error:"Create and submit a fresh preview before running cleanup."});
+    return;
+  }
   const policy = await getRetentionPolicy();
   if (!policy.enabled || !policy.categories.length) {
     res.status(409).json({error:"Save and enable a retention policy with at least one category before running cleanup."});
     return;
   }
-  const preview = await previewRetention(policy.retentionDays,policy.categories);
   const lockClient = await pool.connect();
   let lockAcquired = false;
   try {
@@ -140,8 +144,35 @@ router.post("/owner/command-center/retention/run", requireOwner, async (req,res)
       res.status(409).json({error:"A scheduled or manual cleanup is already running. Retry after it finishes."});
       return;
     }
+    await lockClient.query("BEGIN");
+    const saved = await lockClient.query(
+      "SELECT categories,retention_days,eligible_counts FROM owner_retention_previews WHERE id=$1 AND created_by=$2 AND used_at IS NULL AND created_at>now()-interval '30 minutes' FOR UPDATE",
+      [previewId,req.currentUser!.id],
+    );
+    const row = saved.rows[0];
+    const savedCategories = Array.isArray(row?.categories) ? row.categories : [];
+    const sameCategories = JSON.stringify([...savedCategories].sort()) === JSON.stringify([...policy.categories].sort());
+    if (!row || Number(row.retention_days) !== policy.retentionDays || !sameCategories) {
+      await lockClient.query("ROLLBACK");
+      res.status(409).json({error:"The preview is expired or no longer matches the saved policy. Preview the current policy again."});
+      return;
+    }
+    const currentPreview = await previewRetention(policy.retentionDays,policy.categories);
+    const canonical = (value: unknown) => JSON.stringify(value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value as Record<string,unknown>).sort(([a],[b])=>a.localeCompare(b)))
+      : value);
+    if (canonical(row.eligible_counts) !== canonical(currentPreview.counts)) {
+      await lockClient.query("ROLLBACK");
+      res.status(409).json({error:"Eligible content changed after the preview. Nothing was deleted; preview again to review the current totals."});
+      return;
+    }
+    await lockClient.query("UPDATE owner_retention_previews SET used_at=now() WHERE id=$1",[previewId]);
+    await lockClient.query("COMMIT");
     const result = await runRetentionCleanup({triggerType:"manual",triggeredBy:req.currentUser!.id,categories:policy.categories,retentionDays:policy.retentionDays});
-    res.json({...result,previewedEligible:preview.totalEligible});
+    res.json({...result,previewedEligible:currentPreview.totalEligible});
+  } catch (error) {
+    await lockClient.query("ROLLBACK").catch(()=>undefined);
+    throw error;
   } finally {
     if (lockAcquired) await lockClient.query("SELECT pg_advisory_unlock($1)",[RETENTION_CLEANUP_LOCK_ID]).catch(()=>undefined);
     lockClient.release();
