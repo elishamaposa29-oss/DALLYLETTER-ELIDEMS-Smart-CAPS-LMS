@@ -18,7 +18,7 @@ async function ensureSchema(): Promise<void> {
     )`);
     await pool.query("CREATE INDEX IF NOT EXISTS api_idempotency_expiry_idx ON api_idempotency_records(expires_at)");
     await pool.query("ALTER TABLE api_idempotency_records ALTER COLUMN expires_at SET DEFAULT (now() + interval '90 days')");
-    await pool.query("UPDATE api_idempotency_records SET expires_at=created_at+interval '90 days' WHERE expires_at < created_at+interval '90 days'");
+    await pool.query("UPDATE api_idempotency_records SET expires_at=created_at+interval '90 days' WHERE expires_at < created_at+interval '90 days' AND created_at > now()-interval '90 days'");
     await pool.query("DELETE FROM api_idempotency_records WHERE expires_at < now()");
   })().catch(error => { schemaReady = null; throw error; });
   return schemaReady;
