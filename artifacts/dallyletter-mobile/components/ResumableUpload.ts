@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
 import { getApiUrl } from "@workspace/api-client-react";
 
-type UploadSession = { sessionId: string; durableUri: string; fileName: string; totalBytes: number; mimeType: string; fingerprint: string; updatedAt: number };
+type UploadSession = { sessionId: string | null; durableUri: string; fileName: string; totalBytes: number; mimeType: string; fingerprint: string; updatedAt: number };
 type UploadProgress = { sentBytes: number; totalBytes: number; percent: number };
 const sessionKey = (userId: number, fileName: string, totalBytes: number, mimeType: string) =>
   "dallyletter_resumable_upload_v1_user_" + userId + "_" + encodeURIComponent([fileName,totalBytes,mimeType].join("|")).slice(0,160);
@@ -17,7 +17,7 @@ async function pruneExpiredUploadSessions(userId:number,token:string):Promise<vo
     try {
       const session=JSON.parse(raw) as UploadSession;
       if(Date.now()-Number(session.updatedAt||0)<=7*24*60*60*1000)continue;
-      await requestJson("/api/uploads/sessions/"+session.sessionId,token,{method:"DELETE"}).catch(()=>undefined);
+      if(session.sessionId)await requestJson("/api/uploads/sessions/"+session.sessionId,token,{method:"DELETE"}).catch(()=>undefined);
       if(session.durableUri)await FileSystem.deleteAsync(session.durableUri,{idempotent:true}).catch(()=>undefined);
       await AsyncStorage.removeItem(key);
     } catch { await AsyncStorage.removeItem(key).catch(()=>undefined); }
@@ -67,7 +67,7 @@ export async function uploadFileResumably(options: {
   let session: UploadSession | null = null;
   try { const raw=await AsyncStorage.getItem(key); session=raw?JSON.parse(raw) as UploadSession:null; } catch { session=null; }
   if (session && (session.fileName!==fileName || session.totalBytes!==totalBytes || session.mimeType!==mimeType)) {
-    await requestJson("/api/uploads/sessions/"+session.sessionId,token,{method:"DELETE"}).catch(()=>undefined);
+    if(session.sessionId)await requestJson("/api/uploads/sessions/"+session.sessionId,token,{method:"DELETE"}).catch(()=>undefined);
     if(session.durableUri) await FileSystem.deleteAsync(session.durableUri,{idempotent:true}).catch(()=>undefined);
     session=null;
   }
@@ -76,7 +76,7 @@ export async function uploadFileResumably(options: {
       const incomingFingerprint=await sourceFingerprint(uri,totalBytes);
       const storedFingerprint=session.fingerprint || await sourceFingerprint(session.durableUri,totalBytes);
       if(incomingFingerprint!==storedFingerprint) {
-        await requestJson("/api/uploads/sessions/"+session.sessionId,token,{method:"DELETE"}).catch(()=>undefined);
+        if(session.sessionId)await requestJson("/api/uploads/sessions/"+session.sessionId,token,{method:"DELETE"}).catch(()=>undefined);
         await FileSystem.deleteAsync(session.durableUri,{idempotent:true}).catch(()=>undefined);
         session=null;
       } else if(!session.fingerprint) {
@@ -87,14 +87,10 @@ export async function uploadFileResumably(options: {
   }
   if (!session) {
     const durableUri=await persistSourceFile(uri,fileName,totalBytes);
-    try {
-      const created=await requestJson("/api/uploads/sessions",token,{method:"POST",body:JSON.stringify({fileName,mimeType,totalBytes})});
-      session={sessionId:created.sessionId,durableUri,fileName,totalBytes,mimeType,fingerprint:await sourceFingerprint(durableUri,totalBytes),updatedAt:Date.now()};
-      await AsyncStorage.setItem(key,JSON.stringify(session));
-    } catch(error) {
-      await FileSystem.deleteAsync(durableUri,{idempotent:true}).catch(()=>undefined);
-      throw error;
-    }
+    session={sessionId:null,durableUri,fileName,totalBytes,mimeType,fingerprint:await sourceFingerprint(durableUri,totalBytes),updatedAt:Date.now()};
+    // Persist the durable source before contacting the API. If the device is
+    // offline before session creation, the learner's file remains resumable.
+    await AsyncStorage.setItem(key,JSON.stringify(session));
   } else {
     const info=await FileSystem.getInfoAsync(session.durableUri).catch(()=>null);
     if (!info?.exists) {
@@ -102,6 +98,12 @@ export async function uploadFileResumably(options: {
       session={...session,durableUri,fingerprint:await sourceFingerprint(durableUri,totalBytes),updatedAt:Date.now()};
       await AsyncStorage.setItem(key,JSON.stringify(session));
     }
+  }
+
+  if (!session.sessionId) {
+    const created=await requestJson("/api/uploads/sessions",token,{method:"POST",body:JSON.stringify({fileName,mimeType,totalBytes})});
+    session={...session,sessionId:created.sessionId,updatedAt:Date.now()};
+    await AsyncStorage.setItem(key,JSON.stringify(session));
   }
 
   let state:any;
@@ -145,7 +147,7 @@ export async function cancelResumableUpload(userId:number,fileName:string,totalB
   const raw=await AsyncStorage.getItem(key);
   if(!raw)return;
   const session=JSON.parse(raw) as UploadSession;
-  await requestJson("/api/uploads/sessions/"+session.sessionId,token,{method:"DELETE"}).catch(()=>undefined);
+  if(session.sessionId)await requestJson("/api/uploads/sessions/"+session.sessionId,token,{method:"DELETE"}).catch(()=>undefined);
   await FileSystem.deleteAsync(session.durableUri,{idempotent:true}).catch(()=>undefined);
   await AsyncStorage.removeItem(key);
 }
