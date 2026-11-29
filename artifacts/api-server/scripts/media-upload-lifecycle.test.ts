@@ -106,6 +106,8 @@ test("route-bound tickets reject cross-account, route, target and MIME replay", 
 test("PostgreSQL quota reservation rejects overflow without consuming the ticket or leaking usage", async () => {
   await pool.query("INSERT INTO public.user_cloud_storage(user_id,quota_bytes,used_bytes) VALUES($1,10737418240,0) ON CONFLICT(user_id) DO NOTHING", [userA]);
   await pool.query("UPDATE public.user_cloud_storage SET quota_bytes=used_bytes WHERE user_id=$1", [userA]);
+  const quotaBefore = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+  const usedBefore = Number(quotaBefore.rows[0]?.used_bytes);
   const ticket = await issueMediaUploadTicket({
     userId: userA, routeKey: "assignments.material", targetType: "assignment-material",
     targetId: "quota-limit", mimeType: "application/pdf", maxBytes: 1024,
@@ -124,7 +126,7 @@ test("PostgreSQL quota reservation rejects overflow without consuming the ticket
   const quota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
   const object = await pool.query("SELECT id FROM public.user_cloud_objects WHERE storage_key=$1", [ticket.storageKey]);
   assert.equal(state.rows[0]?.status, "uploaded");
-  assert.equal(Number(quota.rows[0]?.used_bytes), 0, "failed quota reservation must not change used bytes");
+  assert.equal(Number(quota.rows[0]?.used_bytes), usedBefore, "failed quota reservation must not change used bytes");
   assert.equal(object.rows.length, 0);
   await pool.query("UPDATE public.user_cloud_storage SET quota_bytes=10737418240 WHERE user_id=$1", [userA]);
 });
@@ -265,6 +267,8 @@ test("aged consumed uploads without a published resource reference are cleaned s
     targetId: String(userB), mimeType: "application/pdf", maxBytes: 1024,
   });
   storageKeys.push(orphan.storageKey);
+  const quotaBefore = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userB]);
+  const usedBefore = Number(quotaBefore.rows[0]?.used_bytes);
   const sha256 = "d".repeat(64);
   await markMediaUploadVerified({
     ticket: orphan.ticket, userId: userB, routeKey: "assignments.submission-material",
@@ -290,7 +294,7 @@ test("aged consumed uploads without a published resource reference are cleaned s
   const ledger = await pool.query("SELECT id FROM public.user_cloud_objects WHERE storage_key=$1", ["media/" + orphan.storageKey]);
   assert.equal(ledger.rows.length, 0);
   const quota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userB]);
-  assert.equal(Number(quota.rows[0]?.used_bytes), 0);
+  assert.equal(Number(quota.rows[0]?.used_bytes), usedBefore - 100, "cleanup must release only the orphaned object's quota");
 });
 
 test("HTTP media delivery denies another account's unreferenced submission draft and permits its uploader", async () => {
@@ -570,7 +574,7 @@ test("direct object upload completion verifies HEAD metadata, actual bytes, chec
     methods.push(method);
     if (method === "HEAD") {
       return { status: 200, ok: true, headers: new Headers({
-        "content-length": String(storedBytes.length), "content-type": "application/pdf",
+        "content-length": String(bytes.length), "content-type": "application/pdf",
       }) } as Response;
     }
     if (method === "GET") {
@@ -633,7 +637,18 @@ test("all learning and profile media routes use ticketed direct-upload adapters"
   ] as const;
   for (const [file, routeKeys] of routes) {
     const source = await readFile(file, "utf8");
-    assert.match(source, /registerDirectMediaUploadRoutes\(/, file + " must expose direct upload adapters");
+    // The lesson-media route predates the shared adapter and deliberately
+    // keeps its equivalent explicit handlers so its group-cover authorization
+    // and existing multipart contract remain unchanged.
+    if (file === "src/routes/lessons.ts") {
+      assert.match(source, /\/lessons\/media\/direct-upload-ticket/);
+      assert.match(source, /\/lessons\/media\/direct-upload-complete/);
+      assert.match(source, /\/lessons\/media\/direct-upload-abort/);
+      assert.match(source, /issueMediaUploadTicket\(/);
+      assert.match(source, /completeDirectMediaUpload\(/);
+    } else {
+      assert.match(source, /registerDirectMediaUploadRoutes\(/, file + " must expose direct upload adapters");
+    }
     assert.match(source, /persistTicketedMediaUpload\(/, file + " must preserve verified ticket persistence");
     for (const key of routeKeys) assert.ok(source.includes('routeKey: "' + key + '"'), file + " is missing " + key);
   }
