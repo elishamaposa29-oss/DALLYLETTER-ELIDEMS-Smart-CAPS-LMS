@@ -94,10 +94,42 @@ test("route-bound tickets reject cross-account, route, target and MIME replay", 
     targetType: "assignment-submission", targetId: "assignment-123", mimeType: "application/pdf",
   });
   assert.deepEqual(duplicateConsume, consumed);
+  const ledger = await pool.query("SELECT user_id,size_bytes,category,checksum_sha256 FROM public.user_cloud_objects WHERE storage_key=$1", ["media/" + ticket.storageKey]);
+  assert.equal(Number(ledger.rows[0]?.user_id), userA);
+  assert.equal(Number(ledger.rows[0]?.size_bytes), 100);
+  assert.equal(ledger.rows[0]?.category, "other");
+  assert.equal(ledger.rows[0]?.checksum_sha256, sha256);
+  const quota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+  assert.equal(Number(quota.rows[0]?.used_bytes), 100);
   await assert.rejects(consumeMediaUploadTicket({
     ticket: ticket.ticket, userId: userB, routeKey: "test.route",
     targetType: "assignment-submission", targetId: "assignment-123", mimeType: "application/pdf",
   }));
+});
+
+test("PostgreSQL quota reservation rejects overflow without consuming the ticket or leaking usage", async () => {
+  await pool.query("UPDATE public.user_cloud_storage SET quota_bytes=used_bytes WHERE user_id=$1", [userA]);
+  const ticket = await issueMediaUploadTicket({
+    userId: userA, routeKey: "assignments.material", targetType: "assignment-material",
+    targetId: "quota-limit", mimeType: "application/pdf", maxBytes: 1024,
+  });
+  storageKeys.push(ticket.storageKey);
+  await markMediaUploadVerified({
+    ticket: ticket.ticket, userId: userA, routeKey: "assignments.material",
+    targetType: "assignment-material", targetId: "quota-limit", mimeType: "application/pdf",
+    size: 100, sha256: "e".repeat(64),
+  });
+  await assert.rejects(consumeMediaUploadTicket({
+    ticket: ticket.ticket, userId: userA, routeKey: "assignments.material",
+    targetType: "assignment-material", targetId: "quota-limit", mimeType: "application/pdf",
+  }), /CLOUD_QUOTA_EXCEEDED/);
+  const state = await pool.query("SELECT status FROM media_upload_tickets WHERE id=$1", [ticket.ticketId]);
+  const quota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+  const object = await pool.query("SELECT id FROM public.user_cloud_objects WHERE storage_key=$1", ["media/" + ticket.storageKey]);
+  assert.equal(state.rows[0]?.status, "uploaded");
+  assert.equal(Number(quota.rows[0]?.used_bytes), 100);
+  assert.equal(object.rows.length, 0);
+  await pool.query("UPDATE public.user_cloud_storage SET quota_bytes=10737418240 WHERE user_id=$1", [userA]);
 });
 
 test("uploaded PDF is MIME-sniffed, persisted, read back and SHA-256 verified", async () => {
