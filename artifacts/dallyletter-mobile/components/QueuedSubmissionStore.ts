@@ -4,6 +4,7 @@ import {
   listQueuedSubmissions as list,
   removeQueuedSubmission as remove,
   updateQueuedSubmission as update,
+  markQueuedSubmissionNeedsAttention as markNeedsAttention,
   type QueuedSubmission,
 } from "./QueuedSubmissionStoreCore";
 
@@ -13,3 +14,4 @@ export const listQueuedSubmissions = (userId: number) => list(AsyncStorage, user
 export const enqueueSubmission = (item: Omit<QueuedSubmission, "id" | "idempotencyKey" | "createdAt" | "attempts"> & { idempotencyKey?: string }) => enqueue(AsyncStorage, item);
 export const removeQueuedSubmission = (userId: number, id: string) => remove(AsyncStorage, userId, id);
 export const updateQueuedSubmission = (userId: number, id: string, error: string) => update(AsyncStorage, userId, id, error);
+export const markQueuedSubmissionNeedsAttention = (userId: number, id: string, message: string) => markNeedsAttention(AsyncStorage, userId, id, message);
