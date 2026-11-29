@@ -2,8 +2,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
 import { getApiUrl } from "@workspace/api-client-react";
 
-type UploadSession = { sessionId: string | null; durableUri: string; fileName: string; totalBytes: number; mimeType: string; fingerprint: string; updatedAt: number };
+type UploadSession = { sessionId: string | null; clientSessionId: string; durableUri: string; fileName: string; totalBytes: number; mimeType: string; fingerprint: string; updatedAt: number };
 type UploadProgress = { sentBytes: number; totalBytes: number; percent: number };
+const createClientUploadId = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16); });
 const sessionKey = (userId: number, fileName: string, totalBytes: number, mimeType: string) =>
   "dallyletter_resumable_upload_v1_user_" + userId + "_" + encodeURIComponent([fileName,totalBytes,mimeType].join("|")).slice(0,160);
 
@@ -66,6 +67,7 @@ export async function uploadFileResumably(options: {
   await pruneExpiredUploadSessions(userId,token);
   let session: UploadSession | null = null;
   try { const raw=await AsyncStorage.getItem(key); session=raw?JSON.parse(raw) as UploadSession:null; } catch { session=null; }
+  if (session && !session.clientSessionId) { session={...session,clientSessionId:createClientUploadId()}; await AsyncStorage.setItem(key,JSON.stringify(session)); }
   if (session && (session.fileName!==fileName || session.totalBytes!==totalBytes || session.mimeType!==mimeType)) {
     if(session.sessionId)await requestJson("/api/uploads/sessions/"+session.sessionId,token,{method:"DELETE"}).catch(()=>undefined);
     if(session.durableUri) await FileSystem.deleteAsync(session.durableUri,{idempotent:true}).catch(()=>undefined);
@@ -87,7 +89,7 @@ export async function uploadFileResumably(options: {
   }
   if (!session) {
     const durableUri=await persistSourceFile(uri,fileName,totalBytes);
-    session={sessionId:null,durableUri,fileName,totalBytes,mimeType,fingerprint:await sourceFingerprint(durableUri,totalBytes),updatedAt:Date.now()};
+    session={sessionId:null,clientSessionId:createClientUploadId(),durableUri,fileName,totalBytes,mimeType,fingerprint:await sourceFingerprint(durableUri,totalBytes),updatedAt:Date.now()};
     // Persist the durable source before contacting the API. If the device is
     // offline before session creation, the learner's file remains resumable.
     await AsyncStorage.setItem(key,JSON.stringify(session));
@@ -101,7 +103,7 @@ export async function uploadFileResumably(options: {
   }
 
   if (!session.sessionId) {
-    const created=await requestJson("/api/uploads/sessions",token,{method:"POST",body:JSON.stringify({fileName,mimeType,totalBytes})});
+    const created=await requestJson("/api/uploads/sessions",token,{method:"POST",body:JSON.stringify({fileName,mimeType,totalBytes,clientSessionId:session.clientSessionId})});
     session={...session,sessionId:created.sessionId,updatedAt:Date.now()};
     await AsyncStorage.setItem(key,JSON.stringify(session));
   }
