@@ -1,12 +1,29 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
 import { getApiUrl } from "@workspace/api-client-react";
+import { canReserveOfflineUpload } from "@/components/OfflineLearningStoreCore";
 
 type UploadSession = { sessionId: string | null; clientSessionId: string; durableUri: string; fileName: string; totalBytes: number; mimeType: string; fingerprint: string; updatedAt: number };
 type UploadProgress = { sentBytes: number; totalBytes: number; percent: number };
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_LOCAL_UPLOAD_SESSIONS = 5;
+const MAX_LOCAL_UPLOAD_BYTES = 100 * 1024 * 1024;
 const createClientUploadId = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16); });
 const sessionKey = (userId: number, fileName: string, totalBytes: number, mimeType: string) =>
   "dallyletter_resumable_upload_v1_user_" + userId + "_" + encodeURIComponent([fileName,totalBytes,mimeType].join("|")).slice(0,160);
+
+async function ensureLocalUploadCapacity(userId:number,incomingBytes:number,currentKey:string):Promise<void>{
+  const prefix="dallyletter_resumable_upload_v1_user_"+userId+"_";
+  const keys=(await AsyncStorage.getAllKeys()).filter(key=>key.startsWith(prefix)&&key!==currentKey);
+  const rows=await Promise.all(keys.map(async key=>{
+    try{return JSON.parse((await AsyncStorage.getItem(key))||"null") as UploadSession|null;}catch{return null;}
+  }));
+  const active=rows.filter((row):row is UploadSession=>Boolean(row?.durableUri&&Number.isSafeInteger(row.totalBytes)&&row.totalBytes>0&&Number.isFinite(row.updatedAt)&&Date.now()-row.updatedAt<=SESSION_TTL_MS));
+  const activeBytes=active.reduce((sum,row)=>sum+row.totalBytes,0);
+  if(!canReserveOfflineUpload(active.length,activeBytes,incomingBytes,MAX_LOCAL_UPLOAD_SESSIONS,MAX_LOCAL_UPLOAD_BYTES)){
+    throw new Error("Device upload storage limit reached. Finish or cancel an existing upload before starting another; existing drafts and interrupted files were preserved.");
+  }
+}
 
 async function pruneExpiredUploadSessions(userId:number,token:string):Promise<void> {
   const prefix="dallyletter_resumable_upload_v1_user_"+userId+"_";
@@ -17,7 +34,7 @@ async function pruneExpiredUploadSessions(userId:number,token:string):Promise<vo
     if(!raw)continue;
     try {
       const session=JSON.parse(raw) as UploadSession;
-      if(Date.now()-Number(session.updatedAt||0)<=7*24*60*60*1000)continue;
+      if(Date.now()-Number(session.updatedAt||0)<=SESSION_TTL_MS)continue;
       if(session.sessionId)await requestJson("/api/uploads/sessions/"+session.sessionId,token,{method:"DELETE"}).catch(()=>undefined);
       if(session.durableUri)await FileSystem.deleteAsync(session.durableUri,{idempotent:true}).catch(()=>undefined);
       await AsyncStorage.removeItem(key);
@@ -88,6 +105,7 @@ export async function uploadFileResumably(options: {
     } catch { /* A picker URI may no longer be readable; the persisted copy remains authoritative. */ }
   }
   if (!session) {
+    await ensureLocalUploadCapacity(userId,totalBytes,key);
     const durableUri=await persistSourceFile(uri,fileName,totalBytes);
     session={sessionId:null,clientSessionId:createClientUploadId(),durableUri,fileName,totalBytes,mimeType,fingerprint:await sourceFingerprint(durableUri,totalBytes),updatedAt:Date.now()};
     // Persist the durable source before contacting the API. If the device is
@@ -96,6 +114,7 @@ export async function uploadFileResumably(options: {
   } else {
     const info=await FileSystem.getInfoAsync(session.durableUri).catch(()=>null);
     if (!info?.exists) {
+      await ensureLocalUploadCapacity(userId,totalBytes,key);
       const durableUri=await persistSourceFile(uri,fileName,totalBytes);
       session={...session,durableUri,fingerprint:await sourceFingerprint(durableUri,totalBytes),updatedAt:Date.now()};
       await AsyncStorage.setItem(key,JSON.stringify(session));
