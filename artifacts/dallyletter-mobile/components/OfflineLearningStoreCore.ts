@@ -86,3 +86,35 @@ export function isOfflineLearningQueryKey(queryKey: unknown): boolean {
   const path = candidate.split("?", 1)[0];
   return SAFE_OFFLINE_READ_ROUTE.test(path);
 }
+
+export type OfflineMediaQuotaEntry = { url: string; bytes: number; downloadedAt: number; evictable?: boolean };
+
+/** Select oldest removable media first while preserving the item being replaced and all non-evictable files. */
+export function planOfflineMediaEvictions(
+  entries: OfflineMediaQuotaEntry[],
+  incomingBytes: number,
+  maxBytes: number,
+  maxItems: number,
+  preserveUrl?: string,
+): string[] {
+  if (!Number.isSafeInteger(incomingBytes) || incomingBytes < 1 || !Number.isSafeInteger(maxBytes) || maxBytes < 1 || !Number.isSafeInteger(maxItems) || maxItems < 1) {
+    throw new Error("Invalid offline media storage limits.");
+  }
+  if (incomingBytes > maxBytes) throw new Error("This file is larger than the offline media storage limit.");
+  let count = entries.length;
+  let total = entries.reduce((sum, entry) => sum + Math.max(0, Number(entry.bytes) || 0), 0);
+  const preservedBytes = entries.find(entry => entry.url === preserveUrl)?.bytes || 0;
+  const additionalCount = preserveUrl && entries.some(entry => entry.url === preserveUrl) ? 0 : 1;
+  const evictions: string[] = [];
+  for (const entry of [...entries].sort((a, b) => a.downloadedAt - b.downloadedAt)) {
+    if (entry.url === preserveUrl || entry.evictable === false) continue;
+    if (count + additionalCount <= maxItems && total - preservedBytes + incomingBytes <= maxBytes) break;
+    evictions.push(entry.url);
+    count -= 1;
+    total -= Math.max(0, Number(entry.bytes) || 0);
+  }
+  if (count + additionalCount > maxItems || total - preservedBytes + incomingBytes > maxBytes) {
+    throw new Error("Offline media storage is full. Remove saved files before downloading more; learner drafts were not deleted.");
+  }
+  return evictions;
+}
