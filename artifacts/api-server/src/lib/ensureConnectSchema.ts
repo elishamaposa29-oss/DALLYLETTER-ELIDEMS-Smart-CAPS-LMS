@@ -27,6 +27,9 @@ export async function ensureConnectSchema(): Promise<void> {
       created_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (storage_key, chunk_index)
     )`);
+    // Existing installations may have this fallback table without created_at.
+    // CREATE TABLE IF NOT EXISTS does not reconcile columns on existing tables.
+    await client.query("ALTER TABLE media_object_chunks ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now()");
     await client.query(`CREATE INDEX IF NOT EXISTS media_object_chunks_created_idx ON media_object_chunks(created_at)`);
     await client.query(`CREATE TABLE IF NOT EXISTS api_idempotency_records (
       user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
