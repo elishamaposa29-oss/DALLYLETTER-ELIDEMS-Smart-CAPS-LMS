@@ -263,7 +263,7 @@ export default function FeatureHub() {
 
 
   const saveLearningItemOffline = useCallback(async () => {
-    if (!user?.id || !section || !selected || !["assignments", "exercises", "polls"].includes(section)) return;
+    if (!user?.id || !isStudent || !section || !selected || !["assignments", "exercises", "polls"].includes(section)) return;
     const key = "dallyletter_saved_learning_items_v1_" + user.id + "_" + role;
     try {
       const raw = await AsyncStorage.getItem(key);
@@ -277,7 +277,7 @@ export default function FeatureHub() {
     } catch {
       Alert.alert("Could not save", "Check available device storage and try again.");
     }
-  }, [user?.id, role, section, selected, detail]);
+  }, [user?.id, role, isStudent, section, selected, detail]);
 
   useEffect(() => {
     if (!user?.id || !isStudent) return;
@@ -430,7 +430,7 @@ export default function FeatureHub() {
 
   const loadSection = useCallback(async (target: Section) => {
     setSection(target); setSelected(null); setDetail(null); setSelectedSubmission(null); setSubmissionDetail(null); setError(""); setLoading(true); setRows([]);
-    const cacheKey = user?.id && ["assignments", "exercises", "polls"].includes(target)
+    const cacheKey = user?.id && isStudent && ["assignments", "exercises", "polls"].includes(target)
       ? `dallyletter_mobile_list_${user.id}_${role}_${target}_v1`
       : null;
     try {
