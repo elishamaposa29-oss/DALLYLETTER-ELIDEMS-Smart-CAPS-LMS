@@ -92,13 +92,14 @@ export async function persistUploadedMedia(storageKey: string, mimeType: string,
       for await (const part of createReadStream(localPath)) hash.update(part);
       const checksum = hash.digest("hex");
       const existing = await pool.query(
-        "SELECT user_id,mime_type,size_bytes,checksum_sha256 FROM user_cloud_objects WHERE storage_key=$1 LIMIT 1",
+        "SELECT user_id,mime_type,size_bytes,category,file_name,checksum_sha256 FROM user_cloud_objects WHERE storage_key=$1 LIMIT 1",
         [cloudStorageKey],
       );
       if (existing.rows[0]) {
         const row = existing.rows[0];
         if (Number(row.user_id) !== owner.userId || String(row.mime_type) !== mimeType ||
-            Number(row.size_bytes) !== fileStats.size || String(row.checksum_sha256 || "") !== checksum) {
+            Number(row.size_bytes) !== fileStats.size || String(row.category) !== owner.category ||
+            String(row.file_name) !== safeCloudFileName(owner.fileName) || String(row.checksum_sha256 || "") !== checksum) {
           throw new Error("MEDIA_STORAGE_KEY_CONFLICT: This storage key is already registered to different content or another account.");
         }
         const chunks = await pool.query("SELECT 1 FROM media_object_chunks WHERE storage_key=$1 LIMIT 1", [storageKey]);
