@@ -112,7 +112,7 @@ export async function uploadFileResumably(options: {
   try { state=await requestJson("/api/uploads/sessions/"+session.sessionId,token); }
   catch(error) {
     if (!(error instanceof Error)||!error.message.includes("HTTP 404")) throw error;
-    const created=await requestJson("/api/uploads/sessions",token,{method:"POST",body:JSON.stringify({fileName,mimeType,totalBytes})});
+    const created=await requestJson("/api/uploads/sessions",token,{method:"POST",body:JSON.stringify({fileName,mimeType,totalBytes,clientSessionId:session.clientSessionId})});
     session={...session,sessionId:created.sessionId,updatedAt:Date.now()};
     await AsyncStorage.setItem(key,JSON.stringify(session));
     state=await requestJson("/api/uploads/sessions/"+session.sessionId,token);
