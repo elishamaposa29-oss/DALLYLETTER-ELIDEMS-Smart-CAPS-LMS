@@ -242,10 +242,6 @@ export async function completeDirectMediaUpload(input:{
   );
   const ticket=found.rows[0] as {storage_key:string;mime_type:string;max_bytes:number|string;expected_sha256:string|null;status:string;uploaded_size:number|string|null;uploaded_sha256:string|null}|undefined;
   if(!ticket)throw new Error("Upload ticket is invalid, expired or bound to another account/target");
-  if(ticket.status==="consumed") {
-    if(!ticket.uploaded_size||!ticket.uploaded_sha256)throw new Error("Consumed ticket is missing verified upload metadata");
-    return {storageKey:String(ticket.storage_key),size:Number(ticket.uploaded_size),sha256:String(ticket.uploaded_sha256)};
-  }
   const storageKey=String(ticket.storage_key);
   const maxBytes=Number(ticket.max_bytes);
   const metadata=await headObject(storageKey);
@@ -271,12 +267,12 @@ export async function completeDirectMediaUpload(input:{
     await pool.query("UPDATE media_upload_tickets SET status='rejected' WHERE token_hash=$1 AND status='issued'",[digestTicket(input.ticket)]).catch(()=>undefined);
     throw error;
   }
-  if(ticket.status==="uploaded") {
+  if(ticket.status==="uploaded" || ticket.status==="consumed") {
     // A still-valid presigned URL may have overwritten the object after the
     // first verification. Re-read it on every retry before quota consumption.
     if(actual.size!==Number(ticket.uploaded_size) || actual.sha256!==String(ticket.uploaded_sha256||"").trim().toLowerCase()) {
       await removeStoredMedia(storageKey).catch(()=>undefined);
-      await pool.query("UPDATE media_upload_tickets SET status='rejected' WHERE token_hash=$1 AND status='uploaded'",[digestTicket(input.ticket)]).catch(()=>undefined);
+      await pool.query("UPDATE media_upload_tickets SET status='rejected' WHERE token_hash=$1 AND status IN ('uploaded','consumed')",[digestTicket(input.ticket)]).catch(()=>undefined);
       throw new Error("Uploaded object changed after its original verification");
     }
   } else {
