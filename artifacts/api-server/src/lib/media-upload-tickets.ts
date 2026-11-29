@@ -111,6 +111,11 @@ export async function consumeMediaUploadTicket(input: {
     const row=found.rows[0];
     if(!row)throw new Error("Ticket invalid or bound to another account/target");
     if(row.status==="consumed") {
+      const registered=await client.query(
+        "SELECT 1 FROM public.user_cloud_objects WHERE user_id=$1 AND storage_key=$2 LIMIT 1",
+        [input.userId,"media/"+String(row.storage_key)],
+      );
+      if(!registered.rows[0])throw new Error("The consumed upload is no longer registered or available");
       await client.query("COMMIT");
       return {ticketId:String(row.id),storageKey:String(row.storage_key),size:Number(row.uploaded_size),sha256:String(row.uploaded_sha256)};
     }
