@@ -145,6 +145,19 @@ router.post("/owner/command-center/retention/run", requireOwner, async (req,res)
       return;
     }
     await lockClient.query("BEGIN");
+    const currentPolicyResult = await lockClient.query(
+      "SELECT enabled,categories,retention_days FROM owner_retention_policies WHERE id=1 FOR SHARE",
+    );
+    const currentPolicy = currentPolicyResult.rows[0];
+    const currentCategories = Array.isArray(currentPolicy?.categories) ? currentPolicy.categories : [];
+    const policyStillMatches = currentPolicy?.enabled === true
+      && Number(currentPolicy.retention_days) === policy.retentionDays
+      && JSON.stringify([...currentCategories].sort()) === JSON.stringify([...policy.categories].sort());
+    if (!policyStillMatches) {
+      await lockClient.query("ROLLBACK");
+      res.status(409).json({error:"The saved retention policy changed while preparing this run. Reload and preview the current policy again."});
+      return;
+    }
     const saved = await lockClient.query(
       "SELECT categories,retention_days,eligible_counts FROM owner_retention_previews WHERE id=$1 AND created_by=$2 AND used_at IS NULL AND created_at>now()-interval '30 minutes' FOR UPDATE",
       [previewId,req.currentUser!.id],
