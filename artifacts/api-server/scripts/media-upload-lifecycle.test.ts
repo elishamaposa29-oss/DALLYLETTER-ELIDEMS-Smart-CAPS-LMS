@@ -798,6 +798,57 @@ test("direct upload ticket and completion endpoints run through real authenticat
 });
 
 
+test("ticketed direct upload falls back to authenticated multipart persistence when object storage is absent", async () => {
+  await pool.query("UPDATE users SET role='teacher',is_manager=false WHERE id=$1", [userA]);
+  const bytes = Buffer.from("%PDF-1.7\\nDallyletter no-provider fallback\\n%%EOF\\n");
+  const env = ["MEDIA_S3_ENDPOINT","MEDIA_S3_BUCKET","MEDIA_S3_ACCESS_KEY_ID","MEDIA_S3_SECRET_ACCESS_KEY","MEDIA_S3_REGION"] as const;
+  const prior = env.map(key => process.env[key]);
+  env.forEach(key => delete process.env[key]);
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    Reflect.set(req, "currentUser", { id: userA, role: "teacher", isManager: false, name: "Media Test Teacher" });
+    next();
+  });
+  app.use("/api", lessonsRouter);
+  const server = app.listen(0);
+  await new Promise<void>(resolve => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  try {
+    const ticketResponse = await fetch(`http://127.0.0.1:${address.port}/api/lessons/media/direct-upload-ticket`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mimeType: "application/pdf", size: bytes.length }),
+    });
+    assert.equal(ticketResponse.status, 503, "presigned uploads must not be issued without a configured object provider");
+
+    // Both web and native upload helpers retry the established multipart route
+    // after a ticket request returns 503. This proves that route remains a
+    // working durable path with no R2/S3 credentials.
+    const form = new FormData();
+    form.append("file", new Blob([bytes], { type: "application/pdf" }), "fallback-notes.pdf");
+    const fallbackResponse = await fetch(`http://127.0.0.1:${address.port}/api/lessons/media`, { method: "POST", body: form });
+    assert.equal(fallbackResponse.status, 201);
+    const uploaded = await fallbackResponse.json() as { mediaUrl: string; storageKey: string; size: number };
+    storageKeys.push(uploaded.storageKey);
+    assert.equal(uploaded.size, bytes.length);
+    const chunks = await pool.query("SELECT COUNT(*)::int AS count FROM media_object_chunks WHERE storage_key=$1", [uploaded.storageKey]);
+    assert.ok(Number(chunks.rows[0]?.count) > 0, "fallback bytes must be persisted in PostgreSQL, not ephemeral local disk");
+    const ledger = await pool.query("SELECT user_id,size_bytes FROM user_cloud_objects WHERE storage_key=$1", [uploaded.storageKey]);
+    assert.equal(Number(ledger.rows[0]?.user_id), userA);
+    assert.equal(Number(ledger.rows[0]?.size_bytes), bytes.length);
+    const delivered = await fetch(`http://127.0.0.1:${address.port}${uploaded.mediaUrl}`);
+    assert.equal(delivered.status, 200);
+    assert.deepEqual(Buffer.from(await delivered.arrayBuffer()), bytes);
+  } finally {
+    env.forEach((key, index) => {
+      if (prior[index] === undefined) delete process.env[key];
+      else process.env[key] = prior[index];
+    });
+    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
+
 test("real lesson upload HTTP lifecycle publishes only after verification and serves bounded Range reads", async () => {
   await pool.query("UPDATE users SET role='teacher',is_manager=false WHERE id=$1", [userA]);
   const bytes = Buffer.from("%PDF-1.7\\nDallyletter real route lifecycle\\n%%EOF\\n");
