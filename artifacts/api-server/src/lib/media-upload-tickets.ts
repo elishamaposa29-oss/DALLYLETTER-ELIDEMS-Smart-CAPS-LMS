@@ -47,6 +47,26 @@ export async function ensureMediaUploadTicketSchema(): Promise<void> {
       CHECK (uploaded_size IS NULL OR uploaded_size >= 0)
     )`);
   await pool.query("CREATE INDEX IF NOT EXISTS media_upload_tickets_expiry_idx ON public.media_upload_tickets (expires_at) WHERE status IN ('issued','uploaded','expired')");
+  await pool.query(`CREATE TABLE IF NOT EXISTS public.user_cloud_storage (
+    user_id integer PRIMARY KEY REFERENCES public.users(id) ON DELETE CASCADE,
+    quota_bytes bigint NOT NULL DEFAULT 10737418240 CHECK(quota_bytes>=0),
+    used_bytes bigint NOT NULL DEFAULT 0 CHECK(used_bytes>=0 AND used_bytes<=quota_bytes),
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS public.user_cloud_objects (
+    id uuid PRIMARY KEY,
+    user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    storage_key text NOT NULL UNIQUE,
+    file_name text NOT NULL,
+    mime_type text NOT NULL,
+    size_bytes bigint NOT NULL CHECK(size_bytes>0),
+    category text NOT NULL CHECK(category IN ('video','lesson','assignment','exercise','study_group','message','document','other')),
+    checksum_sha256 text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )`);
+  await pool.query("CREATE INDEX IF NOT EXISTS user_cloud_objects_user_created_idx ON public.user_cloud_objects(user_id,created_at DESC)");
+  await pool.query("CREATE INDEX IF NOT EXISTS user_cloud_objects_user_category_idx ON public.user_cloud_objects(user_id,category,created_at DESC)");
 }
 
 export async function issueMediaUploadTicket(binding: MediaUploadBinding): Promise<IssuedMediaUploadTicket> {
@@ -82,17 +102,48 @@ export async function consumeMediaUploadTicket(input: {
   ticket:string; userId:number; routeKey:string; targetType:string; targetId:string; mimeType:string;
 }): Promise<{ticketId:string;storageKey:string;size:number;sha256:string}> {
   const values=[digestTicket(input.ticket),input.userId,input.routeKey,input.targetType,input.targetId,input.mimeType];
-  const r=await pool.query(`UPDATE media_upload_tickets SET status='consumed',consumed_at=now()
-    WHERE token_hash=$1 AND user_id=$2 AND route_key=$3 AND target_type=$4 AND target_id=$5 AND mime_type=$6
-      AND status='uploaded' AND expires_at>now()
-    RETURNING id,storage_key,uploaded_size,uploaded_sha256`,values);
-  // A retry after a successful consume is safe only for the exact same
-  // authenticated account and route/target/MIME binding.
-  const row=r.rows[0] ?? (await pool.query(`SELECT id,storage_key,uploaded_size,uploaded_sha256
-    FROM media_upload_tickets WHERE token_hash=$1 AND user_id=$2 AND route_key=$3
-      AND target_type=$4 AND target_id=$5 AND mime_type=$6 AND status='consumed' LIMIT 1`,values)).rows[0];
-  if(!row) throw new Error("Ticket invalid, expired or bound to another account/target");
-  return {ticketId:String(row.id),storageKey:String(row.storage_key),size:Number(row.uploaded_size),sha256:String(row.uploaded_sha256)};
+  const client=await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const found=await client.query(`SELECT id,storage_key,status,uploaded_size,uploaded_sha256
+      FROM media_upload_tickets WHERE token_hash=$1 AND user_id=$2 AND route_key=$3
+        AND target_type=$4 AND target_id=$5 AND mime_type=$6 FOR UPDATE`,values);
+    const row=found.rows[0];
+    if(!row)throw new Error("Ticket invalid or bound to another account/target");
+    if(row.status==="consumed") {
+      await client.query("COMMIT");
+      return {ticketId:String(row.id),storageKey:String(row.storage_key),size:Number(row.uploaded_size),sha256:String(row.uploaded_sha256)};
+    }
+    if(row.status!=="uploaded")throw new Error("Ticket invalid, expired or not yet verified");
+    const size=Number(row.uploaded_size),sha256=String(row.uploaded_sha256||"");
+    if(!Number.isSafeInteger(size)||size<=0||!SHA256_RE.test(sha256))throw new Error("Verified ticket metadata is invalid");
+    const quotaBytes=10*1024*1024*1024;
+    await client.query("INSERT INTO public.user_cloud_storage(user_id,quota_bytes,used_bytes) VALUES($1,$2,0) ON CONFLICT(user_id) DO NOTHING",[input.userId,quotaBytes]);
+    const reservation=await client.query(`UPDATE public.user_cloud_storage
+      SET used_bytes=used_bytes+$2,updated_at=now()
+      WHERE user_id=$1 AND used_bytes+$2<=quota_bytes RETURNING user_id`,[input.userId,size]);
+    if(!reservation.rows[0])throw new Error("CLOUD_QUOTA_EXCEEDED: Your 10 GiB cloud storage allowance is full.");
+    const category=input.mimeType.startsWith("video/")?"video":
+      input.routeKey.startsWith("lessons.")?"lesson":
+      input.routeKey.startsWith("assignments.")?"assignment":
+      input.routeKey.startsWith("exercises.")?"exercise":
+      input.routeKey.startsWith("messages.")||input.routeKey.startsWith("handRaises.")?"message":
+      input.routeKey.startsWith("users.me.")?"document":"other";
+    const fileName=(input.routeKey+"-"+input.targetId).replace(/[\\/\\0-\\x1f\\x7f]/g,"_").slice(0,180)||"learning-file";
+    const storageKey=String(row.storage_key);
+    await client.query(`INSERT INTO public.user_cloud_objects
+      (id,user_id,storage_key,file_name,mime_type,size_bytes,category,checksum_sha256)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [randomUUID(),input.userId,"media/"+storageKey,fileName,input.mimeType,size,category,sha256]);
+    const consumed=await client.query(`UPDATE media_upload_tickets SET status='consumed',consumed_at=now()
+      WHERE id=$1 AND status='uploaded' RETURNING id`,[row.id]);
+    if(!consumed.rows[0])throw new Error("Ticket state changed before consumption");
+    await client.query("COMMIT");
+    return {ticketId:String(row.id),storageKey,size,sha256};
+  } catch(error) {
+    await client.query("ROLLBACK").catch(()=>undefined);
+    throw error;
+  } finally {client.release();}
 }
 
 async function verifyMimeSignature(path:string,mimeType:string):Promise<void>{
