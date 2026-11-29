@@ -81,12 +81,17 @@ export async function markMediaUploadVerified(input: {
 export async function consumeMediaUploadTicket(input: {
   ticket:string; userId:number; routeKey:string; targetType:string; targetId:string; mimeType:string;
 }): Promise<{ticketId:string;storageKey:string;size:number;sha256:string}> {
+  const values=[digestTicket(input.ticket),input.userId,input.routeKey,input.targetType,input.targetId,input.mimeType];
   const r=await pool.query(`UPDATE media_upload_tickets SET status='consumed',consumed_at=now()
     WHERE token_hash=$1 AND user_id=$2 AND route_key=$3 AND target_type=$4 AND target_id=$5 AND mime_type=$6
       AND status='uploaded' AND expires_at>now()
-    RETURNING id,storage_key,uploaded_size,uploaded_sha256`,
-    [digestTicket(input.ticket),input.userId,input.routeKey,input.targetType,input.targetId,input.mimeType]);
-  const row=r.rows[0]; if(!row) throw new Error("Ticket invalid, expired, consumed or bound to another account/target");
+    RETURNING id,storage_key,uploaded_size,uploaded_sha256`,values);
+  // A retry after a successful consume is safe only for the exact same
+  // authenticated account and route/target/MIME binding.
+  const row=r.rows[0] ?? (await pool.query(`SELECT id,storage_key,uploaded_size,uploaded_sha256
+    FROM media_upload_tickets WHERE token_hash=$1 AND user_id=$2 AND route_key=$3
+      AND target_type=$4 AND target_id=$5 AND mime_type=$6 AND status='consumed' LIMIT 1`,values)).rows[0];
+  if(!row) throw new Error("Ticket invalid, expired or bound to another account/target");
   return {ticketId:String(row.id),storageKey:String(row.storage_key),size:Number(row.uploaded_size),sha256:String(row.uploaded_sha256)};
 }
 
