@@ -13,6 +13,7 @@ import { putOfflineLearningRecord } from "@/components/OfflineLearningStore";
 import { useEffect, useState } from "react";
 
 const LESSON_CACHE_KEY = "dallyletter_cached_lessons_v1";
+const OFFLINE_LEARNING_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 const typeIcon: Record<string, any> = { video: "play-circle", image: "image", audio: "headphones", notes: "file-text", mixed: "layers" };
 const typeColor: Record<string, string> = { video: "#8b5cf6", image: "#3b82f6", audio: "#10b981", notes: "#f59e0b", mixed: "#ef4444" };
 
