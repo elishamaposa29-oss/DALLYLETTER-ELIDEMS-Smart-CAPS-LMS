@@ -622,6 +622,23 @@ test("direct object upload completion verifies HEAD metadata, actual bytes, chec
 });
 
 
+test("all learning and profile media routes use ticketed direct-upload adapters", async () => {
+  const routes = [
+    ["src/routes/lessons.ts", ["lessons.media"]],
+    ["src/routes/assignments.ts", ["assignments.material", "assignments.submission-material"]],
+    ["src/routes/exercises.ts", ["exercises.answer-media", "exercises.question-media"]],
+    ["src/routes/handRaises.ts", ["handRaises.raise-hand.with-media"]],
+    ["src/routes/messages.ts", ["messages.media"]],
+    ["src/routes/users.ts", ["users.me.avatar", "users.me.cover", "users.me.teacher-documents", "qualifications.document"]],
+  ] as const;
+  for (const [file, routeKeys] of routes) {
+    const source = await readFile(file, "utf8");
+    assert.match(source, /registerDirectMediaUploadRoutes\\(/, file + " must expose direct upload adapters");
+    assert.match(source, /persistTicketedMediaUpload\\(/, file + " must preserve verified ticket persistence");
+    for (const key of routeKeys) assert.ok(source.includes('routeKey: "' + key + '"'), file + " is missing " + key);
+  }
+});
+
 test("direct upload ticket and completion endpoints run through real authenticated HTTP routes", async () => {
   await pool.query("UPDATE users SET role='teacher',is_manager=false WHERE id=$1", [userA]);
   const bytes = Buffer.from("%PDF-1.7\\nDallyletter HTTP direct upload route test\\n%%EOF\\n");
