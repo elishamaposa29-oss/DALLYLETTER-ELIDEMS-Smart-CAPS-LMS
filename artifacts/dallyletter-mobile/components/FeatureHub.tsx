@@ -590,8 +590,10 @@ export default function FeatureHub() {
           const raw = await AsyncStorage.getItem(markedKey).catch(() => null);
           try {
             const registry = raw ? JSON.parse(raw) : {};
-            const marked = registry["exercise:" + String(row.id)];
-            if (marked?.result) setExerciseResult(marked.result);
+            const markedKey = "exercise:" + String(row.id);
+            const marked = registry[markedKey];
+            if (marked?.result && Number(marked.savedAt) > 0 && Date.now() - Number(marked.savedAt) <= OFFLINE_LEARNING_RETENTION_MS) setExerciseResult(marked.result);
+            else if (marked) { delete registry[markedKey]; await AsyncStorage.setItem(markedKey, JSON.stringify(registry)).catch(() => undefined); }
           } catch { /* Ignore corrupt marked-result snapshots. */ }
         }
         if (!restored) setError(e instanceof Error ? e.message : "Could not open this item online or from its saved offline copy.");
