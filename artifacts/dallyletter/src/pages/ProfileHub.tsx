@@ -468,9 +468,8 @@ export default function ProfileHub() {
   };
   const uploadDocument = async (qualificationId:number,file?:File) => {
     if(!file)return;
-    const data=new FormData();data.append("file",file);
     setBusy(true);setMessage("");
-    try{await request("/api/qualifications/"+qualificationId+"/document",{method:"POST",body:data});setMessage("Document uploaded. Qualification remains pending verification.");await load();}
+    try{await uploadRouteMedia<any>(file,localStorage.getItem("dallyletter_token"),"/api/qualifications/"+qualificationId+"/document",{fileName:file.name});setMessage("Document uploaded. Qualification remains pending verification.");await load();}
     catch(e){setMessage(e instanceof Error?e.message:"Could not upload document.");}
     finally{setBusy(false);}
   };
@@ -589,9 +588,8 @@ export default function ProfileHub() {
     const allowed=["application/pdf","image/jpeg","image/png","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
     if(!allowed.includes(file.type)){setMessage("Upload a PDF, JPG, PNG, DOC or DOCX file.");return;}
     if(file.size>10*1024*1024){setMessage("Documents must be 10 MB or smaller.");return;}
-    const form=new FormData();form.append("file",file);form.append("documentType",documentType);
     setBusy(true);setMessage("");
-    try{await request("/api/users/me/teacher-documents",{method:"POST",body:form});setMessage(documentType.toUpperCase()+" uploaded and saved.");const rows=await request("/api/users/"+user!.id+"/teacher-documents");setDocuments(Array.isArray(rows)?rows:[]);}
+    try{await uploadRouteMedia<any>(file,localStorage.getItem("dallyletter_token"),"/api/users/me/teacher-documents",{documentType,fileName:file.name});setMessage(documentType.toUpperCase()+" uploaded and saved.");const rows=await request("/api/users/"+user!.id+"/teacher-documents");setDocuments(Array.isArray(rows)?rows:[]);}
     catch(e){setMessage(e instanceof Error?e.message:"Could not upload document.");}
     finally{setBusy(false);}
   };
