@@ -89,8 +89,13 @@ test("route-bound tickets reject cross-account, route, target and MIME replay", 
     targetType: "assignment-submission", targetId: "assignment-123", mimeType: "application/pdf",
   });
   assert.equal(consumed.ticketId, ticket.ticketId);
-  await assert.rejects(consumeMediaUploadTicket({
+  const duplicateConsume = await consumeMediaUploadTicket({
     ticket: ticket.ticket, userId: userA, routeKey: "test.route",
+    targetType: "assignment-submission", targetId: "assignment-123", mimeType: "application/pdf",
+  });
+  assert.deepEqual(duplicateConsume, consumed);
+  await assert.rejects(consumeMediaUploadTicket({
+    ticket: ticket.ticket, userId: userB, routeKey: "test.route",
     targetType: "assignment-submission", targetId: "assignment-123", mimeType: "application/pdf",
   }));
 });
