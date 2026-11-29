@@ -570,6 +570,21 @@ test("direct object upload completion verifies HEAD metadata, actual bytes, chec
     throw new Error("Unexpected object storage method: " + method);
   }) as typeof fetch;
   try {
+    await pool.query("INSERT INTO public.user_cloud_storage(user_id,quota_bytes,used_bytes) VALUES($1,10737418240,0) ON CONFLICT(user_id) DO NOTHING", [userA]);
+    const quotaBefore = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+    const usedBefore = Number(quotaBefore.rows[0]?.used_bytes);
+    await pool.query("UPDATE public.user_cloud_storage SET quota_bytes=used_bytes WHERE user_id=$1", [userA]);
+    await assert.rejects(completeDirectMediaUpload({
+      ticket: ticket.ticket, userId: userA, routeKey: "lessons.media",
+      targetType: "lesson-media-library", targetId: String(userA), mimeType: "application/pdf",
+    }), /CLOUD_QUOTA_EXCEEDED/);
+    const pending = await pool.query("SELECT status FROM media_upload_tickets WHERE id=$1", [ticket.ticketId]);
+    const noLedger = await pool.query("SELECT id FROM public.user_cloud_objects WHERE storage_key=$1", ["media/" + ticket.storageKey]);
+    const unchangedQuota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+    assert.equal(pending.rows[0]?.status, "uploaded");
+    assert.equal(noLedger.rows.length, 0);
+    assert.equal(Number(unchangedQuota.rows[0]?.used_bytes), usedBefore);
+    await pool.query("UPDATE public.user_cloud_storage SET quota_bytes=10737418240 WHERE user_id=$1", [userA]);
     const completed = await completeDirectMediaUpload({
       ticket: ticket.ticket, userId: userA, routeKey: "lessons.media",
       targetType: "lesson-media-library", targetId: String(userA), mimeType: "application/pdf",
