@@ -24,6 +24,7 @@ let memberId = null;
 let groupId = null;
 let runIds = [];
 let stopScheduler = () => {};
+let unhandledHandler = null;
 try {
   const owner = await testPool.query(
     "INSERT INTO users(email,password_hash,name,role) VALUES($1,$2,$3,'owner') RETURNING id",
@@ -43,7 +44,7 @@ try {
   // run, alias that package to a tiny adapter backed by the same test database,
   // avoiding execution of the package TS entrypoint under native Node ESM.
   const dbAdapterPath = join(tempDir, "db-adapter.mjs");
-  await writeFile(dbAdapterPath, `import { createRequire } from "node:module";\nconst require = createRequire(new URL(${JSON.stringify(apiPackageUrl.href)}));\nconst { Pool } = require("pg");\nexport const pool = new Pool({ connectionString: process.env.DATABASE_URL, allowExitOnIdle: true });\n`);
+  await writeFile(dbAdapterPath, `import { createRequire } from "node:module";\nconst require = createRequire(new URL(${JSON.stringify(apiPackageUrl.href)}));\nconst { Pool } = require("pg");\nconst pool = new Pool({ connectionString: process.env.DATABASE_URL, allowExitOnIdle: true });\nconst connect = pool.connect.bind(pool);\npool.connect = (...args) => {\n  if (args.length === 0 && globalThis.__RETENTION_FAIL_NEXT_CONNECT === true) {\n    globalThis.__RETENTION_FAIL_NEXT_CONNECT = false;\n    return Promise.reject(new Error("injected retention pool connection failure"));\n  }\n  return connect(...args);\n};\nexport { pool };\n`);
   await build({
     entryPoints: ["src/lib/retention-cleanup.ts"],
     outfile: join(tempDir,"retention-cleanup.mjs"),
@@ -85,12 +86,39 @@ try {
   assert.ok(manualAudit.rows.some(row=>row.action==="retention.cleanup.started"),"manual cleanup must write a start audit event");
   assert.ok(manualAudit.rows.some(row=>row.action==="retention.cleanup.completed"),"manual cleanup must write a completion audit event");
 
+  // A failed explicit pool.connect() after the run/audit rows exist must leave
+  // a durable failed run, not a permanently-running record.
+  globalThis.__RETENTION_FAIL_NEXT_CONNECT = true;
+  await assert.rejects(
+    runRetentionCleanup({triggerType:"manual",triggeredBy:ownerId,categories:["notifications"],retentionDays:30}),
+    /injected retention pool connection failure/,
+  );
+  const failedRun = await testPool.query(
+    "SELECT id,status,error FROM owner_retention_runs WHERE trigger_type='manual' AND triggered_by=$1 AND error LIKE '%injected retention pool connection failure%' ORDER BY id DESC LIMIT 1",
+    [ownerId],
+  );
+  assert.equal(failedRun.rows[0]?.status,"failed","connection acquisition failure must mark the durable run failed");
+  assert.match(failedRun.rows[0]?.error ?? "",/injected retention pool connection failure/);
+  runIds.push(Number(failedRun.rows[0].id));
+  const failedAudit = await testPool.query("SELECT action FROM audit_logs WHERE target_type='retention_run' AND target_id=$1",[failedRun.rows[0].id]);
+  assert.ok(failedAudit.rows.some(row=>row.action==="retention.cleanup.failed"),"connection acquisition failure must write a failure audit event");
+
   await testPool.query("INSERT INTO notifications(title,message,type,is_read,created_at) VALUES ($1,$2,'general',TRUE,now()-interval '40 days')",[titlePrefix+"-scheduled","scheduled cleanup notification"]);
   await testPool.query(
     "UPDATE owner_retention_policies SET enabled=TRUE,categories='[\"notifications\"]'::jsonb,retention_days=30,interval_hours=24,next_run_at=now()-interval '1 minute',updated_by=$1 WHERE id=1",
     [ownerId],
   );
   const scheduledSince = new Date();
+  const unhandledRejections = [];
+  unhandledHandler = reason => unhandledRejections.push(reason);
+  process.on("unhandledRejection",unhandledHandler);
+  // The first timer tick deliberately loses its connection. It must be caught,
+  // leave the due policy intact, and permit a later tick to retry.
+  globalThis.__RETENTION_FAIL_NEXT_CONNECT = true;
+  await startRetentionCleanupScheduler();
+  await new Promise(resolve=>setTimeout(resolve,100));
+  stopScheduler();
+  assert.equal(unhandledRejections.length,0,"scheduler connection failures must not create unhandled promise rejections");
   await startRetentionCleanupScheduler();
   let scheduled = null;
   for (let attempt=0; attempt<60; attempt++) {
@@ -109,6 +137,8 @@ try {
   console.log("RETENTION_CLEANUP_INTEGRATION: PASS — safe preview, protected unread/payment notifications, manual deletion, audit trail and scheduled execution.");
 } finally {
   stopScheduler();
+  if (unhandledHandler) process.off("unhandledRejection",unhandledHandler);
+  delete globalThis.__RETENTION_FAIL_NEXT_CONNECT;
   if (ownerId != null) {
     await testPool.query("UPDATE owner_retention_policies SET enabled=FALSE,categories='[]'::jsonb,next_run_at=NULL,updated_by=NULL WHERE id=1").catch(()=>undefined);
     if (runIds.length) {
