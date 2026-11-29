@@ -102,4 +102,50 @@ const expiredReplay = await runOutboxWithStatus(200, Date.now() - 91 * 24 * 60 *
 assert.equal(expiredReplay.outbox.size, 1, "expired queued work remains available for manual review");
 assert.equal(expiredReplay.fetchCalls, 0, "expired work must not auto-replay beyond server idempotency retention");
 
+
+async function runOfflineCacheAtAge(ageMs) {
+  const now = 1_800_000_000_000;
+  const cached = new Response(JSON.stringify({ lessons: [{ id: 7, title: "Saved lesson" }] }), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Dallyletter-Offline-Cached-At": String(now - ageMs),
+      "X-Dallyletter-Offline-Bytes": "48",
+    },
+  });
+  const cache = {
+    match: async key => key === "lesson-cache-key" ? cached.clone() : undefined,
+    put: async () => undefined,
+    keys: async () => [],
+    delete: async () => true,
+  };
+  class FixedDate extends Date { static now() { return now; } }
+  const context = {
+    API_CACHE: "api",
+    API_CACHE_FRESH_MS: 5 * 60 * 1000,
+    API_CACHE_MAX_AGE_MS: 60 * 24 * 60 * 60 * 1000,
+    caches: { open: async () => cache },
+    apiCacheKey: async () => "lesson-cache-key",
+    storeApiResponse: async () => undefined,
+    fetch: async () => { throw new Error("offline"); },
+    Date: FixedDate,
+    Response,
+    Headers,
+  };
+  const handle = vm.runInNewContext("(" + extractTopLevelFunction("async function handleOfflineApiGet") + ")", context);
+  return handle({ method: "GET" }, new URL("https://dallyletter.test/api/lessons"));
+}
+
+const day = 24 * 60 * 60 * 1000;
+const atDay60 = await runOfflineCacheAtAge(60 * day);
+assert.equal(atDay60.status, 200, "a saved learning-content response must remain available at the inclusive 60-day boundary");
+assert.deepEqual(await atDay60.json(), { lessons: [{ id: 7, title: "Saved lesson" }] });
+const beforeExpiry = await runOfflineCacheAtAge(60 * day - 1);
+assert.equal(beforeExpiry.status, 200, "saved learning content must remain available immediately before 60-day expiry");
+const afterExpiry = await runOfflineCacheAtAge(60 * day + 1);
+assert.equal(afterExpiry.status, 503, "saved learning content must not be served after the 60-day retention window");
+assert.equal((await afterExpiry.json()).code, "OFFLINE_CACHE_MISS");
+const futureDated = await runOfflineCacheAtAge(-1);
+assert.equal(futureDated.status, 503, "future-dated cache entries must not bypass the offline retention boundary");
+
 console.log("OFFLINE_SERVICE_WORKER: PASS — syntax, account scoping, bounded outbox, drafts and idempotent replay.");
