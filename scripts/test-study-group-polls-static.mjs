@@ -88,7 +88,7 @@ assert.ok(profileLink.includes('href={"/profile/" + Number(userId)}') && profile
 
 assert.ok(messagesApi.includes("async function canOverrideGroupSettings") && messagesApi.includes("control?.mediaBlocked"), "group settings overrides must not bypass explicit media blocks");
 assert.ok(messagesApi.includes("canAccessGroup(groupId, currentUser)") && messagesApi.includes('managerHasPermission(user, "groups.manage")') && messagesApi.includes("canModerateUser(user, creator)"), "Owner and managers must access group chat only within existing role and permission scope");
-assert.ok(messagesApi.includes("const accessibleGroupIds: number[] = []") && messagesApi.includes("recentGroups"), "Owner and manager unread dashboards must include scoped group conversations");
+assert.ok(messagesApi.includes("const groupAccess = await pool.query(") && messagesApi.includes("const accessibleGroupIds = groupAccess.rows") && messagesApi.includes("managerCanAccess") && messagesApi.includes("canModerateUser(user"), "Owner and manager unread dashboards must include scoped group conversations using batched authorization");
 assert.ok(retentionEngine.includes("RETENTION_CATEGORIES") && retentionEngine.includes("pg_try_advisory_lock"), "retention cleanup must use a fixed category allowlist and a cross-instance scheduler lock");
 assert.ok(retentionEngine.includes("NOT EXISTS (SELECT 1 FROM exercise_submissions") && retentionEngine.includes("auto_mark=FALSE"), "retention cleanup must protect learner submissions and auto-marked poll evidence");
 assert.ok(retentionEngine.includes('"retention.cleanup." + status') && retentionEngine.includes("owner_retention_runs"), "retention runs must be durably audited, including failures");
