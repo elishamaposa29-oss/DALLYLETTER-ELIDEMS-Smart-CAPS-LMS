@@ -170,7 +170,7 @@ test("configured but unavailable object storage falls back to PostgreSQL for own
     assert.ok(response, "durable PostgreSQL copy should remain readable during provider outage");
     assert.equal(response.status, 200);
     assert.equal((await response.arrayBuffer()).byteLength, Buffer.byteLength("%PDF-1.7\\nprovider outage fallback\\n%%EOF\\n"));
-    const ledger = await pool.query("SELECT user_id,size_bytes FROM user_cloud_objects WHERE storage_key=$1", ["cloud/media/" + storageKey]);
+    const ledger = await pool.query("SELECT user_id,size_bytes FROM user_cloud_objects WHERE storage_key=$1", ["media/" + storageKey]);
     assert.equal(Number(ledger.rows[0]?.user_id), userA);
   } finally {
     globalThis.fetch = previousFetch;
