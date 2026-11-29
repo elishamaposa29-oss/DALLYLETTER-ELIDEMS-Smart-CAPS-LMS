@@ -119,3 +119,19 @@ export function planOfflineMediaEvictions(
   }
   return evictions;
 }
+
+export function canReserveOfflineUpload(
+  activeSessions: number,
+  activeBytes: number,
+  incomingBytes: number,
+  maxSessions = 5,
+  maxBytes = 100 * 1024 * 1024,
+): boolean {
+  return Number.isSafeInteger(activeSessions) && activeSessions >= 0 &&
+    Number.isSafeInteger(activeBytes) && activeBytes >= 0 &&
+    Number.isSafeInteger(incomingBytes) && incomingBytes > 0 &&
+    Number.isSafeInteger(maxSessions) && maxSessions > 0 &&
+    Number.isSafeInteger(maxBytes) && maxBytes > 0 &&
+    incomingBytes <= maxBytes && activeSessions < maxSessions &&
+    activeBytes + incomingBytes <= maxBytes;
+}
