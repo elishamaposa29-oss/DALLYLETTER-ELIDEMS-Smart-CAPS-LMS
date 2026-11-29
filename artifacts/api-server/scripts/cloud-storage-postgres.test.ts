@@ -116,6 +116,8 @@ test("concurrent PostgreSQL reservations cannot oversubscribe one account quota"
 });
 
 test("deleting a registered media object releases only its owning account quota", async () => {
+  const beforeA = await pool.query("SELECT used_bytes FROM user_cloud_storage WHERE user_id=$1", [userA]);
+  const initialAUsage = Number(beforeA.rows[0]?.used_bytes);
   const owned = await upload(userA, Buffer.from("delete-me"));
   const other = await upload(userB, Buffer.from("keep-me"));
   const beforeB = await pool.query("SELECT used_bytes FROM user_cloud_storage WHERE user_id=$1", [userB]);
@@ -128,7 +130,7 @@ test("deleting a registered media object releases only its owning account quota"
     pool.query("SELECT user_id FROM user_cloud_objects WHERE storage_key=$1", ["media/" + other.storageKey]),
   ]);
   assert.equal(removed.rows.length, 0);
-  assert.equal(Number(quotaA.rows[0]?.used_bytes), 0);
+  assert.equal(Number(quotaA.rows[0]?.used_bytes), initialAUsage);
   assert.equal(Number(quotaB.rows[0]?.used_bytes), otherUsage);
   assert.equal(Number(kept.rows[0]?.user_id), userB);
 });
