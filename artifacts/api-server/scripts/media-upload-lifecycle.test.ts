@@ -268,7 +268,7 @@ test("aged consumed uploads without a published resource reference are cleaned s
   });
   storageKeys.push(orphan.storageKey);
   const quotaBefore = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userB]);
-  const usedBefore = Number(quotaBefore.rows[0]?.used_bytes);
+  const usedBefore = Number(quotaBefore.rows[0]?.used_bytes ?? 0);
   const sha256 = "d".repeat(64);
   await markMediaUploadVerified({
     ticket: orphan.ticket, userId: userB, routeKey: "assignments.submission-material",
@@ -294,7 +294,7 @@ test("aged consumed uploads without a published resource reference are cleaned s
   const ledger = await pool.query("SELECT id FROM public.user_cloud_objects WHERE storage_key=$1", ["media/" + orphan.storageKey]);
   assert.equal(ledger.rows.length, 0);
   const quota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userB]);
-  assert.equal(Number(quota.rows[0]?.used_bytes), usedBefore - 100, "cleanup must release only the orphaned object's quota");
+  assert.equal(Number(quota.rows[0]?.used_bytes), usedBefore, "cleanup must release only the orphaned object's quota");
 });
 
 test("HTTP media delivery denies another account's unreferenced submission draft and permits its uploader", async () => {
