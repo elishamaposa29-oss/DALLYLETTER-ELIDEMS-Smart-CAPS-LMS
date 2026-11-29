@@ -40,6 +40,11 @@ if (!educationSeoTags.templates.past_papers_and_exams.includes("[Subject] past p
 }
 const sitemapPath = path.join(root, "sitemap.xml");
 const sitemap = fs.readFileSync(sitemapPath, "utf8");
+// Required local public assets must survive the production Vite copy.
+for (const assetPath of ["/favicon.svg", "/social/dallyletter-og.png", "/images/learner-dashboard-preview.svg", "/images/prefect-dashboard-preview.svg"]) {
+  const builtAssetPath = path.join(root, assetPath.slice(1));
+  if (!fs.existsSync(builtAssetPath)) throw new Error("Required public image asset is missing from the production output: " + assetPath);
+}
 const imageSitemapPath = path.join(root, "image-sitemap.xml");
 if (!fs.existsSync(imageSitemapPath)) throw new Error("Dedicated image-sitemap.xml is missing from the production build");
 const imageSitemap = fs.readFileSync(imageSitemapPath, "utf8");
@@ -49,11 +54,15 @@ if (!imageSitemap.startsWith('<?xml') || !imageSitemap.includes('<urlset ') || !
 const imageSitemapEntries = [...imageSitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((match) => match[1]);
 const requiredImageEntries = [
   { page: "/", image: "/social/dallyletter-og.png" },
-  { page: "/", image: "/images/learner-dashboard-preview.svg" },
-  { page: "/", image: "/images/prefect-dashboard-preview.svg" },
+  { page: "/", image: "/favicon.svg" },
   { page: "/", image: "/founder/elisha-maposa-origin.jpg" },
   { page: "/founder-story/", image: "/founder/elisha-maposa-origin.jpg" },
 ];
+  const allowedRoleScreenshotUrls = new Set([
+    "https://raw.githubusercontent.com/elishamaposa29-oss/DALLYLETTER-ELIDEMS-Smart-CAPS-LMS/showcase-media/latest/learner-dashboard.png",
+    "https://raw.githubusercontent.com/elishamaposa29-oss/DALLYLETTER-ELIDEMS-Smart-CAPS-LMS/showcase-media/latest/prefect-dashboard.png",
+    "https://raw.githubusercontent.com/elishamaposa29-oss/DALLYLETTER-ELIDEMS-Smart-CAPS-LMS/showcase-media/latest/teacher-dashboard.png",
+  ]);
 for (const entry of requiredImageEntries) {
   const pageUrl = siteUrl + entry.page;
   const imageUrl = siteUrl + entry.image;
@@ -64,6 +73,20 @@ for (const entry of requiredImageEntries) {
   const imageFile = path.join(root, entry.image.slice(1));
   if (!fs.existsSync(imageFile) || fs.statSync(imageFile).size === 0) {
     throw new Error("Image sitemap points to a missing or empty build asset: " + entry.image);
+  }
+}
+if (imageSitemap.includes("learner-dashboard-preview.svg") || imageSitemap.includes("prefect-dashboard-preview.svg") || imageSitemap.includes("teacher-workspace-preview.svg")) {
+  throw new Error("Illustrative dashboard mockups must not be represented as real dashboard screenshots in the image sitemap");
+}
+const imageSitemapUrls = [...imageSitemap.matchAll(/<image:loc>\s*([^<]+)\s*<\/image:loc>/gi)].map((match) => match[1].trim());
+const externalRoleImages = imageSitemapUrls.filter((url) => { try { return new URL(url).origin !== siteOrigin; } catch { return true; } });
+if (externalRoleImages.some((url) => !allowedRoleScreenshotUrls.has(url)) || (externalRoleImages.length !== 0 && externalRoleImages.length !== 3)) {
+  throw new Error("Image sitemap may include only the complete, exact three-image authenticated showcase set");
+}
+for (const imageUrl of imageSitemapUrls) {
+  const parsed = new URL(imageUrl);
+  if (parsed.origin === siteOrigin && !fs.existsSync(path.join(root, parsed.pathname.replace(/^\//, "")))) {
+    throw new Error("Image sitemap references a missing local image asset: " + imageUrl);
   }
 }
 const founderOriginal = path.join(root, "founder", "IMG_20260706_100838.jpg");
@@ -235,7 +258,7 @@ for (const match of sitemap.matchAll(/<loc>(.*?)<\/loc>/g)) {
 }
 for (const match of sitemap.matchAll(/<image:loc>(.*?)<\/image:loc>/g)) {
   const imageUrl = new URL(match[1]);
-  if (imageUrl.origin !== siteOrigin) throw new Error("Sitemap social image points to a stale or non-canonical hostname: " + match[1]);
+  if (imageUrl.origin !== siteOrigin && !allowedRoleScreenshotUrls.has(imageUrl.href)) throw new Error("Sitemap image points to an untrusted or non-canonical hostname: " + match[1]);
 }
 for (const fileName of ["llms.txt", "llms-full.txt"]) {
   const filePath = path.join(root, fileName);
