@@ -172,6 +172,7 @@ test("offline media storage pressure evicts oldest files first and preserves the
     { url: "current.mp4", bytes: 20, downloadedAt: 3 },
   ];
   assert.deepEqual(planOfflineMediaEvictions(entries, 40, 100, 3), ["old.mp4"]);
+  assert.deepEqual(planOfflineMediaEvictions(entries, 0, 100, 2), ["old.mp4"], "quota-only cleanup should not reserve a phantom incoming item");
   assert.deepEqual(planOfflineMediaEvictions(entries, 50, 100, 3, "current.mp4"), ["old.mp4"]);
 });
 
