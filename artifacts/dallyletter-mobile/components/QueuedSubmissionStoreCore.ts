@@ -10,6 +10,7 @@ export type QueuedSubmission = {
   createdAt: string;
   attempts: number;
   lastError?: string;
+  needsAttention?: boolean;
 };
 
 export interface QueueStorage {
@@ -18,8 +19,22 @@ export interface QueueStorage {
 }
 
 const queueKey = (userId: number) => `dallyletter_pending_submissions_v1_user_${userId}`;
+export const MAX_QUEUED_SUBMISSION_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 const MAX_PENDING_SUBMISSIONS = 100;
 const MAX_PENDING_BYTES = 5 * 1024 * 1024;
+
+export function isQueuedSubmissionExpired(item: Pick<QueuedSubmission, "createdAt">, now = Date.now()): boolean {
+  const createdAt = Date.parse(item.createdAt);
+  return !Number.isFinite(createdAt) || now - createdAt > MAX_QUEUED_SUBMISSION_AGE_MS;
+}
+
+export async function markQueuedSubmissionNeedsAttention(storage: QueueStorage, userId: number, id: string, message: string): Promise<QueuedSubmission[]> {
+  const rows = (await listQueuedSubmissions(storage, userId)).map(item =>
+    item.id === id ? { ...item, needsAttention: true, lastError: message.slice(0, 300) } : item
+  );
+  await storage.setItem(queueKey(userId), JSON.stringify(rows));
+  return rows;
+}
 
 export function createSubmissionIdempotencyKey(): string {
   // Works in React Native runtimes without requiring a crypto polyfill.
