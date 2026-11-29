@@ -3,7 +3,7 @@ import { createReadStream, type Dirent } from "node:fs";
 import { open, readdir, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { pool } from "@workspace/db";
-import { getMediaDirectory, persistUploadedMedia, registerExistingCloudMediaObject, removeStoredMedia, streamStoredMedia } from "./media-storage";
+import { getMediaDirectory, persistUploadedMedia, removeStoredMedia, streamStoredMedia } from "./media-storage";
 import { headObject, isObjectStorageConfigured } from "./object-storage";
 
 const SHA256_RE = /^[a-f0-9]{64}$/i;
@@ -128,12 +128,7 @@ export async function consumeMediaUploadTicket(input: {
       SET used_bytes=used_bytes+$2,updated_at=now()
       WHERE user_id=$1 AND used_bytes+$2<=quota_bytes RETURNING user_id`,[input.userId,size]);
     if(!reservation.rows[0])throw new Error("CLOUD_QUOTA_EXCEEDED: Your 10 GiB cloud storage allowance is full.");
-    const category=input.mimeType.startsWith("video/")?"video":
-      input.routeKey.startsWith("lessons.")?"lesson":
-      input.routeKey.startsWith("assignments.")?"assignment":
-      input.routeKey.startsWith("exercises.")?"exercise":
-      input.routeKey.startsWith("messages.")||input.routeKey.startsWith("handRaises.")?"message":
-      input.routeKey.startsWith("users.me.")?"document":"other";
+    const category=cloudCategoryForRoute(input.routeKey,input.targetType);
     const fileName=(input.routeKey+"-"+input.targetId).replace(/[\\/\\0-\\x1f\\x7f]/g,"_").slice(0,180)||"learning-file";
     const storageKey=String(row.storage_key);
     await client.query(`INSERT INTO public.user_cloud_objects
@@ -287,11 +282,9 @@ export async function completeDirectMediaUpload(input:{
       if(!row || !["uploaded","consumed"].includes(String(row.status)) || Number(row.uploaded_size)!==actual.size || String(row.uploaded_sha256||"").trim().toLowerCase()!==actual.sha256) throw error;
     }
   }
-  await registerExistingCloudMediaObject(storageKey,input.mimeType,actual.size,actual.sha256,{
-    userId:Number(input.userId),
-    category:cloudCategoryForRoute(input.routeKey,input.targetType),
-    fileName:storageKey,
-  });
+  // Ticket consumption is the single atomic quota-ledger commit for both
+  // direct-to-object-store and multipart uploads. Do not pre-register here:
+  // doing so would reserve quota twice and make retries appear to exceed quota.
   const consumed=await consumeMediaUploadTicket(input);
   return {storageKey:consumed.storageKey,size:consumed.size,sha256:consumed.sha256};
 }
@@ -308,12 +301,9 @@ export async function persistTicketedMediaUpload(input:{
   try{
     const verified=await markMediaUploadVerified({ticket:ticket.ticket,userId:input.binding.userId,routeKey:input.binding.routeKey,
       targetType:input.binding.targetType,targetId:input.binding.targetId,mimeType:input.mimeType,size:file.size,sha256});
-    const routeCategory = cloudCategoryForRoute(input.binding.routeKey,input.binding.targetType);
-    const backend=await persistUploadedMedia(verified.storageKey,input.mimeType,input.localPath,{
-      userId:Number(input.binding.userId),
-      category:routeCategory,
-      fileName:input.storageKey,
-    });
+    // Persist bytes first; consumeMediaUploadTicket atomically registers the
+    // owner-scoped object and reserves quota only after read-back verification.
+    const backend=await persistUploadedMedia(verified.storageKey,input.mimeType,input.localPath);
     const stored=await streamStoredMedia(verified.storageKey);
     if(!stored||stored.status!==200)throw new Error("Stored object read-back failed");
     const actual=await hashResponse(stored);
