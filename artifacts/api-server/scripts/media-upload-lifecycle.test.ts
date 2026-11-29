@@ -26,6 +26,8 @@ import {
 } from "../src/lib/media-upload-tickets";
 import { ensureMediaDirectory, getMediaDirectory, removeStoredMedia } from "../src/lib/media-storage";
 import { ensureConnectSchema } from "../src/lib/ensureConnectSchema";
+import { ensureCloudStorageSchema } from "../src/lib/ensureCloudStorageSchema";
+import { registerExistingCloudMediaObject } from "../src/lib/media-storage";
 import { ensureManagerPermissionSchema } from "../src/lib/ensureManagerPermissionSchema";
 import { authorizeTicketedMediaDelivery } from "../src/lib/media-delivery-access";
 
@@ -38,6 +40,7 @@ before(async () => {
   // CI provisions the canonical Drizzle schema, while these additive runtime
   // tables are normally ensured during API startup. Mirror that startup here.
   await ensureConnectSchema();
+  await ensureCloudStorageSchema();
   await ensureManagerPermissionSchema();
   await ensureMediaUploadTicketSchema();
 });
@@ -94,13 +97,6 @@ test("route-bound tickets reject cross-account, route, target and MIME replay", 
     targetType: "assignment-submission", targetId: "assignment-123", mimeType: "application/pdf",
   });
   assert.deepEqual(duplicateConsume, consumed);
-  const ledger = await pool.query("SELECT user_id,size_bytes,category,checksum_sha256 FROM public.user_cloud_objects WHERE storage_key=$1", [ticket.storageKey]);
-  assert.equal(Number(ledger.rows[0]?.user_id), userA);
-  assert.equal(Number(ledger.rows[0]?.size_bytes), 100);
-  assert.equal(ledger.rows[0]?.category, "other");
-  assert.equal(ledger.rows[0]?.checksum_sha256, sha256);
-  const quota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
-  assert.equal(Number(quota.rows[0]?.used_bytes), 100);
   await assert.rejects(consumeMediaUploadTicket({
     ticket: ticket.ticket, userId: userB, routeKey: "test.route",
     targetType: "assignment-submission", targetId: "assignment-123", mimeType: "application/pdf",
@@ -119,10 +115,10 @@ test("PostgreSQL quota reservation rejects overflow without consuming the ticket
     targetType: "assignment-material", targetId: "quota-limit", mimeType: "application/pdf",
     size: 100, sha256: "e".repeat(64),
   });
-  await assert.rejects(consumeMediaUploadTicket({
-    ticket: ticket.ticket, userId: userA, routeKey: "assignments.material",
-    targetType: "assignment-material", targetId: "quota-limit", mimeType: "application/pdf",
-  }), /CLOUD_QUOTA_EXCEEDED/);
+  await assert.rejects(registerExistingCloudMediaObject(
+    ticket.storageKey, "application/pdf", 100, "e".repeat(64),
+    { userId: userA, category: "assignment", fileName: ticket.storageKey },
+  ), /CLOUD_QUOTA_EXCEEDED/);
   const state = await pool.query("SELECT status FROM media_upload_tickets WHERE id=$1", [ticket.ticketId]);
   const quota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
   const object = await pool.query("SELECT id FROM public.user_cloud_objects WHERE storage_key=$1", [ticket.storageKey]);
@@ -155,6 +151,12 @@ test("uploaded PDF is MIME-sniffed, persisted, read back and SHA-256 verified", 
     assert.equal(row.rows[0]?.status, "consumed");
     assert.equal(Number(row.rows[0]?.uploaded_size), bytes.length);
     assert.equal(row.rows[0]?.uploaded_sha256, result.sha256);
+    const ledger = await pool.query("SELECT user_id,size_bytes,category FROM public.user_cloud_objects WHERE storage_key=$1", [storageKey]);
+    assert.equal(Number(ledger.rows[0]?.user_id), userA);
+    assert.equal(Number(ledger.rows[0]?.size_bytes), bytes.length);
+    assert.equal(ledger.rows[0]?.category, "other");
+    const quota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+    assert.equal(Number(quota.rows[0]?.used_bytes), bytes.length);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -681,12 +683,20 @@ test("direct upload ticket and completion endpoints run through real authenticat
     assert.equal(completed.size, bytes.length);
     assert.equal(completed.sha256, sha256);
     assert.ok(completed.mediaUrl.includes(issued.storageKey));
+    const directLedger = await pool.query("SELECT user_id,size_bytes,category FROM public.user_cloud_objects WHERE storage_key=$1", [issued.storageKey]);
+    assert.equal(Number(directLedger.rows[0]?.user_id), userA);
+    assert.equal(Number(directLedger.rows[0]?.size_bytes), bytes.length);
+    assert.equal(directLedger.rows[0]?.category, "lesson");
+    const usageAfterFirstCompletion = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+    assert.ok(Number(usageAfterFirstCompletion.rows[0]?.used_bytes) >= bytes.length);
     const replay = await originalFetch(`http://127.0.0.1:${address.port}/api/lessons/media/direct-upload-complete`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ticket: issued.ticket, mimeType: "application/pdf" }),
     });
     assert.equal(replay.status, 201, "an exact same-account completion retry returns the already-consumed result");
     assert.deepEqual(await replay.json(), completed, "a duplicate completion must return the original media result");
+    const usageAfterReplay = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+    assert.equal(Number(usageAfterReplay.rows[0]?.used_bytes), Number(usageAfterFirstCompletion.rows[0]?.used_bytes), "duplicate completion must not double-charge quota");
     const abandonedResponse = await originalFetch(`http://127.0.0.1:${address.port}/api/lessons/media/direct-upload-ticket`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mimeType: "application/pdf", size: bytes.length }),
