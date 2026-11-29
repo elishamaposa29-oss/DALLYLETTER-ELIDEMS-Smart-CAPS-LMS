@@ -30,6 +30,7 @@ import CloudStorageManager from "@/components/CloudStorageManager";
 
 type Section = "cloud" | "assignments" | "exercises" | "polls" | "notifications" | "groups" | "messages" | "payments" | "achievements" | "prefect" | "reports" | "audit";
 type Row = Record<string, any> & { id: number; title?: string; name?: string };
+const OFFLINE_LEARNING_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
 function stableValue(value: any): string {
   if (value === undefined) return "undefined";
@@ -508,19 +509,21 @@ export default function FeatureHub() {
           const bundleRaw = await AsyncStorage.getItem(bundleKey).catch(() => null);
           try {
             const bundles = bundleRaw ? JSON.parse(bundleRaw) : {};
-            const savedRows = Object.values(bundles).flatMap((bundle: any) => Array.isArray(bundle?.[target]) ? bundle[target] : []);
+            const freshBundles = Object.values(bundles).filter((bundle: any) => Number(bundle?.accountId) === Number(user.id) && bundle?.role === role && Number(bundle?.savedAt) > 0 && Date.now() - Number(bundle.savedAt) <= OFFLINE_LEARNING_RETENTION_MS);
+            const savedRows = freshBundles.flatMap((bundle: any) => Array.isArray(bundle?.[target]) ? bundle[target] : []);
             const merged = new Map<string, any>();
             [...savedRows, ...loadedRows].forEach(item => { if (item?.id != null) merged.set(String(item.id), item); });
             loadedRows = [...merged.values()];
           } catch { /* Ignore a damaged bundle and keep server results. */ }
         }
         setRows(loadedRows);
-        if (cacheKey) await AsyncStorage.setItem(cacheKey, JSON.stringify(loadedRows)).catch(() => undefined);
+        if (cacheKey) await Promise.all([AsyncStorage.setItem(cacheKey, JSON.stringify(loadedRows)), AsyncStorage.setItem(cacheKey + "_saved_at", String(Date.now()))]).catch(() => undefined);
       }
     } catch (e) {
       if (cacheKey) {
-        const cached = await AsyncStorage.getItem(cacheKey).catch(() => null);
-        if (cached) {
+        const [cached, savedAtRaw] = await Promise.all([AsyncStorage.getItem(cacheKey).catch(() => null), AsyncStorage.getItem(cacheKey + "_saved_at").catch(() => null)]);
+        const savedAt = Number(savedAtRaw || 0);
+        if (cached && Number.isFinite(savedAt) && savedAt > 0 && Date.now() - savedAt <= OFFLINE_LEARNING_RETENTION_MS) {
           try {
             const saved = JSON.parse(cached);
             if (Array.isArray(saved)) {
@@ -529,6 +532,8 @@ export default function FeatureHub() {
               return;
             }
           } catch { /* Ignore invalid cached data and show the real load error. */ }
+        } else {
+          await AsyncStorage.multiRemove([cacheKey, cacheKey + "_saved_at"]).catch(() => undefined);
         }
       }
       setError(e instanceof Error ? e.message : "Could not load content. Retry when connected.");
@@ -571,8 +576,14 @@ export default function FeatureHub() {
           const raw = await AsyncStorage.getItem(savedKey).catch(() => null);
           try {
             const registry = raw ? JSON.parse(raw) : {};
-            const entry = registry[section + ":" + String(row.id)];
-            if (entry?.detail) { setDetail(entry.detail); restored = true; }
+            const itemKey = section + ":" + String(row.id);
+            const entry = registry[itemKey];
+            if (entry?.detail && Number(entry.accountId) === Number(user?.id) && entry.role === role && Number(entry.savedAt) > 0 && Date.now() - Number(entry.savedAt) <= OFFLINE_LEARNING_RETENTION_MS) {
+              setDetail(entry.detail); restored = true;
+            } else if (entry) {
+              delete registry[itemKey];
+              await AsyncStorage.setItem(savedKey, JSON.stringify(registry)).catch(() => undefined);
+            }
           } catch { /* Ignore corrupt offline item snapshots. */ }
         }
         if (section === "exercises" && markedKey && isStudent) {
