@@ -169,13 +169,21 @@ export async function completeDirectMediaUpload(input:{
 }):Promise<{storageKey:string;size:number;sha256:string}>{
   if(!isObjectStorageConfigured())throw new Error("Object storage is not configured");
   const found=await pool.query(
-    `SELECT storage_key,mime_type,max_bytes,expected_sha256 FROM media_upload_tickets
+    `SELECT storage_key,mime_type,max_bytes,expected_sha256,status,uploaded_size,uploaded_sha256 FROM media_upload_tickets
      WHERE token_hash=$1 AND user_id=$2 AND route_key=$3 AND target_type=$4 AND target_id=$5
-       AND mime_type=$6 AND status='issued' AND expires_at>now() LIMIT 1`,
+       AND mime_type=$6 AND (status='consumed' OR (status IN ('issued','uploaded') AND expires_at>now())) LIMIT 1`,
     [digestTicket(input.ticket),input.userId,input.routeKey,input.targetType,input.targetId,input.mimeType],
   );
-  const ticket=found.rows[0] as {storage_key:string;mime_type:string;max_bytes:number|string;expected_sha256:string|null}|undefined;
-  if(!ticket)throw new Error("Upload ticket is invalid, expired, consumed or bound to another account/target");
+  const ticket=found.rows[0] as {storage_key:string;mime_type:string;max_bytes:number|string;expected_sha256:string|null;status:string;uploaded_size:number|string|null;uploaded_sha256:string|null}|undefined;
+  if(!ticket)throw new Error("Upload ticket is invalid, expired or bound to another account/target");
+  if(ticket.status==="consumed") {
+    if(!ticket.uploaded_size||!ticket.uploaded_sha256)throw new Error("Consumed ticket is missing verified upload metadata");
+    return {storageKey:String(ticket.storage_key),size:Number(ticket.uploaded_size),sha256:String(ticket.uploaded_sha256)};
+  }
+  if(ticket.status==="uploaded") {
+    const consumed=await consumeMediaUploadTicket(input);
+    return {storageKey:consumed.storageKey,size:consumed.size,sha256:consumed.sha256};
+  }
   const storageKey=String(ticket.storage_key);
   const maxBytes=Number(ticket.max_bytes);
   const metadata=await headObject(storageKey);
@@ -201,8 +209,17 @@ export async function completeDirectMediaUpload(input:{
     await pool.query("UPDATE media_upload_tickets SET status='rejected' WHERE token_hash=$1 AND status='issued'",[digestTicket(input.ticket)]).catch(()=>undefined);
     throw error;
   }
-  await markMediaUploadVerified({ticket:input.ticket,userId:input.userId,routeKey:input.routeKey,targetType:input.targetType,targetId:input.targetId,mimeType:input.mimeType,size:actual.size,sha256:actual.sha256});
-  const consumed=await consumeMediaUploadTicket({ticket:input.ticket,userId:input.userId,routeKey:input.routeKey,targetType:input.targetType,targetId:input.targetId,mimeType:input.mimeType});
+  try {
+    await markMediaUploadVerified({ticket:input.ticket,userId:input.userId,routeKey:input.routeKey,targetType:input.targetType,targetId:input.targetId,mimeType:input.mimeType,size:actual.size,sha256:actual.sha256});
+  } catch(error) {
+    // Another concurrent completion may have verified this exact ticket first.
+    const retry=await pool.query(`SELECT status,uploaded_size,uploaded_sha256 FROM media_upload_tickets
+      WHERE token_hash=$1 AND user_id=$2 AND route_key=$3 AND target_type=$4 AND target_id=$5 AND mime_type=$6 LIMIT 1`,
+      [digestTicket(input.ticket),input.userId,input.routeKey,input.targetType,input.targetId,input.mimeType]);
+    const row=retry.rows[0];
+    if(!row || !["uploaded","consumed"].includes(String(row.status)) || !row.uploaded_size || !row.uploaded_sha256) throw error;
+  }
+  const consumed=await consumeMediaUploadTicket(input);
   return {storageKey:consumed.storageKey,size:consumed.size,sha256:consumed.sha256};
 }
 
