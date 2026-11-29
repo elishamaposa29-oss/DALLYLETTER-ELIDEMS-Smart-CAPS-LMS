@@ -70,7 +70,11 @@ export function registerDirectMediaUploadRoutes(
         : { mediaUrl: `/api/lessons/media/${completed.storageKey}?type=${encodeURIComponent(mimeType)}`,
             storageKey: completed.storageKey, mimeType, size: completed.size, sha256: completed.sha256 };
       response.status(201).json(payload);
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith("CLOUD_QUOTA_EXCEEDED:")) {
+        response.status(413).json({ code: "CLOUD_QUOTA_EXCEEDED", error: "Your 10 GiB cloud storage allowance is full. Delete files you no longer need, then retry this upload." });
+        return;
+      }
       response.status(400).json({ error: "The uploaded object failed ticket, size, MIME or checksum verification. Restart the upload." });
     }
   });
