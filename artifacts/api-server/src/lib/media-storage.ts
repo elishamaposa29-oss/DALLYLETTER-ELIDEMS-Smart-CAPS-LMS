@@ -208,6 +208,41 @@ export async function streamStoredMedia(storageKey: string, range?: string): Pro
 export async function removeStoredMedia(storageKey: string): Promise<void> {
   const startedAt = performance.now();
   const backend = isObjectStorageConfigured() ? "s3-compatible" : "postgres-chunks";
+  const registered = await pool.query(
+    "SELECT id,user_id,size_bytes FROM public.user_cloud_objects WHERE storage_key=$1 LIMIT 1",
+    ["media/" + storageKey],
+  );
+  if (registered.rows[0]) {
+    const chunks = await pool.query("SELECT 1 FROM media_object_chunks WHERE storage_key=$1 LIMIT 1", [storageKey]);
+    if (chunks.rows.length) {
+      await pool.query("DELETE FROM media_object_chunks WHERE storage_key=$1", [storageKey]);
+    } else if (isObjectStorageConfigured()) {
+      await deleteObject(storageKey);
+    } else {
+      throw new Error("Cloud provider is unavailable; the registered object and quota were preserved for retry.");
+    }
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const removed = await client.query(
+        "DELETE FROM public.user_cloud_objects WHERE id=$1 AND user_id=$2 RETURNING size_bytes",
+        [registered.rows[0].id, registered.rows[0].user_id],
+      );
+      if (removed.rows[0]) {
+        await client.query(
+          "UPDATE public.user_cloud_storage SET used_bytes=GREATEST(0,used_bytes-$2),updated_at=now() WHERE user_id=$1",
+          [registered.rows[0].user_id, removed.rows[0].size_bytes],
+        );
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally { client.release(); }
+    await deleteStoredMedia(storageKey);
+    emitMediaMetric({ operation: "delete", backend, outcome: "success", durationMs: mediaDurationSince(startedAt), statusCode: 204 });
+    return;
+  }
   if (isObjectStorageConfigured()) await deleteObject(storageKey);
   await pool.query("DELETE FROM media_object_chunks WHERE storage_key = $1", [storageKey]);
   await deleteStoredMedia(storageKey);
