@@ -81,6 +81,19 @@ test("real PostgreSQL uploads register bytes and ownership independently for two
   assert.equal(Number(quotaA.rows[0]?.used_bytes), bytesA.length);
   assert.equal(Number(quotaB.rows[0]?.used_bytes), bytesB.length);
   assert.equal(Number(quotaA.rows[0]?.quota_bytes), 10 * 1024 * 1024 * 1024);
+  const duplicateFile = await fixture(bytesA);
+  const duplicate = await persistUploadedMedia(a.storageKey, "application/pdf", duplicateFile.path, {
+    userId: userA, category: "document", fileName: "quota-test.pdf",
+  });
+  assert.equal(duplicate, "database");
+  const afterDuplicate = await pool.query("SELECT used_bytes FROM user_cloud_storage WHERE user_id=$1", [userA]);
+  assert.equal(Number(afterDuplicate.rows[0]?.used_bytes), bytesA.length);
+  const replayFile = await fixture(bytesA);
+  await assert.rejects(persistUploadedMedia(a.storageKey, "application/pdf", replayFile.path, {
+    userId: userB, category: "document", fileName: "quota-test.pdf",
+  }), /MEDIA_STORAGE_KEY_CONFLICT/);
+  const stillOwned = await pool.query("SELECT user_id FROM user_cloud_objects WHERE storage_key=$1", ["media/" + a.storageKey]);
+  assert.equal(Number(stillOwned.rows[0]?.user_id), userA);
 });
 
 test("quota overflow is rejected without leaving a reservation or object record", async () => {
