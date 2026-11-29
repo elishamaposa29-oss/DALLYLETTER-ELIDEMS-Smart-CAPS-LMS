@@ -297,7 +297,17 @@ export async function persistTicketedMediaUpload(input:{
   try{
     const verified=await markMediaUploadVerified({ticket:ticket.ticket,userId:input.binding.userId,routeKey:input.binding.routeKey,
       targetType:input.binding.targetType,targetId:input.binding.targetId,mimeType:input.mimeType,size:file.size,sha256});
-    const backend=await persistUploadedMedia(verified.storageKey,input.mimeType,input.localPath);
+    const routeCategory = input.binding.routeKey.startsWith("lessons.") ? "lesson"
+      : input.binding.routeKey.startsWith("assignments.") ? "assignment"
+      : input.binding.routeKey.startsWith("exercises.") ? "exercise"
+      : input.binding.routeKey.startsWith("messages.") ? "message"
+      : input.binding.routeKey.includes("teacher-documents") || input.binding.routeKey === "qualifications.document" ? "document"
+      : "other";
+    const backend=await persistUploadedMedia(verified.storageKey,input.mimeType,input.localPath,{
+      userId:Number(input.binding.userId),
+      category:routeCategory,
+      fileName:input.storageKey,
+    });
     const stored=await streamStoredMedia(verified.storageKey);
     if(!stored||stored.status!==200)throw new Error("Stored object read-back failed");
     const actual=await hashResponse(stored);
