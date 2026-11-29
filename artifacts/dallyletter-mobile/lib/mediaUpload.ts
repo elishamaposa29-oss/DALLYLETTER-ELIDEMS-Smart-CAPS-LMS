@@ -1,4 +1,5 @@
 import { getApiUrl } from "@workspace/api-client-react";
+import * as FileSystem from "expo-file-system/legacy";
 
 type DirectTicket = { ticket: string; uploadUrl: string; method: "PUT"; headers: Record<string, string> };
 
@@ -28,20 +29,19 @@ export async function uploadRouteMedia(
     return payload;
   };
 
-  let blob: Blob;
-  try {
-    const local = await fetch(uri);
-    if (!local.ok) throw new Error("Could not read selected media.");
-    blob = await local.blob();
-  } catch {
+  // Read only file metadata here. Sending the native URI with Expo's binary
+  // uploader avoids loading an entire video/document into a JavaScript Blob.
+  const info = await FileSystem.getInfoAsync(uri).catch(() => null);
+  if (!info?.exists || !("size" in info) || !Number.isSafeInteger(Number(info.size)) || Number(info.size) <= 0) {
     return fallback();
   }
+  const size = Number(info.size);
 
   let ticket: DirectTicket | null = null;
   try {
     const issued = await fetch(getApiUrl(routeUrl("/direct-upload-ticket")), {
       method: "POST", headers: { ...auth, "Content-Type": "application/json" },
-      body: JSON.stringify({ ...fields, mimeType, size: blob.size, fileName }),
+      body: JSON.stringify({ ...fields, mimeType, size, fileName }),
     });
     if (issued.status === 400 || issued.status === 401 || issued.status === 403) {
       const error = await issued.json().catch(() => ({}));
@@ -50,8 +50,8 @@ export async function uploadRouteMedia(
     if (!issued.ok) return fallback();
     ticket = await issued.json() as DirectTicket;
     if (!ticket.ticket || !ticket.uploadUrl || ticket.method !== "PUT") return fallback();
-    const stored = await fetch(ticket.uploadUrl, { method: "PUT", headers: ticket.headers || {}, body: blob });
-    if (!stored.ok) throw new Error("Object storage upload failed.");
+    const stored = await FileSystem.uploadAsync(ticket.uploadUrl, uri, { httpMethod: "PUT", uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT, headers: ticket.headers || {} });
+    if (stored.status < 200 || stored.status >= 300) throw new Error("Object storage upload failed (HTTP " + stored.status + ").");
     const completed = await fetch(getApiUrl(routeUrl("/direct-upload-complete")), {
       method: "POST", headers: { ...auth, "Content-Type": "application/json" },
       body: JSON.stringify({ ...fields, ticket: ticket.ticket, mimeType, fileName }),
