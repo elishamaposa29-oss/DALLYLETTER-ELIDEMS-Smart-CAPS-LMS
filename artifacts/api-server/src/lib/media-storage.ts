@@ -75,6 +75,56 @@ export async function deleteStoredMedia(storageKey: string): Promise<void> {
 
 export type CloudMediaOwner = { userId: number; category: CloudStorageCategory; fileName: string };
 
+export async function registerExistingCloudMediaObject(
+  storageKey: string,
+  mimeType: string,
+  sizeBytes: number,
+  checksumSha256: string,
+  owner: CloudMediaOwner,
+): Promise<void> {
+  if (!Number.isSafeInteger(owner.userId) || owner.userId <= 0 || !isCloudStorageCategory(owner.category) ||
+      !Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || !/^[a-f0-9]{64}$/i.test(checksumSha256)) {
+    throw new Error("Invalid verified cloud object metadata");
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("SELECT pg_advisory_lock(hashtext('dallyletter-cloud-media'),hashtext($1))", [storageKey]);
+    await client.query("BEGIN");
+    const existing = await client.query(
+      "SELECT user_id,mime_type,size_bytes,category,file_name,checksum_sha256 FROM user_cloud_objects WHERE storage_key=$1 FOR UPDATE",
+      [storageKey],
+    );
+    const name = safeCloudFileName(owner.fileName);
+    if (existing.rows[0]) {
+      const row = existing.rows[0];
+      if (Number(row.user_id) !== owner.userId || String(row.mime_type) !== mimeType ||
+          Number(row.size_bytes) !== sizeBytes || String(row.category) !== owner.category ||
+          String(row.file_name) !== name || String(row.checksum_sha256 || "").toLowerCase() !== checksumSha256.toLowerCase()) {
+        throw new Error("MEDIA_STORAGE_KEY_CONFLICT: Storage key is already registered to different content or another account.");
+      }
+      await client.query("COMMIT");
+      return;
+    }
+    await client.query("INSERT INTO user_cloud_storage(user_id,quota_bytes,used_bytes) VALUES($1,$2,0) ON CONFLICT(user_id) DO NOTHING", [owner.userId, CLOUD_STORAGE_QUOTA_BYTES]);
+    const reservation = await client.query(
+      "UPDATE user_cloud_storage SET used_bytes=used_bytes+$2,updated_at=now() WHERE user_id=$1 AND used_bytes+$2<=quota_bytes RETURNING user_id",
+      [owner.userId, sizeBytes],
+    );
+    if (!reservation.rows[0]) throw new Error("CLOUD_QUOTA_EXCEEDED: Your 10 GiB cloud storage allowance is full.");
+    await client.query(
+      "INSERT INTO user_cloud_objects(id,user_id,storage_key,file_name,mime_type,size_bytes,category,checksum_sha256) VALUES(gen_random_uuid(),$1,$2,$3,$4,$5,$6,$7)",
+      [owner.userId, storageKey, name, mimeType, sizeBytes, owner.category, checksumSha256.toLowerCase()],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    await client.query("SELECT pg_advisory_unlock(hashtext('dallyletter-cloud-media'),hashtext($1))", [storageKey]).catch(() => undefined);
+    client.release();
+  }
+}
+
 export async function persistUploadedMedia(storageKey: string, mimeType: string, localPath: string, owner?: CloudMediaOwner): Promise<"object-storage" | "database"> {
   const startedAt = performance.now();
   const fileStats = await stat(localPath);
