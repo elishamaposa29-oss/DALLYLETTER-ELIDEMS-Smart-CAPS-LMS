@@ -143,7 +143,11 @@ router.post("/sessions/:id/complete", requireAuth, async (req, res): Promise<voi
     tempPath = path.join(getMediaDirectory(), "resumable-" + storageKey + ".part");
     await writeFile(tempPath, Buffer.alloc(0));
     for (const chunk of chunks.rows) await appendFile(tempPath, Buffer.from(chunk.data));
-    await persistUploadedMedia(storageKey, session.mime_type, tempPath);
+    await persistUploadedMedia(storageKey, session.mime_type, tempPath, {
+      userId: Number(req.currentUser!.id),
+      category: session.mime_type.startsWith("video/") ? "video" : "other",
+      fileName: String(session.file_name || "learning-file"),
+    });
     persistedStorageKey = storageKey;
     tempPath = null;
     const mediaUrl = "/api/lessons/media/" + storageKey + "?type=" + encodeURIComponent(session.mime_type);
