@@ -633,8 +633,8 @@ test("all learning and profile media routes use ticketed direct-upload adapters"
   ] as const;
   for (const [file, routeKeys] of routes) {
     const source = await readFile(file, "utf8");
-    assert.match(source, /registerDirectMediaUploadRoutes\\(/, file + " must expose direct upload adapters");
-    assert.match(source, /persistTicketedMediaUpload\\(/, file + " must preserve verified ticket persistence");
+    assert.match(source, /registerDirectMediaUploadRoutes\(/, file + " must expose direct upload adapters");
+    assert.match(source, /persistTicketedMediaUpload\(/, file + " must preserve verified ticket persistence");
     for (const key of routeKeys) assert.ok(source.includes('routeKey: "' + key + '"'), file + " is missing " + key);
   }
 });
