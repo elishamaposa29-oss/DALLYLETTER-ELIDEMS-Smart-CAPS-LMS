@@ -104,6 +104,7 @@ test("route-bound tickets reject cross-account, route, target and MIME replay", 
 });
 
 test("PostgreSQL quota reservation rejects overflow without consuming the ticket or leaking usage", async () => {
+  await pool.query("INSERT INTO public.user_cloud_storage(user_id,quota_bytes,used_bytes) VALUES($1,10737418240,0) ON CONFLICT(user_id) DO NOTHING", [userA]);
   await pool.query("UPDATE public.user_cloud_storage SET quota_bytes=used_bytes WHERE user_id=$1", [userA]);
   const ticket = await issueMediaUploadTicket({
     userId: userA, routeKey: "assignments.material", targetType: "assignment-material",
