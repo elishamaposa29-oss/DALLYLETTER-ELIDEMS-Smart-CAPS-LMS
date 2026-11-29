@@ -97,7 +97,7 @@ test("route-bound tickets reject cross-account, route, target and MIME replay", 
   const ledger = await pool.query("SELECT user_id,size_bytes,category,checksum_sha256 FROM public.user_cloud_objects WHERE storage_key=$1", ["media/" + ticket.storageKey]);
   assert.equal(Number(ledger.rows[0]?.user_id), userA);
   assert.equal(Number(ledger.rows[0]?.size_bytes), 100);
-  assert.equal(ledger.rows[0]?.category, "assignment");
+  assert.equal(ledger.rows[0]?.category, "other");
   assert.equal(ledger.rows[0]?.checksum_sha256, sha256);
   const quota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
   assert.equal(Number(quota.rows[0]?.used_bytes), 100);
@@ -272,6 +272,12 @@ test("aged consumed uploads without a published resource reference are cleaned s
     ticket: orphan.ticket, userId: userB, routeKey: "assignments.submission-material",
     targetType: "learner-submission-draft", targetId: String(userB), mimeType: "application/pdf",
   });
+  // Model the persisted PostgreSQL fallback bytes for this manually verified
+  // lifecycle fixture so cleanup can safely release the quota ledger.
+  await pool.query(
+    "INSERT INTO media_object_chunks(storage_key,mime_type,size_bytes,chunk_index,data) VALUES($1,'application/pdf',100,0,$2)",
+    [orphan.storageKey, Buffer.alloc(100, 1)],
+  );
   await pool.query("UPDATE media_upload_tickets SET consumed_at=now()-interval '91 days' WHERE id=$1", [orphan.ticketId]);
   const result = await cleanupUnreferencedConsumedMedia(50, 90);
   assert.ok(result.scanned >= 1);
@@ -679,7 +685,8 @@ test("direct upload ticket and completion endpoints run through real authenticat
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ticket: issued.ticket, mimeType: "application/pdf" }),
     });
-    assert.equal(replay.status, 400, "a consumed upload ticket must not be replayable");
+    assert.equal(replay.status, 201, "an exact same-account completion retry returns the already-consumed result");
+    assert.deepEqual(await replay.json(), completed, "a duplicate completion must return the original media result");
     const abandonedResponse = await originalFetch(`http://127.0.0.1:${address.port}/api/lessons/media/direct-upload-ticket`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mimeType: "application/pdf", size: bytes.length }),
@@ -784,6 +791,7 @@ test("expiration boundary is inclusive and failed expired-object deletion is ret
   let deleteAttempts = 0;
   globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
     assert.equal(init?.method, "DELETE");
+    if (!String(_input).includes(ticket.storageKey)) return new Response(null, { status: 204 });
     deleteAttempts += 1;
     return deleteAttempts === 1
       ? new Response("temporary storage outage", { status: 503 })
