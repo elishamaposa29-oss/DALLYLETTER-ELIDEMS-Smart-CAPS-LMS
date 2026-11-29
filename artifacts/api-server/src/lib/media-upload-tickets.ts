@@ -3,7 +3,7 @@ import { createReadStream, type Dirent } from "node:fs";
 import { open, readdir, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { pool } from "@workspace/db";
-import { getMediaDirectory, persistUploadedMedia, removeStoredMedia, streamStoredMedia } from "./media-storage";
+import { getMediaDirectory, persistUploadedMedia, registerExistingCloudMediaObject, removeStoredMedia, streamStoredMedia } from "./media-storage";
 import { headObject, isObjectStorageConfigured } from "./object-storage";
 
 const SHA256_RE = /^[a-f0-9]{64}$/i;
@@ -220,6 +220,16 @@ export async function abortDirectMediaUpload(input:{
   return true;
 }
 
+function cloudCategoryForRoute(routeKey: string, targetType?: string): "video" | "lesson" | "assignment" | "exercise" | "study_group" | "message" | "document" | "other" {
+  if (targetType === "study-group-cover") return "study_group";
+  if (routeKey.startsWith("lessons.")) return "lesson";
+  if (routeKey.startsWith("assignments.")) return "assignment";
+  if (routeKey.startsWith("exercises.")) return "exercise";
+  if (routeKey.startsWith("messages.")) return "message";
+  if (routeKey.includes("teacher-documents") || routeKey === "qualifications.document") return "document";
+  return "other";
+}
+
 export async function completeDirectMediaUpload(input:{
   ticket:string; userId:number; routeKey:string; targetType:string; targetId:string; mimeType:string;
 }):Promise<{storageKey:string;size:number;sha256:string}>{
@@ -281,6 +291,11 @@ export async function completeDirectMediaUpload(input:{
       if(!row || !["uploaded","consumed"].includes(String(row.status)) || Number(row.uploaded_size)!==actual.size || String(row.uploaded_sha256||"").trim().toLowerCase()!==actual.sha256) throw error;
     }
   }
+  await registerExistingCloudMediaObject(storageKey,input.mimeType,actual.size,actual.sha256,{
+    userId:Number(input.userId),
+    category:cloudCategoryForRoute(input.routeKey,input.targetType),
+    fileName:storageKey,
+  });
   const consumed=await consumeMediaUploadTicket(input);
   return {storageKey:consumed.storageKey,size:consumed.size,sha256:consumed.sha256};
 }
@@ -297,12 +312,7 @@ export async function persistTicketedMediaUpload(input:{
   try{
     const verified=await markMediaUploadVerified({ticket:ticket.ticket,userId:input.binding.userId,routeKey:input.binding.routeKey,
       targetType:input.binding.targetType,targetId:input.binding.targetId,mimeType:input.mimeType,size:file.size,sha256});
-    const routeCategory = input.binding.routeKey.startsWith("lessons.") ? "lesson"
-      : input.binding.routeKey.startsWith("assignments.") ? "assignment"
-      : input.binding.routeKey.startsWith("exercises.") ? "exercise"
-      : input.binding.routeKey.startsWith("messages.") ? "message"
-      : input.binding.routeKey.includes("teacher-documents") || input.binding.routeKey === "qualifications.document" ? "document"
-      : "other";
+    const routeCategory = cloudCategoryForRoute(input.binding.routeKey,input.binding.targetType);
     const backend=await persistUploadedMedia(verified.storageKey,input.mimeType,input.localPath,{
       userId:Number(input.binding.userId),
       category:routeCategory,
