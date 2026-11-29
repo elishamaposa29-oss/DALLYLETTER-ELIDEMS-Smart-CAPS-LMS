@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pool } from "@workspace/db";
 import { ensureCloudStorageSchema } from "../src/lib/ensureCloudStorageSchema";
-import { persistUploadedMedia, removeStoredMedia } from "../src/lib/media-storage";
+import { persistUploadedMedia, removeStoredMedia, streamStoredMedia } from "../src/lib/media-storage";
 
 const suffix = randomUUID();
 let userA = 0;
@@ -146,4 +146,34 @@ test("deleting a registered media object releases only its owning account quota"
   assert.equal(Number(quotaA.rows[0]?.used_bytes), initialAUsage);
   assert.equal(Number(quotaB.rows[0]?.used_bytes), otherUsage);
   assert.equal(Number(kept.rows[0]?.user_id), userB);
+});
+
+
+test("configured but unavailable object storage falls back to PostgreSQL for owner-scoped uploads and reads", async () => {
+  const file = await fixture(Buffer.from("%PDF-1.7\\nprovider outage fallback\\n%%EOF\\n"));
+  const storageKey = randomUUID();
+  keys.push(storageKey);
+  const previousFetch = globalThis.fetch;
+  try {
+    process.env.MEDIA_S3_ENDPOINT = "https://objects.example.test";
+    process.env.MEDIA_S3_BUCKET = "private-media";
+    process.env.MEDIA_S3_ACCESS_KEY_ID = "test-access";
+    process.env.MEDIA_S3_SECRET_ACCESS_KEY = "test-secret";
+    process.env.MEDIA_S3_REGION = "auto";
+    globalThis.fetch = (async () => { throw new Error("simulated object-storage outage"); }) as typeof fetch;
+
+    const stored = await persistUploadedMedia(storageKey, "application/pdf", file.path, {
+      userId: userA, category: "document", fileName: "provider-fallback.pdf",
+    });
+    assert.equal(stored, "database");
+    const response = await streamStoredMedia(storageKey);
+    assert.ok(response, "durable PostgreSQL copy should remain readable during provider outage");
+    assert.equal(response.status, 200);
+    assert.equal((await response.arrayBuffer()).byteLength, Buffer.byteLength("%PDF-1.7\\nprovider outage fallback\\n%%EOF\\n"));
+    const ledger = await pool.query("SELECT user_id,size_bytes FROM user_cloud_objects WHERE storage_key=$1", ["cloud/media/" + storageKey]);
+    assert.equal(Number(ledger.rows[0]?.user_id), userA);
+  } finally {
+    globalThis.fetch = previousFetch;
+    providerEnv.forEach((key) => { delete process.env[key]; });
+  }
 });
