@@ -71,8 +71,27 @@ if (imageSitemapResult) {
   if (!imageSitemapResult.body.startsWith('<?xml') || !imageSitemapResult.body.includes('<urlset ') || !imageSitemapResult.body.includes("http://www.google.com/schemas/sitemap-image/1.1")) {
     fail("image-sitemap.xml is not a valid image sitemap");
   }
-  for (const imagePath of ["/social/dallyletter-og.png", "/images/learner-dashboard-preview.svg", "/images/prefect-dashboard-preview.svg", "/images/teacher-workspace-preview.svg", "/favicon.svg"]) {
+  for (const imagePath of ["/social/dallyletter-og.png", "/favicon.svg", "/founder/elisha-maposa-origin.jpg"]) {
     if (!imageSitemapResult.body.includes(base.origin + imagePath)) fail("image-sitemap.xml is missing " + imagePath);
+  }
+  // Dashboard mockups are illustrative assets, not evidence of a real workspace.
+  // They may remain available as page assets but must never be listed as authentic screenshots.
+  for (const mockup of ["learner-dashboard-preview.svg", "prefect-dashboard-preview.svg", "teacher-workspace-preview.svg"]) {
+    if (imageSitemapResult.body.includes(mockup)) fail("Image sitemap must not represent illustrative dashboard mockups as real workspace screenshots: " + mockup);
+  }
+  const allowedRoleScreenshots = new Set([
+    "https://raw.githubusercontent.com/elishamaposa29-oss/DALLYLETTER-ELIDEMS-Smart-CAPS-LMS/showcase-media/latest/learner-dashboard.png",
+    "https://raw.githubusercontent.com/elishamaposa29-oss/DALLYLETTER-ELIDEMS-Smart-CAPS-LMS/showcase-media/latest/prefect-dashboard.png",
+    "https://raw.githubusercontent.com/elishamaposa29-oss/DALLYLETTER-ELIDEMS-Smart-CAPS-LMS/showcase-media/latest/teacher-dashboard.png",
+  ]);
+  const sitemapImageUrls = [...imageSitemapResult.body.matchAll(/<image:loc>\\s*([^<]+)\\s*<\\/image:loc>/gi)].map((match) => match[1].trim());
+  const externalImages = sitemapImageUrls.filter((url) => {
+    try { return new URL(url).origin !== base.origin; } catch { return true; }
+  });
+  if (externalImages.some((url) => !allowedRoleScreenshots.has(url))) fail("Image sitemap contains an unapproved external image URL.");
+  if (externalImages.length !== 0 && externalImages.length !== allowedRoleScreenshots.size) fail("Authenticated role screenshots must be published as a complete three-image set, never partially.");
+  for (const url of externalImages) {
+    if (!allowedRoleScreenshots.has(url)) fail("Untrusted dashboard screenshot URL: " + url);
   }
 }
 
