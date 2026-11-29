@@ -570,7 +570,7 @@ test("direct object upload completion verifies HEAD metadata, actual bytes, chec
     methods.push(method);
     if (method === "HEAD") {
       return { status: 200, ok: true, headers: new Headers({
-        "content-length": String(bytes.length), "content-type": "application/pdf",
+        "content-length": String(storedBytes.length), "content-type": "application/pdf",
       }) } as Response;
     }
     if (method === "GET") {
@@ -642,6 +642,7 @@ test("all learning and profile media routes use ticketed direct-upload adapters"
 test("direct upload ticket and completion endpoints run through real authenticated HTTP routes", async () => {
   await pool.query("UPDATE users SET role='teacher',is_manager=false WHERE id=$1", [userA]);
   const bytes = Buffer.from("%PDF-1.7\\nDallyletter HTTP direct upload route test\\n%%EOF\\n");
+  let storedBytes = bytes;
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const app = express();
   app.use(express.json());
@@ -671,7 +672,7 @@ test("direct upload ticket and completion endpoints run through real authenticat
         "content-length": String(bytes.length), "content-type": "application/pdf",
       }) } as Response;
     }
-    if (String(init?.method) === "GET") return new Response(bytes, { status: 200, headers: { "content-type": "application/pdf" } });
+    if (String(init?.method) === "GET") return new Response(storedBytes, { status: 200, headers: { "content-type": "application/pdf" } });
     if (String(init?.method) === "DELETE") return new Response(null, { status: 204 });
     throw new Error("Unexpected storage request");
   }) as typeof fetch;
@@ -715,6 +716,18 @@ test("direct upload ticket and completion endpoints run through real authenticat
     assert.deepEqual(await replay.json(), completed, "a duplicate completion must return the original media result");
     const usageAfterReplay = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
     assert.equal(Number(usageAfterReplay.rows[0]?.used_bytes), Number(usageAfterFirstCompletion.rows[0]?.used_bytes), "duplicate completion must not double-charge quota");
+    // A still-valid presigned URL must not be able to overwrite a consumed object
+    // and have a duplicate completion silently report the old checksum.
+    storedBytes = Buffer.from(bytes);
+    storedBytes[12] = storedBytes[12] ^ 1;
+    const tamperedReplay = await originalFetch(`http://127.0.0.1:${address.port}/api/lessons/media/direct-upload-complete`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ticket: issued.ticket, mimeType: "application/pdf" }),
+    });
+    assert.equal(tamperedReplay.status, 400, "a consumed ticket must reverify bytes before accepting a retry");
+    const removedLedger = await pool.query("SELECT id FROM public.user_cloud_objects WHERE storage_key=$1", [issued.storageKey]);
+    assert.equal(removedLedger.rows.length, 0, "tampered object must be removed from the owner ledger");
+
     const abandonedResponse = await originalFetch(`http://127.0.0.1:${address.port}/api/lessons/media/direct-upload-ticket`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mimeType: "application/pdf", size: bytes.length }),
