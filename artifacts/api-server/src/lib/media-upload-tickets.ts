@@ -113,7 +113,7 @@ export async function consumeMediaUploadTicket(input: {
     if(row.status==="consumed") {
       const registered=await client.query(
         "SELECT 1 FROM public.user_cloud_objects WHERE user_id=$1 AND storage_key=$2 LIMIT 1",
-        [input.userId,"media/"+String(row.storage_key)],
+        [input.userId,String(row.storage_key)],
       );
       if(!registered.rows[0])throw new Error("The consumed upload is no longer registered or available");
       await client.query("COMMIT");
@@ -135,7 +135,7 @@ export async function consumeMediaUploadTicket(input: {
     await client.query(`INSERT INTO public.user_cloud_objects
       (id,user_id,storage_key,file_name,mime_type,size_bytes,category,checksum_sha256)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [randomUUID(),input.userId,"media/"+storageKey,fileName,input.mimeType,size,category,sha256]);
+      [randomUUID(),input.userId,storageKey,fileName,input.mimeType,size,category,sha256]);
     const consumed=await client.query(`UPDATE media_upload_tickets SET status='consumed',consumed_at=now()
       WHERE id=$1 AND status='uploaded' RETURNING id`,[row.id]);
     if(!consumed.rows[0])throw new Error("Ticket state changed before consumption");
