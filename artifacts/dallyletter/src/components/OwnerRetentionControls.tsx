@@ -61,7 +61,7 @@ export function OwnerRetentionControls() {
   const runNow=async()=>{
     if(confirmation!=="DELETE EXPIRED CONTENT")return;
     setBusy(true);setError("");setNotice("");
-    try{const result=await request("/api/owner/command-center/retention/run","POST",{confirmation});setNotice("Cleanup "+String(result.status||"finished")+": "+JSON.stringify(result.deleted)+(Object.keys(result.errors||{}).length?" · Errors: "+JSON.stringify(result.errors):""));setConfirmation("");setPreview(null);await load();}
+    try{const result=await request("/api/owner/command-center/retention/run","POST",{confirmation,previewId:preview?.previewId});setNotice("Cleanup "+String(result.status||"finished")+": "+JSON.stringify(result.deleted)+(Object.keys(result.errors||{}).length?" · Errors: "+JSON.stringify(result.errors):""));setConfirmation("");setPreview(null);await load();}
     catch(e){setError(e instanceof Error?e.message:"Cleanup failed.");}finally{setBusy(false);}
   };
   const toggle=(id:Category,checked:boolean)=>{setPreview(null);setPolicy(current=>({...current,categories:checked?[...new Set([...current.categories,id])]:current.categories.filter(x=>x!==id)}));};
