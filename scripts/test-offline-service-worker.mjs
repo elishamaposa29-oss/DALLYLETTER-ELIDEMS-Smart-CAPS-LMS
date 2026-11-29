@@ -50,6 +50,7 @@ const cachePolicyContext = {
   self: { location: { origin: "https://dallyletter.test" } },
   URL,
 };
+cachePolicyContext.isDallyletterApiUrl = vm.runInNewContext("(" + extractTopLevelFunction("function isDallyletterApiUrl") + ")", cachePolicyContext);
 const cachePolicy = vm.runInNewContext("(" + extractTopLevelFunction("function isOfflineCacheableApiRequest") + ")", cachePolicyContext);
 const authRequest = { method: "GET", headers: { get: name => name.toLowerCase() === "authorization" ? "Bearer learner-token" : null } };
 assert.equal(cachePolicy(authRequest, new URL("https://dallyletter.test/api/lessons")), true);
