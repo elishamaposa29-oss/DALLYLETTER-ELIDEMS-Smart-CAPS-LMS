@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { enqueueSubmission, listQueuedSubmissions, removeQueuedSubmission, updateQueuedSubmission, type QueueStorage } from "../../dallyletter-mobile/components/QueuedSubmissionStoreCore.js";
-import { listOfflineLearningRecords, putOfflineLearningRecord, pruneOfflineLearningRecords, isOfflineLearnerRole, isOfflineLearningQueryKey } from "../../dallyletter-mobile/components/OfflineLearningStoreCore.js";
+import { listOfflineLearningRecords, putOfflineLearningRecord, pruneOfflineLearningRecords, isOfflineLearnerRole, isOfflineLearningQueryKey, planOfflineMediaEvictions } from "../../dallyletter-mobile/components/OfflineLearningStoreCore.js";
 import { contiguousUploadOffset, uploadIsComplete, validateUploadChunk } from "../src/lib/resumable-upload-core.js";
 import { classifyIdempotencyRecord, hashIdempotentRequest, isValidIdempotencyKey } from "../src/lib/idempotency-core.js";
 import { CLOUD_STORAGE_QUOTA_BYTES, isCloudStorageCategory, safeCloudFileName } from "../src/lib/cloud-storage-core.js";
@@ -143,6 +143,25 @@ test("storage pressure refuses to discard drafts or learner events", async () =>
   await putOfflineLearningRecord(storage, 11, "draft", "draft-keep", "x".repeat(100), { now, maxBytes: 300 });
   await assert.rejects(() => putOfflineLearningRecord(storage, 11, "learning", "event-2", "y".repeat(1000), { now: now + 1, maxBytes: 300 }), /storage is full/i);
   assert.equal((await listOfflineLearningRecords(storage, 11, { now: now + 1 })).some(row => row.id === "draft-keep"), true);
+});
+
+test("offline media storage pressure evicts oldest files first and preserves the replacement target", () => {
+  const entries = [
+    { url: "old.mp4", bytes: 60, downloadedAt: 1 },
+    { url: "middle.pdf", bytes: 30, downloadedAt: 2 },
+    { url: "current.mp4", bytes: 20, downloadedAt: 3 },
+  ];
+  assert.deepEqual(planOfflineMediaEvictions(entries, 40, 100, 3), ["old.mp4"]);
+  assert.deepEqual(planOfflineMediaEvictions(entries, 50, 100, 3, "current.mp4"), ["old.mp4"]);
+});
+
+test("offline media quota refuses to claim space from undeletable files", () => {
+  const entries = [
+    { url: "protected.mp4", bytes: 80, downloadedAt: 1, evictable: false },
+    { url: "old.pdf", bytes: 30, downloadedAt: 2 },
+  ];
+  assert.throws(() => planOfflineMediaEvictions(entries, 40, 100, 3), /storage is full/i);
+  assert.throws(() => planOfflineMediaEvictions([], 101, 100, 3), /larger than/i);
 });
 
 test("resumable upload resumes at the first missing acknowledged byte offset", () => {
