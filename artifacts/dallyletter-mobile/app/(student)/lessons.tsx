@@ -10,6 +10,7 @@ import AuthenticatedMediaPreview from "@/components/AuthenticatedMediaPreview";
 import { saveOfflineMediaForAccount } from "@/components/OfflineMediaDownload";
 import { useAuth } from "@/contexts/AuthContext";
 import { putOfflineLearningRecord } from "@/components/OfflineLearningStore";
+import { OFFLINE_LEARNING_RETENTION_MS } from "@/components/OfflineLearningStoreCore";
 import { useEffect, useState } from "react";
 
 const LESSON_CACHE_KEY = "dallyletter_cached_lessons_v1";
