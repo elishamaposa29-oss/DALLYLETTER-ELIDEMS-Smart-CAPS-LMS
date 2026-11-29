@@ -211,7 +211,7 @@ export async function runRetentionCleanup(input: { triggerType: "manual" | "sche
     "retention.cleanup.started","system",auditActor,"retention_run",runId,
     JSON.stringify({triggerType:input.triggerType,retentionDays:days,categories,cutoff:cutoff.toISOString()}),
   ]);
-  let client: Awaited<ReturnType<typeof pool.connect>> | undefined;
+  let client: any;
   try {
     // A failed acquisition must not strand the durable run record in "running".
     // Keep acquisition inside the guarded block so both manual and scheduled
