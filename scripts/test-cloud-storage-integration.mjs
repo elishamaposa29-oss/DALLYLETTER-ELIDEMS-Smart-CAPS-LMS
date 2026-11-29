@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [media, cloud, lessons, assignments, exercises, messages, handRaises, schema, cloudManager] = await Promise.all([
+const [media, cloud, lessons, assignments, exercises, messages, handRaises, resumableUploads, schema, cloudManager] = await Promise.all([
   read("../artifacts/api-server/src/lib/media-storage.ts"),
   read("../artifacts/api-server/src/routes/cloudStorage.ts"),
   read("../artifacts/api-server/src/routes/lessons.ts"),
@@ -10,6 +10,7 @@ const [media, cloud, lessons, assignments, exercises, messages, handRaises, sche
   read("../artifacts/api-server/src/routes/exercises.ts"),
   read("../artifacts/api-server/src/routes/messages.ts"),
   read("../artifacts/api-server/src/routes/handRaises.ts"),
+  read("../artifacts/api-server/src/routes/resumableUploads.ts"),
   read("../artifacts/api-server/src/lib/ensureCloudStorageSchema.ts"),
   read("../artifacts/dallyletter-mobile/components/CloudStorageManager.tsx"),
 ]);
@@ -24,6 +25,8 @@ assert.match(assignments, /category: "assignment"/);
 assert.match(exercises, /category: "exercise"/);
 assert.match(messages, /category: groupId != null \? "study_group" : "message"/);
 assert.match(handRaises, /category: "message"/);
+assert.match(resumableUploads, /persistUploadedMedia\(storageKey, session\.mime_type, tempPath, \{[\s\S]*userId: Number\(req\.currentUser!\.id\)[\s\S]*category: session\.mime_type\.startsWith\("video\/"\) \? "video" : "other"/);
+assert.match(resumableUploads, /fileName: String\(session\.file_name \|\| "learning-file"\)/);
 assert.match(handRaises, /isCloudQuotaExceeded\(error\)/);
 assert.match(cloud, /router\.post\("\/reconcile",requireAuth/);
 assert.match(cloud, /configured:isObjectStorageConfigured\(\)/);
