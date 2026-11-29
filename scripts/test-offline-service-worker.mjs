@@ -26,7 +26,7 @@ for (const contract of [
   "assignments(?:\\/\\d+)?|polls",
   "API_CACHE_MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000",
   "![401,403,408,409,429].includes(r.status)",
-  "r.status >= 500",
+  "r.status>=400&&r.status<500&&![401,403,408,409,429].includes(r.status)",
 ]) assert.ok(source.includes(contract), `Missing offline service-worker contract: ${contract}`);
 
 const entryStart = source.indexOf("const entry={id:key,idempotencyKey:key");
@@ -87,6 +87,10 @@ const unauthorizedReplay = await runOutboxWithStatus(401);
 assert.equal(unauthorizedReplay.outbox.size, 1, "expired authentication must never delete a queued submission");
 assert.equal(unauthorizedReplay.drafts.size, 1, "learner draft must survive authentication failure");
 assert.equal(unauthorizedReplay.events.at(-1)?.retryable, true);
+const serverErrorReplay = await runOutboxWithStatus(503);
+assert.equal(serverErrorReplay.outbox.size, 1, "server errors must preserve queued submissions for retry");
+assert.equal(serverErrorReplay.drafts.size, 1, "server errors must preserve learner drafts");
+assert.equal(serverErrorReplay.events.at(-1)?.retryable, true, "server errors must be explicitly retryable");
 const rejectedReplay = await runOutboxWithStatus(422);
 assert.equal(rejectedReplay.outbox.size, 0, "terminal validation errors should remove only the invalid queue envelope");
 assert.equal(rejectedReplay.drafts.size, 1, "terminal validation errors must retain the editable learner draft");
