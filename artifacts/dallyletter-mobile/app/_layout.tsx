@@ -19,6 +19,7 @@ import { DeviceEventEmitter } from "react-native";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { DailyAttendanceTracker } from "@/components/DailyAttendanceTracker";
+import { isOfflineLearnerRole, isOfflineLearningQueryKey } from "@/components/OfflineLearningStoreCore";
 
 const DEFAULT_API_BASE_URL = "https://dallyletter-elidems-smart-caps-lms-4.onrender.com";
 function resolveApiBaseUrl() {
@@ -51,13 +52,14 @@ function OfflineQueryCache() {
     let active = true;
     let hydrated = false;
     let cacheKey: string | null = null;
+    let cacheRole: string | null = null;
     let writeTimer: ReturnType<typeof setTimeout> | undefined;
     const persist = () => {
-      if (!hydrated || !active || !cacheKey) return;
+      if (!hydrated || !active || !cacheKey || !isOfflineLearnerRole(cacheRole)) return;
       if (writeTimer) clearTimeout(writeTimer);
       writeTimer = setTimeout(() => {
         const cutoff = Date.now() - 60 * 24 * 60 * 60 * 1000;
-        const snapshot = dehydrate(queryClient, { shouldDehydrateQuery: query => query.state.status === "success" && query.state.dataUpdatedAt >= cutoff });
+        const snapshot = dehydrate(queryClient, { shouldDehydrateQuery: query => query.state.status === "success" && query.state.dataUpdatedAt >= cutoff && isOfflineLearningQueryKey(query.queryKey) });
         const bounded = { ...snapshot, queries: snapshot.queries.sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt) };
         const serializeWithinLimit = (limit: number) => {
           const kept: typeof bounded.queries = [];
@@ -84,9 +86,11 @@ function OfflineQueryCache() {
     let switchSequence = 0;
     const loadUserCache = async () => {
       const sequence = ++switchSequence;
+      const previousCacheKey = cacheKey;
       hydrated = false;
       queryClient.clear();
       cacheKey = null;
+      cacheRole = null;
       try {
         const [serializedUser, cacheEpoch, verifiedEpoch] = await Promise.all([
           AsyncStorage.getItem(USER_KEY),
@@ -94,17 +98,26 @@ function OfflineQueryCache() {
           AsyncStorage.getItem(AUTH_CACHE_VERIFIED_KEY),
         ]);
         if (!active || sequence !== switchSequence) return;
-        if (!serializedUser || !cacheEpoch || verifiedEpoch !== cacheEpoch) { hydrated = true; return; }
-        const user = JSON.parse(serializedUser) as { id?: number };
-        if (!Number.isInteger(user.id) || Number(user.id) <= 0) { hydrated = true; return; }
-        cacheKey = QUERY_CACHE_PREFIX + String(user.id) + "_session_" + cacheEpoch;
+        if (!serializedUser || !cacheEpoch || verifiedEpoch !== cacheEpoch) {
+          if (previousCacheKey) await AsyncStorage.removeItem(previousCacheKey).catch(() => undefined);
+          hydrated = true; return;
+        }
+        const user = JSON.parse(serializedUser) as { id?: number; role?: string };
+        if (!Number.isInteger(user.id) || Number(user.id) <= 0 || !isOfflineLearnerRole(user.role)) {
+          if (previousCacheKey) await AsyncStorage.removeItem(previousCacheKey).catch(() => undefined);
+          hydrated = true; return;
+        }
+        const nextCacheKey = QUERY_CACHE_PREFIX + String(user.id) + "_session_" + cacheEpoch;
+        if (previousCacheKey && previousCacheKey !== nextCacheKey) await AsyncStorage.removeItem(previousCacheKey).catch(() => undefined);
+        cacheKey = nextCacheKey;
+        cacheRole = user.role || null;
         const serializedCache = await AsyncStorage.getItem(cacheKey);
         if (!active || sequence !== switchSequence) return;
         if (serializedCache) {
           try {
             const snapshot = JSON.parse(serializedCache);
             const cutoff = Date.now() - 60 * 24 * 60 * 60 * 1000;
-            if (Array.isArray(snapshot?.queries)) snapshot.queries = snapshot.queries.filter((query: any) => Number(query?.state?.dataUpdatedAt || 0) >= cutoff);
+            if (Array.isArray(snapshot?.queries)) snapshot.queries = snapshot.queries.filter((query: any) => Number(query?.state?.dataUpdatedAt || 0) >= cutoff && isOfflineLearningQueryKey(query?.queryKey));
             hydrate(queryClient, snapshot);
           } catch { await AsyncStorage.removeItem(cacheKey); }
         }
