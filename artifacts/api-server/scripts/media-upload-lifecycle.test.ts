@@ -124,7 +124,7 @@ test("PostgreSQL quota reservation rejects overflow without consuming the ticket
   const quota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
   const object = await pool.query("SELECT id FROM public.user_cloud_objects WHERE storage_key=$1", [ticket.storageKey]);
   assert.equal(state.rows[0]?.status, "uploaded");
-  assert.equal(Number(quota.rows[0]?.used_bytes), 100);
+  assert.equal(Number(quota.rows[0]?.used_bytes), 0, "failed quota reservation must not change used bytes");
   assert.equal(object.rows.length, 0);
   await pool.query("UPDATE public.user_cloud_storage SET quota_bytes=10737418240 WHERE user_id=$1", [userA]);
 });
