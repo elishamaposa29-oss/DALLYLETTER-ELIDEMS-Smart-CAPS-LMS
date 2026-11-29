@@ -57,6 +57,9 @@ jobs:
       - name: Provision CI database schema
         run: pnpm --filter @workspace/db push
 
+      - name: Verify cloud storage quota with real PostgreSQL
+        run: pnpm --dir artifacts/api-server run test:cloud-storage-postgres
+
       - name: Verify health endpoint is available
         run: |
           node - <<'NODE'
