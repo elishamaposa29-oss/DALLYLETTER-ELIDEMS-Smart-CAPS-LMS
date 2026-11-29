@@ -236,10 +236,6 @@ export async function completeDirectMediaUpload(input:{
     if(!ticket.uploaded_size||!ticket.uploaded_sha256)throw new Error("Consumed ticket is missing verified upload metadata");
     return {storageKey:String(ticket.storage_key),size:Number(ticket.uploaded_size),sha256:String(ticket.uploaded_sha256)};
   }
-  if(ticket.status==="uploaded") {
-    const consumed=await consumeMediaUploadTicket(input);
-    return {storageKey:consumed.storageKey,size:consumed.size,sha256:consumed.sha256};
-  }
   const storageKey=String(ticket.storage_key);
   const maxBytes=Number(ticket.max_bytes);
   const metadata=await headObject(storageKey);
@@ -265,15 +261,25 @@ export async function completeDirectMediaUpload(input:{
     await pool.query("UPDATE media_upload_tickets SET status='rejected' WHERE token_hash=$1 AND status='issued'",[digestTicket(input.ticket)]).catch(()=>undefined);
     throw error;
   }
-  try {
-    await markMediaUploadVerified({ticket:input.ticket,userId:input.userId,routeKey:input.routeKey,targetType:input.targetType,targetId:input.targetId,mimeType:input.mimeType,size:actual.size,sha256:actual.sha256});
-  } catch(error) {
-    // Another concurrent completion may have verified this exact ticket first.
-    const retry=await pool.query(`SELECT status,uploaded_size,uploaded_sha256 FROM media_upload_tickets
-      WHERE token_hash=$1 AND user_id=$2 AND route_key=$3 AND target_type=$4 AND target_id=$5 AND mime_type=$6 LIMIT 1`,
-      [digestTicket(input.ticket),input.userId,input.routeKey,input.targetType,input.targetId,input.mimeType]);
-    const row=retry.rows[0];
-    if(!row || !["uploaded","consumed"].includes(String(row.status)) || !row.uploaded_size || !row.uploaded_sha256) throw error;
+  if(ticket.status==="uploaded") {
+    // A still-valid presigned URL may have overwritten the object after the
+    // first verification. Re-read it on every retry before quota consumption.
+    if(actual.size!==Number(ticket.uploaded_size) || actual.sha256!==String(ticket.uploaded_sha256||"").trim().toLowerCase()) {
+      await removeStoredMedia(storageKey).catch(()=>undefined);
+      await pool.query("UPDATE media_upload_tickets SET status='rejected' WHERE token_hash=$1 AND status='uploaded'",[digestTicket(input.ticket)]).catch(()=>undefined);
+      throw new Error("Uploaded object changed after its original verification");
+    }
+  } else {
+    try {
+      await markMediaUploadVerified({ticket:input.ticket,userId:input.userId,routeKey:input.routeKey,targetType:input.targetType,targetId:input.targetId,mimeType:input.mimeType,size:actual.size,sha256:actual.sha256});
+    } catch(error) {
+      // Another concurrent completion may have verified this exact ticket first.
+      const retry=await pool.query(`SELECT status,uploaded_size,uploaded_sha256 FROM media_upload_tickets
+        WHERE token_hash=$1 AND user_id=$2 AND route_key=$3 AND target_type=$4 AND target_id=$5 AND mime_type=$6 LIMIT 1`,
+        [digestTicket(input.ticket),input.userId,input.routeKey,input.targetType,input.targetId,input.mimeType]);
+      const row=retry.rows[0];
+      if(!row || !["uploaded","consumed"].includes(String(row.status)) || Number(row.uploaded_size)!==actual.size || String(row.uploaded_sha256||"").trim().toLowerCase()!==actual.sha256) throw error;
+    }
   }
   const consumed=await consumeMediaUploadTicket(input);
   return {storageKey:consumed.storageKey,size:consumed.size,sha256:consumed.sha256};
