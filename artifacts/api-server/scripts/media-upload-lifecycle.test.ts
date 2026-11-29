@@ -165,6 +165,8 @@ test("uploaded PDF is MIME-sniffed, persisted, read back and SHA-256 verified", 
   const storageKey = randomUUID();
   storageKeys.push(storageKey);
   try {
+    const quotaBefore = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+    const usedBefore = Number(quotaBefore.rows[0]?.used_bytes ?? 0);
     const result = await persistTicketedMediaUpload({
       localPath, storageKey, mimeType: "application/pdf",
       binding: {
@@ -185,7 +187,8 @@ test("uploaded PDF is MIME-sniffed, persisted, read back and SHA-256 verified", 
     assert.equal(Number(ledger.rows[0]?.size_bytes), bytes.length);
     assert.equal(ledger.rows[0]?.category, "other");
     const quota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
-    assert.equal(Number(quota.rows[0]?.used_bytes), bytes.length);
+    assert.equal(Number(quota.rows[0]?.used_bytes), usedBefore + bytes.length,
+      "ticketed upload must add exactly its verified bytes without resetting prior account usage");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
