@@ -5,6 +5,7 @@ import { startPushDispatcher } from "./lib/push-service";
 import { startTeacherCvExpiryScheduler } from "./lib/teacher-cv-expiry";
 import { ensureAuthSessionSchema } from "./lib/auth-session-store";
 import { ensureProfileHubSchema } from "./lib/ensureProfileHubSchema";
+import { ensureCloudStorageSchema } from "./lib/ensureCloudStorageSchema";
 import { ensureManagerPermissionSchema } from "./lib/ensureManagerPermissionSchema";
 import { startEmailNotificationDispatcher } from "./lib/email-notification-queue";
 import { startDailyAttendanceLifecycle } from "./lib/daily-attendance-lifecycle";
@@ -26,6 +27,7 @@ async function startServer(): Promise<void> {
     await ensureConnectSchema();
     await ensureAuthSessionSchema();
     await ensureProfileHubSchema();
+    await ensureCloudStorageSchema();
     // Manager authorization queries these tables on every protected request.
     // Empty grant tables are default-deny; schema creation grants no authority.
     await ensureManagerPermissionSchema();
