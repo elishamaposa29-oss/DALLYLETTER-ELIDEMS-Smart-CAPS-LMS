@@ -66,7 +66,7 @@ jobs:
           const http = require('http');
           const { spawn } = require('child_process');
 
-          const server = spawn('pnpm', ['start:api'], { stdio: 'inherit' });
+          const server = spawn('node', ['--enable-source-maps', './dist/index.mjs'], { cwd: 'artifacts/api-server', stdio: 'inherit' });
 
           const deadline = Date.now() + 30000;
           const check = () => {
