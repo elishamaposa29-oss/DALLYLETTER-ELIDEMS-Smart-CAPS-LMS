@@ -1106,7 +1106,7 @@ test("configured but unavailable object storage falls back to PostgreSQL for own
     assert.ok(response, "database fallback must remain readable while the provider is down");
     assert.equal(response.status, 200);
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
-    const ledger = await pool.query("SELECT user_id,size_bytes FROM public.user_cloud_objects WHERE storage_key=$1", [STORAGE_KEY_VALUE]);
+    const ledger = await pool.query("SELECT user_id,size_bytes FROM public.user_cloud_objects WHERE storage_key=$1", [storageKey]);
     assert.equal(Number(ledger.rows[0]?.user_id), userA);
     assert.equal(Number(ledger.rows[0]?.size_bytes), bytes.length);
   } finally {
