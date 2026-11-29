@@ -33,7 +33,21 @@ router.post("/sessions", requireAuth, async (req, res): Promise<void> => {
   if (Number(active.rows[0]?.sessions || 0) >= MAX_ACTIVE_SESSIONS_PER_USER || Number(active.rows[0]?.bytes || 0) + totalBytes > MAX_ACTIVE_UPLOAD_BYTES_PER_USER) {
     res.status(429).json({ error: "Upload storage limit reached. Finish or cancel an existing upload before starting another." }); return;
   }
-  const id = randomUUID();
+  const suppliedId = req.body?.clientSessionId;
+  if (suppliedId !== undefined && !validId(suppliedId)) { res.status(400).json({ error: "Invalid client upload session ID." }); return; }
+  const id = validId(suppliedId) || randomUUID();
+  const existing = await pool.query("SELECT id,user_id,file_name,mime_type,total_bytes,chunk_bytes,status FROM resumable_upload_sessions WHERE id=$1", [id]);
+  if (existing.rows[0]) {
+    const row = existing.rows[0];
+    if (Number(row.user_id) !== Number(user.id)) { res.status(409).json({ error: "Upload session ID is already in use." }); return; }
+    if (row.file_name !== fileName || row.mime_type !== mimeType || Number(row.total_bytes) !== totalBytes) { res.status(409).json({ error: "Client upload ID was reused with different file details." }); return; }
+    res.status(200).json({ sessionId:id,chunkBytes:Number(row.chunk_bytes),totalBytes,expiresInDays:SESSION_TTL_DAYS,nextOffset:0,reused:true,complete:row.status==="complete" });
+    return;
+  }
+  const active = await pool.query("SELECT count(*)::int AS sessions,COALESCE(sum(total_bytes),0)::bigint AS bytes FROM resumable_upload_sessions WHERE user_id=$1 AND status='uploading' AND expires_at>now()", [user.id]);
+  if (Number(active.rows[0]?.sessions || 0) >= MAX_ACTIVE_SESSIONS_PER_USER || Number(active.rows[0]?.bytes || 0) + totalBytes > MAX_ACTIVE_UPLOAD_BYTES_PER_USER) {
+    res.status(429).json({ error: "Upload storage limit reached. Finish or cancel an existing upload before starting another." }); return;
+  }
   await pool.query(
     "INSERT INTO resumable_upload_sessions(id,user_id,file_name,mime_type,total_bytes,chunk_bytes,expires_at) VALUES($1,$2,$3,$4,$5,$6,now()+($7::text||' days')::interval)",
     [id, user.id, fileName, mimeType, totalBytes, CHUNK_BYTES, SESSION_TTL_DAYS],
