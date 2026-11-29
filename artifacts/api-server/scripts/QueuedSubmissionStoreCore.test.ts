@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { enqueueSubmission, listQueuedSubmissions, removeQueuedSubmission, updateQueuedSubmission, type QueueStorage } from "../../dallyletter-mobile/components/QueuedSubmissionStoreCore.js";
+import { enqueueSubmission, listQueuedSubmissions, removeQueuedSubmission, updateQueuedSubmission, markQueuedSubmissionNeedsAttention, isQueuedSubmissionExpired, MAX_QUEUED_SUBMISSION_AGE_MS, type QueueStorage } from "../../dallyletter-mobile/components/QueuedSubmissionStoreCore.js";
 import { listOfflineLearningRecords, putOfflineLearningRecord, pruneOfflineLearningRecords, isOfflineLearnerRole, isOfflineLearningQueryKey, planOfflineMediaEvictions } from "../../dallyletter-mobile/components/OfflineLearningStoreCore.js";
 import { contiguousUploadOffset, uploadIsComplete, validateUploadChunk } from "../src/lib/resumable-upload-core.js";
 import { classifyIdempotencyRecord, hashIdempotentRequest, isValidIdempotencyKey } from "../src/lib/idempotency-core.js";
@@ -59,6 +59,26 @@ test("retry bookkeeping increments attempts and bounds error text", async () => 
   assert.equal(again[0].attempts, 2);
   assert.equal(again[0].lastError?.length, 300);
   assert.equal(again[0].idempotencyKey, stableKey);
+});
+
+test("automatic queued retries stop at 90 days without deleting learner work", () => {
+  const now = 1_800_000_000_000;
+  assert.equal(MAX_QUEUED_SUBMISSION_AGE_MS, 90 * 24 * 60 * 60 * 1000);
+  assert.equal(isQueuedSubmissionExpired({ createdAt: new Date(now - 89 * 24 * 60 * 60 * 1000).toISOString() }, now), false);
+  assert.equal(isQueuedSubmissionExpired({ createdAt: new Date(now - 91 * 24 * 60 * 60 * 1000).toISOString() }, now), true);
+  assert.equal(isQueuedSubmissionExpired({ createdAt: "invalid" }, now), true);
+});
+
+test("expired queue entries remain stored and are marked for manual review", async () => {
+  const storage = new MemoryStorage();
+  await enqueueSubmission(storage, item(11, "learner answer"));
+  const before = (await listQueuedSubmissions(storage, 11))[0];
+  const rows = await markQueuedSubmissionNeedsAttention(storage, 11, before.id, "Review before resubmitting");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].needsAttention, true);
+  assert.equal(rows[0].body, "learner answer");
+  assert.equal(rows[0].idempotencyKey, before.idempotencyKey);
+  assert.equal(rows[0].lastError, "Review before resubmitting");
 });
 
 test("successful submission removal only changes the owning account queue", async () => {
