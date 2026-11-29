@@ -97,14 +97,14 @@ export function planOfflineMediaEvictions(
   maxItems: number,
   preserveUrl?: string,
 ): string[] {
-  if (!Number.isSafeInteger(incomingBytes) || incomingBytes < 1 || !Number.isSafeInteger(maxBytes) || maxBytes < 1 || !Number.isSafeInteger(maxItems) || maxItems < 1) {
+  if (!Number.isSafeInteger(incomingBytes) || incomingBytes < 0 || !Number.isSafeInteger(maxBytes) || maxBytes < 1 || !Number.isSafeInteger(maxItems) || maxItems < 1) {
     throw new Error("Invalid offline media storage limits.");
   }
   if (incomingBytes > maxBytes) throw new Error("This file is larger than the offline media storage limit.");
   let count = entries.length;
   let total = entries.reduce((sum, entry) => sum + Math.max(0, Number(entry.bytes) || 0), 0);
   const preservedBytes = entries.find(entry => entry.url === preserveUrl)?.bytes || 0;
-  const additionalCount = preserveUrl && entries.some(entry => entry.url === preserveUrl) ? 0 : 1;
+  const additionalCount = incomingBytes > 0 && !(preserveUrl && entries.some(entry => entry.url === preserveUrl)) ? 1 : 0;
   const evictions: string[] = [];
   for (const entry of [...entries].sort((a, b) => a.downloadedAt - b.downloadedAt)) {
     if (entry.url === preserveUrl || entry.evictable === false) continue;
