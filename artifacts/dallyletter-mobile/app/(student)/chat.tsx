@@ -48,6 +48,7 @@ export default function StudentChat() {
   const [queuedMessages, setQueuedMessages] = useState<any[]>([]);
   const [retrySignal, setRetrySignal] = useState(0);
   const queueKey = user?.id ? "dallyletter_mobile_chat_outbox_user_" + user.id : null;
+  const MAX_QUEUED_CHAT_AGE_MS = 90 * 24 * 60 * 60 * 1000;
   useEffect(() => {
     if (!user?.id || selectedGroupId == null) return;
     setText("");
@@ -106,6 +107,16 @@ export default function StudentChat() {
       const remaining = [...queuedMessages];
       while (remaining.length && !cancelled) {
         const item = remaining[0];
+        const createdAt = Date.parse(item.createdAt);
+        if (item.needsAttention) break;
+        if (!Number.isFinite(createdAt) || Date.now() - createdAt > MAX_QUEUED_CHAT_AGE_MS) {
+          remaining[0] = { ...item, needsAttention: true };
+          if (!cancelled) {
+            await persistQueue(remaining);
+            setNotice("A saved message is older than 90 days. It remains on this device for review and will not be sent automatically.");
+          }
+          break;
+        }
         try {
           if (!Number.isSafeInteger(item.groupId) || item.groupId <= 0) { if (!cancelled) setNotice("An older offline message has no saved group destination. It was not sent to the wrong conversation."); break; }
           await sendMutation.mutateAsync({ data: { content: item.content, type: "text", groupId: item.groupId, idempotencyKey: item.idempotencyKey || item.id } as any });
@@ -271,7 +282,7 @@ export default function StudentChat() {
                 {!mine && <View style={{marginBottom:4}}><UserProfileLink userId={msg.senderId} name={msg.senderName ?? "Unknown"} /></View>}
                 <View style={[s.bubble, mine ? s.myBubble : s.theirBubble]}>
                   <Text style={mine ? s.myText : s.theirText}>{msg.content}</Text>
-                  {msg.queued && <Text style={{ color: "#fde68a", fontSize: 10, marginTop: 3 }}>Saved offline · waiting to send</Text>}
+                  {msg.queued && <Text style={{ color: "#fde68a", fontSize: 10, marginTop: 3 }}>{msg.needsAttention ? "Saved offline · review before retry" : "Saved offline · waiting to send"}</Text>}
                   <View style={{flexDirection:"row",alignItems:"center",gap:6,marginTop:3}}><Text style={mine ? s.time : s.theirTime}>{new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text>{mine&&(msg.readByUserIds?.length||0)>0&&<Text style={{fontSize:9,fontWeight:"800",color:"#9A7020"}}>Seen by {msg.readByUserIds.length} ✓✓</Text>}</View>
                 </View>
               </View>
