@@ -576,6 +576,14 @@ test("direct object upload completion verifies HEAD metadata, actual bytes, chec
     assert.equal(saved.rows[0]?.status, "consumed");
     assert.equal(Number(saved.rows[0]?.uploaded_size), bytes.length);
     assert.equal(String(saved.rows[0]?.uploaded_sha256).trim(), sha256);
+    const quotaBeforeRetry = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+    const retried = await completeDirectMediaUpload({
+      ticket: ticket.ticket, userId: userA, routeKey: "lessons.media",
+      targetType: "lesson-media-library", targetId: String(userA), mimeType: "application/pdf",
+    });
+    assert.deepEqual(retried, completed);
+    const quotaAfterRetry = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+    assert.equal(Number(quotaAfterRetry.rows[0]?.used_bytes), Number(quotaBeforeRetry.rows[0]?.used_bytes));
   } finally {
     globalThis.fetch = originalFetch;
     env.forEach((key, index) => {
