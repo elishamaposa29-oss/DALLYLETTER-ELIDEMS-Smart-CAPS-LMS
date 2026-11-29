@@ -57,6 +57,7 @@ async function pruneOfflineMedia(userId: number, incomingBytes = 0, preserveUrl?
 }
 
 export async function getOfflineMediaUsage(userId: number): Promise<{items:number;bytes:number;maxItems:number;maxBytes:number}> {
+  await pruneOfflineMedia(userId);
   const raw = await AsyncStorage.getItem(keyFor(userId));
   const saved = raw ? JSON.parse(raw) as SavedMedia : {};
   let bytes = 0;
@@ -166,8 +167,18 @@ export async function getOfflineMediaUri(userId: number | undefined, url: string
   try {
     const raw = await AsyncStorage.getItem(keyFor(userId));
     const saved = raw ? JSON.parse(raw) as SavedMedia : {};
-    const localUri = saved[url]?.localUri;
+    const record = saved[url];
+    const localUri = record?.localUri;
     if (!localUri) return null;
+    const savedAt = Date.parse(record.downloadedAt);
+    if (!Number.isFinite(savedAt) || Date.now() - savedAt > OFFLINE_MEDIA_RETENTION_MS) {
+      try {
+        await FileSystem.deleteAsync(localUri,{idempotent:true});
+        delete saved[url];
+        await AsyncStorage.setItem(keyFor(userId), JSON.stringify(saved));
+      } catch { /* Keep the registry entry so undeleted bytes are not falsely counted as freed. */ }
+      return null;
+    }
     const info = await FileSystem.getInfoAsync(localUri);
     if (info.exists) return localUri;
     delete saved[url];
