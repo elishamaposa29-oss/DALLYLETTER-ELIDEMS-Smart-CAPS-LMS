@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import vm from "node:vm";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -35,5 +36,65 @@ assert.ok(entryStart >= 0 && !entry.includes("authorization"), "Bearer credentia
 const routePolicy = source.match(/const learnerReadRoutes = (\/\^.*?\/i);/)?.[1] || "";
 assert.ok(routePolicy && !/(?:messages|notifications|profile-connections|academic-records|attendance|dashboard|users|payments)/i.test(routePolicy), "only the explicit learning-content allowlist may be persisted by the service worker");
 assert.ok(source.includes("if(r.ok){") && source.includes("retryable:true") && source.includes("needsAttention:true"), "offline replay must acknowledge only successful server responses and preserve retryable work");
+
+function extractTopLevelFunction(name) {
+  const start = source.indexOf(name);
+  assert.ok(start >= 0, `Missing service-worker function: ${name}`);
+  const open = source.indexOf("{", start);
+  const close = source.indexOf("\n}\n", open);
+  assert.ok(open >= 0 && close > open, `Could not isolate service-worker function: ${name}`);
+  return source.slice(start, close + 2);
+}
+
+const cachePolicyContext = {
+  self: { location: { origin: "https://dallyletter.test" } },
+  URL,
+};
+const cachePolicy = vm.runInNewContext("(" + extractTopLevelFunction("function isOfflineCacheableApiRequest") + ")", cachePolicyContext);
+const authRequest = { method: "GET", headers: { get: name => name.toLowerCase() === "authorization" ? "Bearer learner-token" : null } };
+assert.equal(cachePolicy(authRequest, new URL("https://dallyletter.test/api/lessons")), true);
+assert.equal(cachePolicy(authRequest, new URL("https://dallyletter.test/api/exercises/lessons/12/exercises")), true);
+for (const route of ["/api/messages", "/api/notifications", "/api/academic-records", "/api/dashboard", "/api/payments", "/api/assignments/12/submissions"]) {
+  assert.equal(cachePolicy(authRequest, new URL("https://dallyletter.test" + route)), false, route + " must not enter the offline API cache");
+}
+
+async function runOutboxWithStatus(status, createdAt = Date.now()) {
+  const outbox = new Map([["one", { id:"one", idempotencyKey:"one", scope:"user:11", createdAt, url:"/api/assignments/1/submit", method:"POST", body:"{}", draftKey:"assignment:1" }]]);
+  const drafts = new Map([["user:11:assignment:1", { updatedAt:createdAt, body:"saved learner draft" }]]);
+  const events = [];
+  let fetchCalls = 0;
+  const context = {
+    OFFLINE_MAX_AGE_MS: 90 * 24 * 60 * 60 * 1000,
+    OUTBOX_STORE: "outbox",
+    DRAFT_STORE: "drafts",
+    offlineScope: async () => "user:11",
+    offlineTokenScope: async () => "token:learner",
+    offlineStoreAll: async store => store === "outbox" ? [...outbox.values()] : [...drafts.values()],
+    offlinePut: async (store, row) => (store === "outbox" ? outbox : drafts).set(row.id, row),
+    offlineDelete: async (store, id) => (store === "outbox" ? outbox : drafts).delete(id),
+    offlineGet: async (store, id) => (store === "drafts" ? drafts : outbox).get(id) || null,
+    notifyClients: async event => events.push(event),
+    fetch: async () => { fetchCalls += 1; return { ok: status >= 200 && status < 300, status }; },
+    Date,
+  };
+  const replay = vm.runInNewContext("(" + extractTopLevelFunction("async function replayOfflineOutbox") + ")", context);
+  await replay("Bearer learner-token", 11);
+  return { outbox, drafts, events, fetchCalls };
+}
+
+const unauthorizedReplay = await runOutboxWithStatus(401);
+assert.equal(unauthorizedReplay.outbox.size, 1, "expired authentication must never delete a queued submission");
+assert.equal(unauthorizedReplay.drafts.size, 1, "learner draft must survive authentication failure");
+assert.equal(unauthorizedReplay.events.at(-1)?.retryable, true);
+const rejectedReplay = await runOutboxWithStatus(422);
+assert.equal(rejectedReplay.outbox.size, 0, "terminal validation errors should remove only the invalid queue envelope");
+assert.equal(rejectedReplay.drafts.size, 1, "terminal validation errors must retain the editable learner draft");
+assert.equal(rejectedReplay.events.at(-1)?.needsAttention, true);
+const acceptedReplay = await runOutboxWithStatus(201);
+assert.equal(acceptedReplay.outbox.size, 0, "successful server acknowledgement must remove the queued operation");
+assert.equal(acceptedReplay.drafts.size, 0, "successful acknowledgement may clear the unchanged matching draft");
+const expiredReplay = await runOutboxWithStatus(200, Date.now() - 91 * 24 * 60 * 60 * 1000);
+assert.equal(expiredReplay.outbox.size, 1, "expired queued work remains available for manual review");
+assert.equal(expiredReplay.fetchCalls, 0, "expired work must not auto-replay beyond server idempotency retention");
 
 console.log("OFFLINE_SERVICE_WORKER: PASS — syntax, account scoping, bounded outbox, drafts and idempotent replay.");
