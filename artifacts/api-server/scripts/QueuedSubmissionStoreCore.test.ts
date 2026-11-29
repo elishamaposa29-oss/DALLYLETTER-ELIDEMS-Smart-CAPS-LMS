@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { enqueueSubmission, listQueuedSubmissions, removeQueuedSubmission, updateQueuedSubmission, markQueuedSubmissionNeedsAttention, isQueuedSubmissionExpired, MAX_QUEUED_SUBMISSION_AGE_MS, type QueueStorage } from "../../dallyletter-mobile/components/QueuedSubmissionStoreCore.js";
-import { listOfflineLearningRecords, putOfflineLearningRecord, pruneOfflineLearningRecords, isOfflineLearnerRole, isOfflineLearningQueryKey, planOfflineMediaEvictions } from "../../dallyletter-mobile/components/OfflineLearningStoreCore.js";
+import { listOfflineLearningRecords, putOfflineLearningRecord, pruneOfflineLearningRecords, isOfflineLearnerRole, isOfflineLearningQueryKey, planOfflineMediaEvictions, canReserveOfflineUpload } from "../../dallyletter-mobile/components/OfflineLearningStoreCore.js";
 import { contiguousUploadOffset, uploadIsComplete, validateUploadChunk } from "../src/lib/resumable-upload-core.js";
 import { classifyIdempotencyRecord, hashIdempotentRequest, isValidIdempotencyKey } from "../src/lib/idempotency-core.js";
 import { CLOUD_STORAGE_QUOTA_BYTES, isCloudStorageCategory, safeCloudFileName } from "../src/lib/cloud-storage-core.js";
@@ -183,6 +183,15 @@ test("offline media quota refuses to claim space from undeletable files", () => 
   ];
   assert.throws(() => planOfflineMediaEvictions(entries, 40, 100, 3), /storage is full/i);
   assert.throws(() => planOfflineMediaEvictions([], 101, 100, 3), /larger than/i);
+});
+
+test("local interrupted uploads respect device session and byte caps without evicting existing work", () => {
+  const hundredMiB = 100 * 1024 * 1024;
+  assert.equal(canReserveOfflineUpload(0, 0, 50 * 1024 * 1024), true);
+  assert.equal(canReserveOfflineUpload(4, 50 * 1024 * 1024, 50 * 1024 * 1024), true);
+  assert.equal(canReserveOfflineUpload(5, 0, 1), false);
+  assert.equal(canReserveOfflineUpload(2, 60 * 1024 * 1024, 50 * 1024 * 1024), false);
+  assert.equal(canReserveOfflineUpload(0, 0, hundredMiB + 1), false);
 });
 
 test("resumable upload resumes at the first missing acknowledged byte offset", () => {
