@@ -97,7 +97,7 @@ test("route-bound tickets reject cross-account, route, target and MIME replay", 
   const ledger = await pool.query("SELECT user_id,size_bytes,category,checksum_sha256 FROM public.user_cloud_objects WHERE storage_key=$1", ["media/" + ticket.storageKey]);
   assert.equal(Number(ledger.rows[0]?.user_id), userA);
   assert.equal(Number(ledger.rows[0]?.size_bytes), 100);
-  assert.equal(ledger.rows[0]?.category, "other");
+  assert.equal(ledger.rows[0]?.category, "assignment");
   assert.equal(ledger.rows[0]?.checksum_sha256, sha256);
   const quota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
   assert.equal(Number(quota.rows[0]?.used_bytes), 100);
