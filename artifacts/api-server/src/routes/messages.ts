@@ -238,7 +238,7 @@ router.get("/messages/unread-summary", requireAuth, async (req, res): Promise<vo
             EXISTS(SELECT 1 FROM study_group_members gm WHERE gm.group_id=g.id AND gm.user_id=$1) AS is_member,
             EXISTS(SELECT 1 FROM group_member_controls gc WHERE gc.group_id=g.id AND gc.user_id=$1 AND gc.can_manage_settings=TRUE) AS explicit_manager
        FROM study_groups g
-       JOIN users u ON u.id=g.creator_id`,
+       LEFT JOIN users u ON u.id=g.creator_id`,
     [user.id],
   );
   const role = normalizeRole(user.role);
@@ -250,9 +250,9 @@ router.get("/messages/unread-summary", requireAuth, async (req, res): Promise<vo
     .filter((group: any) => {
       if (group.explicit_manager === true) return true;
       if (role === "teacher" || isOwnerRole(user.role)) return true;
-      if (role === "admin") return !isOwnerRole(group.creator_role);
+      if (role === "admin") return group.creator_role != null && !isOwnerRole(group.creator_role);
       if (group.is_member === true || Number(group.creator_id) === Number(user.id)) return true;
-      if (!managerCanAccess) return false;
+      if (!managerCanAccess || group.creator_role == null) return false;
       return canModerateUser(user, {
         role: group.creator_role,
         isManager: group.creator_is_manager,
