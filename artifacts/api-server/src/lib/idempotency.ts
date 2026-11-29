@@ -13,10 +13,12 @@ async function ensureSchema(): Promise<void> {
       response_status integer,
       response_body jsonb,
       created_at timestamptz NOT NULL DEFAULT now(),
-      expires_at timestamptz NOT NULL DEFAULT (now() + interval '60 days'),
+      expires_at timestamptz NOT NULL DEFAULT (now() + interval '90 days'),
       PRIMARY KEY (user_id, idempotency_key)
     )`);
     await pool.query("CREATE INDEX IF NOT EXISTS api_idempotency_expiry_idx ON api_idempotency_records(expires_at)");
+    await pool.query("ALTER TABLE api_idempotency_records ALTER COLUMN expires_at SET DEFAULT (now() + interval '90 days')");
+    await pool.query("UPDATE api_idempotency_records SET expires_at=created_at+interval '90 days' WHERE expires_at < created_at+interval '90 days'");
     await pool.query("DELETE FROM api_idempotency_records WHERE expires_at < now()");
   })().catch(error => { schemaReady = null; throw error; });
   return schemaReady;
