@@ -178,18 +178,31 @@ export async function persistUploadedMedia(storageKey: string, mimeType: string,
 }
 
 export async function streamStoredMedia(storageKey: string, range?: string): Promise<Response | null> {
+  let providerReadError: unknown = null;
   if (isObjectStorageConfigured()) {
-    const remote = await getObject(storageKey, range);
-    if (remote) return remote;
-    const cloudRemote = await getCloudObject("media/" + storageKey, range);
-    if (cloudRemote) return cloudRemote;
+    try {
+      const remote = await getObject(storageKey, range);
+      if (remote) return remote;
+    } catch (error) {
+      providerReadError = error;
+    }
+    try {
+      const cloudRemote = await getCloudObject("media/" + storageKey, range);
+      if (cloudRemote) return cloudRemote;
+    } catch (error) {
+      providerReadError ??= error;
+    }
   }
 
   const { rows } = await pool.query(
     "SELECT mime_type, size_bytes, chunk_index, data FROM media_object_chunks WHERE storage_key = $1 ORDER BY chunk_index",
     [storageKey],
   );
-  if (!rows.length) return null;
+  if (!rows.length) {
+    // Do not misreport an object stored only in an unavailable provider as deleted.
+    if (providerReadError) throw new Error("MEDIA_STORAGE_PROVIDER_UNAVAILABLE: The remote object store is unavailable and no durable fallback copy exists.");
+    return null;
+  }
   const size = Number(rows[0].size_bytes);
   const mimeType = String(rows[0].mime_type || "application/octet-stream");
   const bytes = Buffer.concat(rows.map((row: { data: Buffer }) => Buffer.from(row.data)));
