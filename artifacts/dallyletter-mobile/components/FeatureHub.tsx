@@ -707,9 +707,17 @@ export default function FeatureHub() {
     const asset = picked.assets[0];
     setUploadingAnswerId(questionId);
     try {
-      const form = new FormData();
-      form.append("file", { uri: asset.uri, name: asset.fileName || "exercise-answer", type: asset.mimeType || (asset.type === "video" ? "video/mp4" : "image/jpeg") } as any);
-      const result = await request("/api/exercises/answer-media", { method: "POST", body: form });
+      const info = await FileSystem.getInfoAsync(asset.uri);
+      const totalBytes = Number((asset as any).fileSize || ("size" in info ? info.size : 0));
+      if (!user?.id || !token || !totalBytes) throw new Error("Could not verify the selected media size or learner account.");
+      const result = await uploadFileResumably({
+        userId:Number(user.id),
+        token,
+        uri:asset.uri,
+        fileName:asset.fileName || "exercise-answer",
+        mimeType:asset.mimeType || (asset.type === "video" ? "video/mp4" : "image/jpeg"),
+        totalBytes,
+      });
       if (!result.mediaUrl) throw new Error("Upload completed without a media link");
       setAnswers(old => ({ ...old, [String(questionId)]: { ...(old[String(questionId)] || {}), mediaReference: result.mediaUrl } }));
     } catch (e) { Alert.alert("Answer upload failed", e instanceof Error ? e.message : "Please retry."); }
