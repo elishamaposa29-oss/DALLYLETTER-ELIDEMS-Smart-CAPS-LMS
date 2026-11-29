@@ -223,11 +223,17 @@ export async function persistUploadedMedia(storageKey: string, mimeType: string,
 
 export async function streamStoredMedia(storageKey: string, range?: string): Promise<Response | null> {
   const startedAt = performance.now();
+  let providerReadError: unknown = null;
   if (isObjectStorageConfigured()) {
-    const remote = await getObject(storageKey, range);
-    if (remote) {
-      emitMediaMetric({ operation: "download", backend: "s3-compatible", outcome: "success", durationMs: mediaDurationSince(startedAt), bytes: Number(remote.headers.get("content-length")) || undefined, range: Boolean(range), statusCode: remote.status });
-      return remote;
+    try {
+      const remote = await getObject(storageKey, range);
+      if (remote) {
+        emitMediaMetric({ operation: "download", backend: "s3-compatible", outcome: "success", durationMs: mediaDurationSince(startedAt), bytes: Number(remote.headers.get("content-length")) || undefined, range: Boolean(range), statusCode: remote.status });
+        return remote;
+      }
+    } catch (error) {
+      // A transient provider outage must not hide a durable PostgreSQL fallback copy.
+      providerReadError = error;
     }
   }
 
