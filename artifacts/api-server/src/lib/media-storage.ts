@@ -244,6 +244,10 @@ export async function streamStoredMedia(storageKey: string, range?: string): Pro
     [storageKey],
   );
   if (!metadata.rows.length) {
+    if (providerReadError) {
+      // Distinguish an unavailable provider from a genuinely missing object.
+      throw new Error("MEDIA_STORAGE_PROVIDER_UNAVAILABLE: The remote object store is unavailable and no durable fallback copy exists.");
+    }
     emitMediaMetric({ operation: "download", backend: "postgres-chunks", outcome: "not-found", durationMs: mediaDurationSince(startedAt), range: Boolean(range), statusCode: 404 });
     return null;
   }
