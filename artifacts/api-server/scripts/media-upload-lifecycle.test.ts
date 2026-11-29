@@ -24,7 +24,7 @@ import {
   markMediaUploadVerified,
   persistTicketedMediaUpload,
 } from "../src/lib/media-upload-tickets";
-import { ensureMediaDirectory, getMediaDirectory, removeStoredMedia } from "../src/lib/media-storage";
+import { ensureMediaDirectory, getMediaDirectory, persistUploadedMedia, removeStoredMedia, streamStoredMedia } from "../src/lib/media-storage";
 import { ensureConnectSchema } from "../src/lib/ensureConnectSchema";
 import { ensureCloudStorageSchema } from "../src/lib/ensureCloudStorageSchema";
 import { registerExistingCloudMediaObject } from "../src/lib/media-storage";
@@ -1077,4 +1077,45 @@ test("benchmark suppresses throughput for tiny fixtures instead of reporting mis
   assert.match(source, /encodedBodyBytes >= minimumThroughputBytes/);
   assert.match(source, /decodedBodyBytes >= minimumThroughputBytes/);
   assert.match(source, /throughputEligible/);
+});
+
+
+test("configured but unavailable object storage falls back to PostgreSQL for owner-scoped media and reads", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "dallyletter-provider-fallback-"));
+  const localPath = path.join(dir, "fallback.pdf");
+  const bytes = Buffer.from("%PDF-1.7\\nDallyletter fallback test\\n%%EOF\\n");
+  const storageKey = randomUUID();
+  storageKeys.push(storageKey);
+  const envNames = ["MEDIA_S3_ENDPOINT", "MEDIA_S3_BUCKET", "MEDIA_S3_ACCESS_KEY_ID", "MEDIA_S3_SECRET_ACCESS_KEY", "MEDIA_S3_REGION"] as const;
+  const previousEnv = Object.fromEntries(envNames.map(name => [name, process.env[name]]));
+  const originalFetch = globalThis.fetch;
+  try {
+    await writeFile(localPath, bytes);
+    process.env.MEDIA_S3_ENDPOINT = "https://objects.example.test";
+    process.env.MEDIA_S3_BUCKET = "private-media";
+    process.env.MEDIA_S3_ACCESS_KEY_ID = "test-access";
+    process.env.MEDIA_S3_SECRET_ACCESS_KEY = "test-secret";
+    process.env.MEDIA_S3_REGION = "auto";
+    globalThis.fetch = (async () => { throw new Error("simulated object-storage outage"); }) as typeof fetch;
+
+    const stored = await persistUploadedMedia(storageKey, "application/pdf", localPath, {
+      userId: userA, category: "document", fileName: "fallback.pdf",
+    });
+    assert.equal(stored, "database");
+    const response = await streamStoredMedia(storageKey);
+    assert.ok(response, "database fallback must remain readable while the provider is down");
+    assert.equal(response.status, 200);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+    const ledger = await pool.query("SELECT user_id,size_bytes FROM public.user_cloud_objects WHERE storage_key=$1", [STORAGE_KEY_VALUE]);
+    assert.equal(Number(ledger.rows[0]?.user_id), userA);
+    assert.equal(Number(ledger.rows[0]?.size_bytes), bytes.length);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const name of envNames) {
+      const value = previousEnv[name];
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    await rm(dir, { recursive: true, force: true });
+  }
 });
