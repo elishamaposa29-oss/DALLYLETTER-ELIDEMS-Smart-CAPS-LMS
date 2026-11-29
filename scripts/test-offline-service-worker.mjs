@@ -26,7 +26,7 @@ for (const contract of [
   "assignments(?:\\/\\d+)?|polls",
   "API_CACHE_MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000",
   "![401,403,408,409,429].includes(r.status)",
-  "r.status>=500",
+  "r.status >= 500",
 ]) assert.ok(source.includes(contract), `Missing offline service-worker contract: ${contract}`);
 
 const entryStart = source.indexOf("const entry={id:key,idempotencyKey:key");
