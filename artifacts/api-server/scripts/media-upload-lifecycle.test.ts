@@ -590,7 +590,7 @@ test("direct object upload completion verifies HEAD metadata, actual bytes, chec
       targetType: "lesson-media-library", targetId: String(userA), mimeType: "application/pdf",
     });
     assert.deepEqual(completed, { storageKey: ticket.storageKey, size: bytes.length, sha256 });
-    assert.deepEqual(methods, ["HEAD", "GET"]);
+    assert.deepEqual(methods, ["HEAD", "GET", "HEAD", "GET"]);
     const saved = await pool.query("SELECT status,uploaded_size,uploaded_sha256 FROM media_upload_tickets WHERE id=$1", [ticket.ticketId]);
     assert.equal(saved.rows[0]?.status, "consumed");
     assert.equal(Number(saved.rows[0]?.uploaded_size), bytes.length);
