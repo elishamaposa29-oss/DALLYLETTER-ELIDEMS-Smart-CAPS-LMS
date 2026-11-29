@@ -317,7 +317,7 @@ test("aged consumed uploads without a published resource reference are cleaned s
   assert.ok(result.deleted >= 1);
   const status = await pool.query("SELECT status FROM media_upload_tickets WHERE id=$1", [orphan.ticketId]);
   assert.equal(status.rows[0]?.status, "rejected");
-  const ledger = await pool.query("SELECT id FROM public.user_cloud_objects WHERE storage_key=$1", ["media/" + orphan.storageKey]);
+  const ledger = await pool.query("SELECT id FROM public.user_cloud_objects WHERE storage_key=$1", [orphan.storageKey]);
   assert.equal(ledger.rows.length, 0);
   const quota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userB]);
   assert.equal(Number(quota.rows[0]?.used_bytes), usedBefore, "cleanup must release only the orphaned object's quota");
