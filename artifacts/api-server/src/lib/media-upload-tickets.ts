@@ -105,7 +105,7 @@ export async function consumeMediaUploadTicket(input: {
   const client=await pool.connect();
   try {
     await client.query("BEGIN");
-    const found=await client.query(`SELECT id,storage_key,status,uploaded_size,uploaded_sha256
+    const found=await client.query(`SELECT id,storage_key,status,uploaded_size,uploaded_sha256,expires_at
       FROM media_upload_tickets WHERE token_hash=$1 AND user_id=$2 AND route_key=$3
         AND target_type=$4 AND target_id=$5 AND mime_type=$6 FOR UPDATE`,values);
     const row=found.rows[0];
@@ -120,6 +120,7 @@ export async function consumeMediaUploadTicket(input: {
       return {ticketId:String(row.id),storageKey:String(row.storage_key),size:Number(row.uploaded_size),sha256:String(row.uploaded_sha256)};
     }
     if(row.status!=="uploaded")throw new Error("Ticket invalid, expired or not yet verified");
+    if(new Date(row.expires_at).getTime()<=Date.now())throw new Error("Upload ticket expired before consumption");
     const size=Number(row.uploaded_size),sha256=String(row.uploaded_sha256||"");
     if(!Number.isSafeInteger(size)||size<=0||!SHA256_RE.test(sha256))throw new Error("Verified ticket metadata is invalid");
     const quotaBytes=10*1024*1024*1024;
