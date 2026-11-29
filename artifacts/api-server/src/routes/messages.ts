@@ -228,9 +228,38 @@ router.get("/messages/media/:storageKey", requireAuth, async (req, res): Promise
 router.get("/messages/unread-summary", requireAuth, async (req, res): Promise<void> => {
   const user = req.currentUser!;
   res.setHeader("Cache-Control", "private, no-store, no-cache, must-revalidate");
-  const allGroups = await db.select({ id: studyGroupsTable.id }).from(studyGroupsTable);
-  const accessibleGroupIds: number[] = [];
-  for (const group of allGroups) if (await canAccessGroup(group.id, user)) accessibleGroupIds.push(group.id);
+  // Resolve group visibility in one set-based query instead of issuing
+  // several authorization queries per group on this five-second poll.
+  // The predicates mirror canAccessGroup so this optimization does not widen
+  // access for teachers, Owners, Admins, members, creators or scoped managers.
+  const groupAccess = await pool.query(
+    `SELECT g.id,g.creator_id,u.role AS creator_role,u.is_manager AS creator_is_manager,
+            u.manager_level AS creator_manager_level,
+            EXISTS(SELECT 1 FROM study_group_members gm WHERE gm.group_id=g.id AND gm.user_id=$1) AS is_member,
+            EXISTS(SELECT 1 FROM group_member_controls gc WHERE gc.group_id=g.id AND gc.user_id=$1 AND gc.can_manage_settings=TRUE) AS explicit_manager
+       FROM study_groups g
+       JOIN users u ON u.id=g.creator_id`,
+    [user.id],
+  );
+  const role = normalizeRole(user.role);
+  const managerPermissions = canAccessManager(user)
+    ? await Promise.all([managerHasPermission(user,"groups.manage"),managerHasPermission(user,"messages.send")])
+    : [false,false];
+  const managerCanAccess = managerPermissions.some(Boolean);
+  const accessibleGroupIds = groupAccess.rows
+    .filter((group: any) => {
+      if (group.explicit_manager === true) return true;
+      if (role === "teacher" || isOwnerRole(user.role)) return true;
+      if (role === "admin") return !isOwnerRole(group.creator_role);
+      if (group.is_member === true || Number(group.creator_id) === Number(user.id)) return true;
+      if (!managerCanAccess) return false;
+      return canModerateUser(user, {
+        role: group.creator_role,
+        isManager: group.creator_is_manager,
+        managerLevel: group.creator_manager_level,
+      });
+    })
+    .map((group: any) => Number(group.id));
   const groups = accessibleGroupIds.length ? await pool.query("SELECT m.group_id AS conversation_id,count(*)::int AS unread_count FROM messages m LEFT JOIN message_conversation_reads r ON r.user_id=$1 AND r.conversation_type='group' AND r.conversation_id=m.group_id WHERE m.group_id=ANY($2::int[]) AND m.sender_id<>$1 AND m.created_at>COALESCE(r.last_read_at,'epoch'::timestamptz) GROUP BY m.group_id",[user.id,accessibleGroupIds]) : {rows:[] as any[]};
   const privateChats = await pool.query("SELECT m.sender_id AS conversation_id,count(*)::int AS unread_count FROM messages m LEFT JOIN message_conversation_reads r ON r.user_id=$1 AND r.conversation_type='private' AND r.conversation_id=m.sender_id WHERE m.group_id IS NULL AND m.recipient_id=$1 AND m.created_at>COALESCE(r.last_read_at,'epoch'::timestamptz) GROUP BY m.sender_id",[user.id]);
   const recentGroups = accessibleGroupIds.length ? await pool.query("SELECT m.group_id AS conversation_id,COUNT(*)::int AS message_count,MAX(m.created_at) AS last_message_at FROM messages m WHERE m.group_id=ANY($1::int[]) GROUP BY m.group_id ORDER BY COUNT(*) DESC,MAX(m.created_at) DESC",[accessibleGroupIds]) : {rows:[] as any[]};
