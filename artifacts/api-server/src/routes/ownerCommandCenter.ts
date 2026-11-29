@@ -158,10 +158,16 @@ router.post("/owner/command-center/retention/run", requireOwner, async (req,res)
       return;
     }
     const currentPreview = await previewRetention(policy.retentionDays,policy.categories);
-    const canonical = (value: unknown) => JSON.stringify(value && typeof value === "object" && !Array.isArray(value)
-      ? Object.fromEntries(Object.entries(value as Record<string,unknown>).sort(([a],[b])=>a.localeCompare(b)))
-      : value);
-    if (canonical(row.eligible_counts) !== canonical(currentPreview.counts)) {
+    const canonical = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(canonical);
+      if (value && typeof value === "object") {
+        return Object.fromEntries(Object.entries(value as Record<string,unknown>)
+          .sort(([a],[b])=>a.localeCompare(b))
+          .map(([key,item])=>[key,canonical(item)]));
+      }
+      return value;
+    };
+    if (JSON.stringify(canonical(row.eligible_counts)) !== JSON.stringify(canonical(currentPreview.counts))) {
       await lockClient.query("ROLLBACK");
       res.status(409).json({error:"Eligible content changed after the preview. Nothing was deleted; preview again to review the current totals."});
       return;
