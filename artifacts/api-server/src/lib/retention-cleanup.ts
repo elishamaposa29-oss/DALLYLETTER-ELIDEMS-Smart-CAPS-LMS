@@ -211,8 +211,12 @@ export async function runRetentionCleanup(input: { triggerType: "manual" | "sche
     "retention.cleanup.started","system",auditActor,"retention_run",runId,
     JSON.stringify({triggerType:input.triggerType,retentionDays:days,categories,cutoff:cutoff.toISOString()}),
   ]);
-  const client = await pool.connect();
+  let client: Awaited<ReturnType<typeof pool.connect>> | undefined;
   try {
+    // A failed acquisition must not strand the durable run record in "running".
+    // Keep acquisition inside the guarded block so both manual and scheduled
+    // callers receive a rejected run only after its failure has been recorded.
+    client = await pool.connect();
     for (const category of categories) {
       try {
         await client.query("BEGIN");
@@ -224,8 +228,15 @@ export async function runRetentionCleanup(input: { triggerType: "manual" | "sche
         counts[category] = 0;
       }
     }
+  } catch (error) {
+    const failure = error instanceof Error ? error.message.slice(0, 1000) : "Retention cleanup database connection failed";
+    await pool.query("UPDATE owner_retention_runs SET finished_at=now(),status='failed',error=$1 WHERE id=$2", [failure,runId]).catch(() => undefined);
+    await pool.query("INSERT INTO audit_logs(action,category,performed_by,target_type,target_id,details) VALUES($1,$2,$3,$4,$5,$6)", [
+      "retention.cleanup.failed","system",auditActor,"retention_run",runId,JSON.stringify({triggerType:input.triggerType,error:failure}),
+    ]).catch(() => undefined);
+    throw error;
   } finally {
-    client.release();
+    client?.release();
   }
   const hasErrors = Object.keys(errors).length > 0;
   const anySuccess = categories.some(category => !Object.prototype.hasOwnProperty.call(errors, category));
