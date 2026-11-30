@@ -29,7 +29,7 @@ import {
   removeStoredMedia,
 } from "../lib/media-storage";
 import { hasContentPermission } from "../lib/content-permissions";
-import { createPresignedMediaUpload, createPresignedPrivateMediaRead, headObject, isObjectStorageConfigured, isPrivateObjectDeliveryEnabled } from "../lib/object-storage";
+import { createPresignedMediaUploadCandidates, createPresignedPrivateMediaRead, headObject, isObjectStorageConfigured, isPrivateObjectDeliveryEnabled } from "../lib/object-storage";
 import { abortDirectMediaUpload, completeDirectMediaUpload, issueMediaUploadTicket, persistTicketedMediaUpload } from "../lib/media-upload-tickets";
 import { authorizeTicketedMediaDelivery } from "../lib/media-delivery-access";
 import { logger } from "../lib/logger";
@@ -206,9 +206,11 @@ router.post("/lessons/media/direct-upload-ticket", requireAuth, requireManagerPe
     const binding={userId:req.currentUser!.id,routeKey:"lessons.media",targetType:isGroupCover?"study-group-cover":"lesson-media-library",
       targetId:String(isGroupCover?groupId:req.currentUser!.id),mimeType,maxBytes:size,expectedSha256};
     const issued=await issueMediaUploadTicket(binding);
-    const signed=createPresignedMediaUpload(issued.storageKey,mimeType,300);
+    const uploadTargets=createPresignedMediaUploadCandidates(issued.storageKey,mimeType,300);
+    const signed=uploadTargets[0];
+    if(!signed) throw new Error("No configured provider can accept a direct upload");
     res.status(201).json({ticket:issued.ticket,storageKey:issued.storageKey,uploadUrl:signed.url,method:signed.method,
-      headers:signed.headers,expiresAt:issued.expiresAt,expectedSize:size});
+      headers:signed.headers,uploadTargets,expiresAt:issued.expiresAt,expectedSize:size});
   }catch(error){
     logger.error({error:error instanceof Error?{name:error.name,message:error.message.slice(0,300)}:"Unknown"}, "Direct media upload ticket issue failed");
     res.status(503).json({error:"A direct upload ticket could not be issued. Please retry."});
