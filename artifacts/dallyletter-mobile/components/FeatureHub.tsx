@@ -248,8 +248,13 @@ export default function FeatureHub() {
     if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
     const response = await fetch(getApiUrl(path), { ...init, headers });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload?.error || payload?.message || `Request failed (${response.status})`);
-    return payload;
+    const requestId = response.headers.get("X-Request-ID") || payload?.requestId || null;
+    if (!response.ok) {
+      const error = new Error(payload?.error || payload?.message || `Request failed (${response.status})`) as Error & { status?: number; requestId?: string | null; code?: string };
+      error.status = response.status; error.requestId = requestId; error.code = payload?.code;
+      throw error;
+    }
+    return payload && typeof payload === "object" ? { ...payload, requestId } : payload;
   }, [token]);
 
   useEffect(() => {
@@ -335,7 +340,13 @@ export default function FeatureHub() {
               continue;
             }
           }
-          await request(item.path,{method:"POST",body:item.body,headers:{"Idempotency-Key":item.idempotencyKey || item.id}});
+          const acknowledgement = await request(item.path,{method:"POST",body:item.body,headers:{"Idempotency-Key":item.idempotencyKey || item.id}});
+          if (acknowledgement?.queued === true) {
+            await updateQueuedSubmission(user.id,item.id,"Saved locally; waiting for a server acknowledgement.",{status:"queued"});
+            continue;
+          }
+          // A 2xx server response (not a local 202 queue receipt) is the only
+          // condition that permits clearing the durable learner draft.
           await clearDraft(item);
           await removeQueuedSubmission(user.id,item.id);
         } catch (e) {
@@ -348,7 +359,7 @@ export default function FeatureHub() {
               continue;
             }
           }
-          await updateQueuedSubmission(user.id,item.id,message);
+          const details=e as Error & { status?: number; requestId?: string | null };\n          const status=Number(details?.status||0);\n          const needsReview=status===409||(status>=400&&status<500&&![401,403,408,429].includes(status));\n          if(needsReview) await markQueuedSubmissionNeedsAttention(user.id,item.id,message);\n          else await updateQueuedSubmission(user.id,item.id,message,{status:"retry_wait",lastStatus:status||undefined,lastRequestId:details?.requestId||null,nextAttemptAt:Date.now()+Math.min(3600000,1000*Math.pow(2,Math.min((item.attempts||0)+1,10)))});
         }
       }
     } finally {
