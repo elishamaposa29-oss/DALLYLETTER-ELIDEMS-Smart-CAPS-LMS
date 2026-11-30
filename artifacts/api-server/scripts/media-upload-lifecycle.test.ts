@@ -1216,6 +1216,7 @@ test("R2 to S3 provider failover supports upload, read, HEAD, delete and recover
   await writeFile(localPath, Buffer.from("%PDF-1.7\\nprovider failover\\n%%EOF"));
   const calls: string[] = [];
   let r2Unavailable = true;
+  let mediaExistsOnlyOnR2 = false;
   try {
     process.env.MEDIA_R2_ENDPOINT = "https://acct.r2.cloudflarestorage.com";
     process.env.MEDIA_R2_BUCKET = "private-media";
@@ -1231,6 +1232,11 @@ test("R2 to S3 provider failover supports upload, read, HEAD, delete and recover
       const provider = url.includes("r2.cloudflarestorage.com") ? "r2" : "s3";
       calls.push(provider + ":" + String(init?.method || "GET"));
       if (provider === "r2" && r2Unavailable) return new Response("unavailable", { status: 503 });
+      if (init?.method === "GET" && mediaExistsOnlyOnR2) {
+        return provider === "r2"
+          ? new Response("%PDF-1.7\\nexisting R2 media\\n%%EOF", { status: 200, headers: { "content-type": "application/pdf" } })
+          : new Response(null, { status: 404 });
+      }
       if (init?.method === "HEAD") return new Response(null, { status: 200, headers: { "content-length": "30", "content-type": "application/pdf" } });
       if (init?.method === "GET") return new Response("%PDF-1.7\\nprovider failover\\n%%EOF", { status: 200, headers: { "content-type": "application/pdf" } });
       return new Response(null, { status: 200 });
@@ -1252,6 +1258,16 @@ test("R2 to S3 provider failover supports upload, read, HEAD, delete and recover
     const beforeRecovery = calls.length;
     await putObject(key, "application/pdf", localPath);
     assert.equal(calls[beforeRecovery], "r2:PUT", "provider recovery must restore preferred R2 without configuration changes");
+
+    // Switching the preferred provider must not strand existing media on the
+    // other configured provider: the reader checks both locations.
+    mediaExistsOnlyOnR2 = true;
+    process.env.MEDIA_STORAGE_PROVIDER = "s3";
+    const beforeSwitchRead = calls.length;
+    const legacyMedia = await getObject(key);
+    assert.equal(legacyMedia?.status, 200);
+    assert.deepEqual(calls.slice(beforeSwitchRead), ["s3:GET", "r2:GET"]);
+    assert.deepEqual(getConfiguredObjectStorageProviders(), ["s3-compatible", "r2"]);
   } finally {
     globalThis.fetch = previousFetch;
     keys.forEach((key,index) => previous[index] === undefined ? delete process.env[key] : process.env[key] = previous[index]!);
