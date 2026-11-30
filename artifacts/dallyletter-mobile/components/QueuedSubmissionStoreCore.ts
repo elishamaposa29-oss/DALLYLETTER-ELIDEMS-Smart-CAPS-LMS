@@ -10,7 +10,7 @@ export type QueuedSubmission = {
   createdAt: string;
   attempts: number;
   lastError?: string;
-  needsAttention?: boolean;
+  needsAttention?: boolean;\n  status?: "queued" | "syncing" | "retry_wait" | "needs_attention";\n  lastStatus?: number;\n  lastRequestId?: string | null;\n  nextAttemptAt?: number;\n  acknowledgedAt?: number;\n  serverResult?: unknown;
 };
 
 export interface QueueStorage {
@@ -59,7 +59,7 @@ export async function enqueueSubmission(storage: QueueStorage, item: Omit<Queued
   if (duplicate) return current;
   const idempotencyKey = item.idempotencyKey || createSubmissionIdempotencyKey();
   const id = idempotencyKey;
-  const next: QueuedSubmission = { ...item, id, idempotencyKey, createdAt: new Date().toISOString(), attempts: 0 };
+  const next: QueuedSubmission = { ...item, id, idempotencyKey, createdAt: new Date().toISOString(), attempts: 0, status: "queued" };
   const rows = [...current, next].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const serialized = JSON.stringify(rows);
   if (rows.length > MAX_PENDING_SUBMISSIONS || new TextEncoder().encode(serialized).byteLength > MAX_PENDING_BYTES) throw new Error("Offline submission storage is full. Reconnect and sync pending work before adding more.");
