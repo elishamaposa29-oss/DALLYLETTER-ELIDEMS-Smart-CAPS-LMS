@@ -342,6 +342,49 @@ html{scroll-padding-top:88px}
 }
 
 
+/* Signature knowledge constellation and cinematic, accessible motion */
+.dl-hero-orbit{position:absolute;z-index:2;right:-10px;top:-26px;width:190px;height:190px;pointer-events:none;opacity:.92}
+.dl-hero-orbit:before,.dl-hero-orbit:after{content:"";position:absolute;inset:12%;border:1px solid rgba(248,223,120,.62);border-radius:50%;box-shadow:0 0 22px rgba(212,175,55,.18),inset 0 0 22px rgba(212,175,55,.08)}
+.dl-hero-orbit:after{inset:0;border-color:rgba(255,244,189,.32);transform:rotateX(68deg) rotate(-24deg)}
+.dl-hero-orbit-core{position:absolute;inset:38%;border-radius:50%;background:radial-gradient(circle at 32% 25%,#fff9d8 0,#f7df78 17%,#d4af37 43%,#8f650b 78%,#4e3608 100%);box-shadow:0 0 24px rgba(247,223,120,.65),0 0 68px rgba(212,175,55,.28)}
+.dl-hero-orbit-node{position:absolute;width:9px;height:9px;border:1px solid #fff4bd;border-radius:50%;background:#d4af37;box-shadow:0 0 14px #f7df78}
+.dl-hero-orbit-node:nth-child(2){left:11%;top:45%}.dl-hero-orbit-node:nth-child(3){right:13%;top:22%}.dl-hero-orbit-node:nth-child(4){right:19%;bottom:13%}
+.dl-hero-orbit-ring{position:absolute;inset:20% 4%;border:1px solid rgba(247,223,120,.38);border-radius:50%;transform:rotate(42deg)}
+.dl-constellation-section{position:relative;overflow:hidden;max-width:none;background:radial-gradient(ellipse at 50% 48%,rgba(35,75,132,.52),transparent 47%),linear-gradient(145deg,#07172f,#0c2450 55%,#081a36);color:#fff;padding:clamp(4rem,7vw,6rem) clamp(1rem,3vw,2rem)}
+.dl-constellation-inner{max-width:1240px;margin:auto}
+.dl-constellation-section .dl-section-head h2{color:#fff}
+.dl-constellation-section .dl-section-head p{color:#d1dced}
+.dl-constellation-section .dl-kicker{color:#f0d77e}
+.dl-constellation-layout{display:grid;grid-template-columns:minmax(280px,.9fr) minmax(0,1.1fr);align-items:center;gap:clamp(2rem,5vw,4rem)}
+.dl-constellation-visual{position:relative;min-height:390px;display:grid;place-items:center;isolation:isolate}
+.dl-constellation-visual:before{content:"";position:absolute;width:min(74%,330px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(212,175,55,.15),rgba(212,175,55,.035) 48%,transparent 72%);filter:blur(12px)}
+.dl-constellation-ring{position:absolute;width:min(76%,340px);aspect-ratio:1;border:1px solid rgba(247,223,120,.38);border-radius:50%;box-shadow:0 0 30px rgba(212,175,55,.08),inset 0 0 30px rgba(212,175,55,.05)}
+.dl-constellation-ring.ring-two{width:min(96%,420px);transform:rotateX(66deg) rotate(-18deg);border-color:rgba(247,223,120,.28)}
+.dl-constellation-ring.ring-three{width:min(68%,290px);transform:rotateY(65deg) rotate(34deg);border-color:rgba(255,244,189,.26)}
+.dl-constellation-core{position:relative;z-index:2;width:142px;aspect-ratio:1;border-radius:50%;display:grid;place-content:center;text-align:center;padding:1rem;color:#14213a;font-size:.76rem;font-weight:900;letter-spacing:.07em;background:radial-gradient(circle at 30% 22%,#fff9dc 0,#f7df78 18%,#d4af37 48%,#a87919 76%,#5c4009 100%);border:2px solid rgba(255,244,189,.88);box-shadow:0 0 28px rgba(247,223,120,.55),0 0 90px rgba(212,175,55,.2),inset 0 3px 8px rgba(255,255,255,.68),inset 0 -8px 14px rgba(72,47,4,.35)}
+.dl-constellation-core span{display:block;font-size:.55rem;letter-spacing:.16em;margin-top:.3rem}
+.dl-constellation-point{position:absolute;z-index:3;display:grid;place-items:center;width:66px;height:66px;border-radius:19px;border:1px solid rgba(247,223,120,.58);background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.055));box-shadow:0 12px 30px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.22);color:#f7df78;font-size:1.25rem;backdrop-filter:blur(12px);animation:dl-node-float 6s ease-in-out infinite}
+.dl-constellation-point.point-lessons{top:4%;left:calc(50% - 33px)}
+.dl-constellation-point.point-teachers{right:4%;top:34%;animation-delay:-1.2s}
+.dl-constellation-point.point-learners{right:18%;bottom:4%;animation-delay:-2.4s}
+.dl-constellation-point.point-feedback{left:18%;bottom:4%;animation-delay:-3.6s}
+.dl-constellation-point.point-community{left:4%;top:34%;animation-delay:-4.8s}
+.dl-constellation-point small{position:absolute;top:calc(100% + 6px);white-space:nowrap;font-size:.57rem;color:#e6edf8;letter-spacing:.02em;font-weight:700}
+.dl-constellation-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+.dl-constellation-link{position:relative;display:block;min-height:116px;padding:1.15rem;border:1px solid rgba(230,198,108,.22);border-radius:17px;background:linear-gradient(145deg,rgba(255,255,255,.105),rgba(255,255,255,.035));color:#fff;text-decoration:none;box-shadow:0 12px 32px rgba(0,0,0,.12);transition:transform .25s,border-color .25s,background .25s}
+.dl-constellation-link:hover,.dl-constellation-link:focus-visible{transform:translateY(-4px);border-color:rgba(247,223,120,.72);background:linear-gradient(145deg,rgba(212,175,55,.2),rgba(255,255,255,.055));outline:none}
+.dl-constellation-link b{display:block;color:#f7df78;font-size:.95rem;margin-bottom:.35rem}
+.dl-constellation-link span{display:block;color:#d1dced;font-size:.79rem;line-height:1.6}
+.dl-constellation-link:after{content:"↗";position:absolute;right:1rem;top:1rem;color:#f7df78}
+.dl-motion-ready .dl-reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease,transform .65s cubic-bezier(.2,.7,.2,1)}
+.dl-motion-ready .dl-reveal.is-visible{opacity:1;transform:translateY(0)}
+@keyframes dl-node-float{0%,100%{translate:0 0}50%{translate:0 -8px}}
+@keyframes dl-constellation-glow{0%,100%{filter:drop-shadow(0 0 8px rgba(212,175,55,.12))}50%{filter:drop-shadow(0 0 18px rgba(247,223,120,.34))}}
+.dl-constellation-core{animation:dl-constellation-glow 5s ease-in-out infinite}
+@media(max-width:820px){.dl-constellation-layout{grid-template-columns:1fr}.dl-constellation-visual{min-height:360px}.dl-constellation-links{max-width:760px;margin:auto}}
+@media(max-width:560px){.dl-hero-orbit{width:116px;height:116px;right:-8px;top:-12px}.hero-art{overflow:visible}.dl-constellation-visual{min-height:300px}.dl-constellation-core{width:112px;font-size:.65rem}.dl-constellation-point{width:54px;height:54px;border-radius:15px}.dl-constellation-point small{font-size:.5rem}.dl-constellation-links{grid-template-columns:1fr}.dl-constellation-link{min-height:0;padding:1rem}}
+@media(prefers-reduced-motion:reduce){.dl-hero-orbit,.dl-constellation-point,.dl-constellation-core{animation:none!important}.dl-motion-ready .dl-reveal{opacity:1!important;transform:none!important;transition:none!important}}
+
 `;
 
 const heroVisual = `
@@ -372,6 +415,7 @@ const heroVisual = `
   </div>
  </div>
  <div class="dl-region-seal" aria-label="Zimbabwe first, Africa and beyond">BUILT IN<strong>ZIMBABWE</strong>OPEN TO AFRICA<br>& THE WORLD</div>
+ <div class="dl-hero-orbit"><span class="dl-hero-orbit-ring"></span><span class="dl-hero-orbit-core"></span><i class="dl-hero-orbit-node"></i><i class="dl-hero-orbit-node"></i><i class="dl-hero-orbit-node"></i></div>
  <p class="dl-preview-note">Illustrative interface concept · not a live account screenshot</p><p class="dl-founder-credit">Created by Elisha Maposa · Zimbabwe first, not Zimbabwe only</p>
 </div>`;
 
@@ -440,6 +484,29 @@ const homepageSections = `
 </section>
 
 <section class="dl-cta"><div class="dl-cta-card"><div><h2>Make learning easier to organise and continue.</h2><p>Explore Dallyletter Elidems or create an account to get started.</p></div><a class="btn" href="/register">Create your account →</a></div></section>
+<section class="dl-constellation-section" aria-labelledby="dl-constellation-title">
+ <div class="dl-constellation-inner">
+  <div class="dl-section-head"><span class="dl-kicker">One ecosystem · connected by learning</span><h2 id="dl-constellation-title">A constellation of learning, working together</h2><p>Explore how the people and tools in Dallyletter connect—from the first lesson to measurable learner progress.</p></div>
+  <div class="dl-constellation-layout">
+   <div class="dl-constellation-visual" aria-label="Decorative network connecting lessons, teachers, learners, feedback and community">
+    <span class="dl-constellation-ring"></span><span class="dl-constellation-ring ring-two"></span><span class="dl-constellation-ring ring-three"></span>
+    <div class="dl-constellation-core">DALLYLETTER<span>ELIDEMS</span></div>
+    <div class="dl-constellation-point point-lessons" aria-hidden="true">▤<small>Lessons</small></div>
+    <div class="dl-constellation-point point-teachers" aria-hidden="true">✦<small>Teachers</small></div>
+    <div class="dl-constellation-point point-learners" aria-hidden="true">◇<small>Learners</small></div>
+    <div class="dl-constellation-point point-feedback" aria-hidden="true">✓<small>Feedback</small></div>
+    <div class="dl-constellation-point point-community" aria-hidden="true">◎<small>Community</small></div>
+   </div>
+   <div class="dl-constellation-links">
+    <a class="dl-constellation-link" href="/teacher/"><b>Teaching workspace</b><span>Prepare lessons, activities and assessments; review work and guide improvement.</span></a>
+    <a class="dl-constellation-link" href="/student/"><b>Learner workspace</b><span>Study resources, practise, submit work and follow learning activity.</span></a>
+    <a class="dl-constellation-link" href="/educators/"><b>Educator tools</b><span>Explore the tools designed to support everyday teaching workflows.</span></a>
+    <a class="dl-constellation-link" href="/schools/"><b>School community</b><span>Discover role-based coordination, attendance and learning records.</span></a>
+   </div>
+  </div>
+ </div>
+</section>
+
 `;
 
 const htmlFiles = [];
@@ -466,14 +533,15 @@ for (const file of htmlFiles) {
   html = html.replace('<div class="wrap"><div class="eyebrow">', '<div class="wrap"><div class="hero-copy"><div class="eyebrow">');
   html = html.replace('<div class="actions">', '<div class="actions dl-actions">');
   html = html.replace(heroEndMarker, '</div></div>' + heroVisual + '</div></div>' + homepageSections + '<div class="content">');
+  html = html.replace("</body>", '<script id="dl-motion-script">(()=>{const reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;if(reduce||!("IntersectionObserver" in window))return;document.documentElement.classList.add("dl-motion-ready");const targets=document.querySelectorAll(".dl-feature,.dl-role,.dl-constellation-link,.dl-process-step,.dl-audience-card,.dl-regional-card,.dl-pathway-card");targets.forEach(el=>el.classList.add("dl-reveal"));const observer=new IntersectionObserver(entries=>{entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add("is-visible");observer.unobserve(entry.target)}})},{threshold:.12,rootMargin:"0px 0px -36px 0px"});targets.forEach(el=>observer.observe(el))})();</script></body>');
  }
  fs.writeFileSync(file, html, "utf8");
 }
 const homepageHtml = fs.readFileSync(homepage, "utf8");
-for (const requiredMarkup of ['class="hero-art"', 'class="dl-proof"', 'class="dl-feature-grid"', 'class="dl-role-section"', 'class="dl-section dl-audience-section"', 'class="dl-section dl-regional-section"', 'class="dl-section dl-pathway-section"', 'class="dl-section dl-process-section"', 'class="dl-founder-panel"']) {
+for (const requiredMarkup of ['class="hero-art"', 'class="dl-proof"', 'class="dl-feature-grid"', 'class="dl-role-section"', 'class="dl-section dl-audience-section"', 'class="dl-section dl-regional-section"', 'class="dl-section dl-pathway-section"', 'class="dl-section dl-process-section"', 'class="dl-constellation-section"', 'class="dl-founder-panel"']) {
  if (!homepageHtml.includes(requiredMarkup)) throw new Error("Homepage section markup was not injected: " + requiredMarkup);
 }
-for (const required of ["#0f2a5a", "#9a7020", "dl-menu-toggle", "dl-mobile-nav-script", "dl-role-section", "dl-feature-grid", "Elisha Maposa"]) {
+for (const required of ["#0f2a5a", "#9a7020", "dl-menu-toggle", "dl-mobile-nav-script", "dl-role-section", "dl-feature-grid", "dl-constellation-section", "dl-motion-script", "Elisha Maposa"]) {
  if (!homepageHtml.includes(required)) throw new Error("Premium landing-page requirement missing: " + required);
 }
 if (!homepageHtml.includes('aria-controls="dl-navlinks"') || !homepageHtml.includes("prefers-reduced-motion")) throw new Error("Accessible navigation or reduced-motion support is missing");
