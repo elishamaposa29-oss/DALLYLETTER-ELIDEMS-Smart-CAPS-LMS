@@ -21,7 +21,7 @@ for (const contract of [
   "OUTBOX_MAX_BYTES = 5*1024*1024",
   "DRAFT_MAX_BYTES = 2*1024*1024",
   "DALLYLETTER_OFFLINE_SUBMISSION_RESULT",
-  "DALLYLETTER_OFFLINE_SUBMISSION_QUEUED",
+  "DALLYLETTER_OFFLINE_SUBMISSION_QUEUED",\n  "DALLYLETTER_OFFLINE_SYNC_STARTED",\n  "DALLYLETTER_OFFLINE_SYNC_COMPLETED",\n  "DALLYLETTER_OFFLINE_SUBMISSION_PROGRESS",\n  "X-Request-ID",\n  "nextAttemptAt",
   "offlineScope(a,userId)",
   "assignments(?:\\/\\d+)?|polls",
   "API_CACHE_MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000",
@@ -75,7 +75,7 @@ async function runOutboxWithStatus(status, createdAt = Date.now()) {
     offlineDelete: async (store, id) => (store === "outbox" ? outbox : drafts).delete(id),
     offlineGet: async (store, id) => (store === "drafts" ? drafts : outbox).get(id) || null,
     notifyClients: async event => events.push(event),
-    fetch: async () => { fetchCalls += 1; return { ok: status >= 200 && status < 300, status }; },
+    fetch: async () => { fetchCalls += 1; return { ok: status >= 200 && status < 300, status, headers: { get: name => name === "X-Request-ID" ? "req-test-123" : null }, clone() { return { json: async () => status >= 200 && status < 300 ? { accepted: true, submissionId: 42 } : { code: "SUBMISSION_REJECTED", error: "Validation failed" } }; } }; },
     Date,
   };
   const replay = vm.runInNewContext("(" + extractTopLevelFunction("async function replayOfflineOutbox") + ")", context);
@@ -86,20 +86,20 @@ async function runOutboxWithStatus(status, createdAt = Date.now()) {
 const unauthorizedReplay = await runOutboxWithStatus(401);
 assert.equal(unauthorizedReplay.outbox.size, 1, "expired authentication must never delete a queued submission");
 assert.equal(unauthorizedReplay.drafts.size, 1, "learner draft must survive authentication failure");
-assert.equal(unauthorizedReplay.events.at(-1)?.retryable, true);
+assert.equal(unauthorizedReplay.events.find(event => event.id === "one")?.retryable, true);
 const serverErrorReplay = await runOutboxWithStatus(503);
 assert.equal(serverErrorReplay.outbox.size, 1, "server errors must preserve queued submissions for retry");
 assert.equal(serverErrorReplay.drafts.size, 1, "server errors must preserve learner drafts");
-assert.equal(serverErrorReplay.events.at(-1)?.retryable, true, "server errors must be explicitly retryable");
+assert.equal(serverErrorReplay.events.find(event => event.id === "one")?.retryable, true, "server errors must be explicitly retryable");
 const rejectedReplay = await runOutboxWithStatus(422);
-assert.equal(rejectedReplay.outbox.size, 0, "terminal validation errors should remove only the invalid queue envelope");
+assert.equal(rejectedReplay.outbox.size, 1, "terminal validation errors must remain available for learner review");
 assert.equal(rejectedReplay.drafts.size, 1, "terminal validation errors must retain the editable learner draft");
-assert.equal(rejectedReplay.events.at(-1)?.needsAttention, true);
+assert.equal(rejectedReplay.events.find(event => event.id === "one")?.type, "DALLYLETTER_OFFLINE_SUBMISSION_NEEDS_ATTENTION");\nassert.equal(rejectedReplay.outbox.get("one")?.status, "needs_attention");
 const acceptedReplay = await runOutboxWithStatus(201);
-assert.equal(acceptedReplay.outbox.size, 0, "successful server acknowledgement must remove the queued operation");
+assert.equal(acceptedReplay.outbox.size, 0, "successful server acknowledgement must remove the queued operation");\nassert.equal(acceptedReplay.events.find(event => event.id === "one")?.requestId, "req-test-123");\nassert.deepEqual(acceptedReplay.events.find(event => event.id === "one")?.serverResult, { accepted: true, submissionId: 42 });
 assert.equal(acceptedReplay.drafts.size, 0, "successful acknowledgement may clear the unchanged matching draft");
 const expiredReplay = await runOutboxWithStatus(200, Date.now() - 91 * 24 * 60 * 60 * 1000);
-assert.equal(expiredReplay.outbox.size, 1, "expired queued work remains available for manual review");
+assert.equal(expiredReplay.outbox.size, 1, "expired queued work remains available for manual review");\nassert.equal(expiredReplay.outbox.get("one")?.status, "needs_attention");
 assert.equal(expiredReplay.fetchCalls, 0, "expired work must not auto-replay beyond server idempotency retention");
 
 
