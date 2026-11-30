@@ -50,6 +50,19 @@ function configuredProviders(): ConfiguredProvider[] {
   const r2 = providerConfig("r2", "MEDIA_R2");
   const s3 = providerConfig("s3-compatible", "MEDIA_S3");
   const available = [r2, s3].filter((value): value is ConfiguredProvider => value !== null);
+  // During a provider migration, operators can pin every backend that may still
+  // own legacy objects. Missing pinned credentials fail closed instead of
+  // silently making those objects unreachable after a preference switch.
+  const required = (process.env.MEDIA_STORAGE_REQUIRED_PROVIDERS || "")
+    .split(",").map(value => value.trim().toLowerCase()).filter(Boolean)
+    .map(value => value === "s3" ? "s3-compatible" : value);
+  const invalidRequired = required.filter(value => value !== "r2" && value !== "s3-compatible");
+  if (invalidRequired.length) throw new Error("MEDIA_STORAGE_REQUIRED_PROVIDERS contains an unsupported provider");
+  const missingRequired = required.filter(value => !available.some(provider => provider.name === value));
+  if (missingRequired.length) {
+    throw new Error("MEDIA_STORAGE_MIGRATION_BLOCKED: required provider credentials are missing for " +
+      missingRequired.join(", ") + ". Keep legacy provider credentials until every existing object has been migrated and verified.");
+  }
   const preferred = process.env.MEDIA_STORAGE_PROVIDER?.trim().toLowerCase();
   return preferred === "s3" || preferred === "s3-compatible"
     ? [...available.filter(p => p.name === "s3-compatible"), ...available.filter(p => p.name === "r2")]
