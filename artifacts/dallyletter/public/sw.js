@@ -169,6 +169,7 @@ async function replayOfflineOutbox(a,userId){
   for(let index=0;index<rows.length;index++){
     const x=rows[index];
     if(x.scope!==scope){x.scope=scope;await offlinePut(OUTBOX_STORE,x);}
+    if(x.needsAttention||x.status==="needs_attention"){failed++;continue;}
     if(Date.now()-x.createdAt>OFFLINE_MAX_AGE_MS){
       x.status="needs_attention";x.needsAttention=true;x.lastError="This saved submission is older than the automatic retry window.";
       await offlinePut(OUTBOX_STORE,x);
