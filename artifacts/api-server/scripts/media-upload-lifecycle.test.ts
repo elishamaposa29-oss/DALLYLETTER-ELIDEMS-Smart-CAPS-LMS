@@ -30,7 +30,7 @@ import { ensureCloudStorageSchema } from "../src/lib/ensureCloudStorageSchema";
 import { registerExistingCloudMediaObject } from "../src/lib/media-storage";
 import { ensureManagerPermissionSchema } from "../src/lib/ensureManagerPermissionSchema";
 import { authorizeTicketedMediaDelivery } from "../src/lib/media-delivery-access";
-import { deleteObject, getConfiguredObjectStorageProviders, getObject, headObject, isObjectStorageConfigured, putObject } from "../src/lib/object-storage";
+import { createPresignedMediaUploadCandidates, deleteObject, getConfiguredObjectStorageProviders, getObject, headObject, isObjectStorageConfigured, putObject } from "../src/lib/object-storage";
 
 const suffix = randomUUID();
 let userA = 0;
@@ -1227,6 +1227,10 @@ test("R2 to S3 provider failover supports upload, read, HEAD, delete and recover
     process.env.MEDIA_S3_ACCESS_KEY_ID = "s3-access";
     process.env.MEDIA_S3_SECRET_ACCESS_KEY = "s3-secret";
     delete process.env.MEDIA_STORAGE_PROVIDER;
+    const signedTargets = createPresignedMediaUploadCandidates(randomUUID(), "application/pdf");
+    assert.deepEqual(signedTargets.map(target => target.provider), ["r2", "s3-compatible"]);
+    assert.ok(signedTargets.every(target => target.method === "PUT" && target.url.includes("X-Amz-Signature")));
+    assert.notEqual(new URL(signedTargets[0].url).host, new URL(signedTargets[1].url).host);
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const provider = url.includes("r2.cloudflarestorage.com") ? "r2" : "s3";
