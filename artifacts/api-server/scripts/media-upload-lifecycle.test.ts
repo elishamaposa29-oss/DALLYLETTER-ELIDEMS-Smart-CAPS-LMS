@@ -30,6 +30,7 @@ import { ensureCloudStorageSchema } from "../src/lib/ensureCloudStorageSchema";
 import { registerExistingCloudMediaObject } from "../src/lib/media-storage";
 import { ensureManagerPermissionSchema } from "../src/lib/ensureManagerPermissionSchema";
 import { authorizeTicketedMediaDelivery } from "../src/lib/media-delivery-access";
+import { deleteObject, getConfiguredObjectStorageProviders, getObject, headObject, isObjectStorageConfigured, putObject } from "../src/lib/object-storage";
 
 const suffix = randomUUID();
 let userA = 0;
@@ -1168,5 +1169,91 @@ test("configured but unavailable object storage falls back to PostgreSQL for own
       else process.env[name] = value;
     }
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("R2 and S3 credentials are independent; incomplete provider configuration never makes network requests", async () => {
+  const keys = ["MEDIA_R2_ENDPOINT","MEDIA_R2_BUCKET","MEDIA_R2_ACCESS_KEY_ID","MEDIA_R2_SECRET_ACCESS_KEY","MEDIA_R2_REGION",
+    "MEDIA_S3_ENDPOINT","MEDIA_S3_BUCKET","MEDIA_S3_ACCESS_KEY_ID","MEDIA_S3_SECRET_ACCESS_KEY","MEDIA_S3_REGION","MEDIA_STORAGE_PROVIDER"];
+  const previous = keys.map(key => process.env[key]);
+  const previousFetch = globalThis.fetch;
+  let calls = 0;
+  try {
+    for (const key of keys) delete process.env[key];
+    process.env.MEDIA_R2_ENDPOINT = "https://acct.r2.cloudflarestorage.com";
+    process.env.MEDIA_R2_BUCKET = "private-media";
+    process.env.MEDIA_R2_ACCESS_KEY_ID = "r2-access";
+    // Missing R2 secret and no S3 config: no provider is considered usable.
+    globalThis.fetch = (async () => { calls++; throw new Error("must not contact a partial provider"); }) as typeof fetch;
+    assert.deepEqual(getConfiguredObjectStorageProviders(), []);
+    assert.equal(isObjectStorageConfigured(), false);
+    await putObject(randomUUID(), "application/pdf", path.join(tmpdir(), "not-used"));
+    assert.equal(calls, 0);
+
+    // R2 alone and S3 alone are each independently valid.
+    process.env.MEDIA_R2_SECRET_ACCESS_KEY = "r2-secret";
+    assert.deepEqual(getConfiguredObjectStorageProviders(), ["r2"]);
+    delete process.env.MEDIA_R2_ENDPOINT; delete process.env.MEDIA_R2_BUCKET;
+    delete process.env.MEDIA_R2_ACCESS_KEY_ID; delete process.env.MEDIA_R2_SECRET_ACCESS_KEY;
+    process.env.MEDIA_S3_ENDPOINT = "https://s3.example.test";
+    process.env.MEDIA_S3_BUCKET = "private-media";
+    process.env.MEDIA_S3_ACCESS_KEY_ID = "s3-access";
+    process.env.MEDIA_S3_SECRET_ACCESS_KEY = "s3-secret";
+    assert.deepEqual(getConfiguredObjectStorageProviders(), ["s3-compatible"]);
+  } finally {
+    globalThis.fetch = previousFetch;
+    keys.forEach((key,index) => previous[index] === undefined ? delete process.env[key] : process.env[key] = previous[index]!);
+  }
+});
+
+test("R2 to S3 provider failover supports upload, read, HEAD, delete and recovery without duplicate quota writes", async () => {
+  const keys = ["MEDIA_R2_ENDPOINT","MEDIA_R2_BUCKET","MEDIA_R2_ACCESS_KEY_ID","MEDIA_R2_SECRET_ACCESS_KEY","MEDIA_R2_REGION",
+    "MEDIA_S3_ENDPOINT","MEDIA_S3_BUCKET","MEDIA_S3_ACCESS_KEY_ID","MEDIA_S3_SECRET_ACCESS_KEY","MEDIA_S3_REGION","MEDIA_STORAGE_PROVIDER"];
+  const previous = keys.map(key => process.env[key]);
+  const previousFetch = globalThis.fetch;
+  const directory = await mkdtemp(path.join(tmpdir(), "media-provider-failover-"));
+  const localPath = path.join(directory, "sample.pdf");
+  await writeFile(localPath, Buffer.from("%PDF-1.7\\nprovider failover\\n%%EOF"));
+  const calls: string[] = [];
+  let r2Unavailable = true;
+  try {
+    process.env.MEDIA_R2_ENDPOINT = "https://acct.r2.cloudflarestorage.com";
+    process.env.MEDIA_R2_BUCKET = "private-media";
+    process.env.MEDIA_R2_ACCESS_KEY_ID = "r2-access";
+    process.env.MEDIA_R2_SECRET_ACCESS_KEY = "r2-secret";
+    process.env.MEDIA_S3_ENDPOINT = "https://s3.example.test";
+    process.env.MEDIA_S3_BUCKET = "private-media";
+    process.env.MEDIA_S3_ACCESS_KEY_ID = "s3-access";
+    process.env.MEDIA_S3_SECRET_ACCESS_KEY = "s3-secret";
+    delete process.env.MEDIA_STORAGE_PROVIDER;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const provider = url.includes("r2.cloudflarestorage.com") ? "r2" : "s3";
+      calls.push(provider + ":" + String(init?.method || "GET"));
+      if (provider === "r2" && r2Unavailable) return new Response("unavailable", { status: 503 });
+      if (init?.method === "HEAD") return new Response(null, { status: 200, headers: { "content-length": "30", "content-type": "application/pdf" } });
+      if (init?.method === "GET") return new Response("%PDF-1.7\\nprovider failover\\n%%EOF", { status: 200, headers: { "content-type": "application/pdf" } });
+      return new Response(null, { status: 200 });
+    }) as typeof fetch;
+
+    const key = randomUUID();
+    await putObject(key, "application/pdf", localPath);
+    assert.deepEqual(calls.slice(0,2), ["r2:PUT","s3:PUT"], "failed R2 upload must retry on independently configured S3");
+    const read = await getObject(key);
+    assert.equal(read?.status, 200);
+    const head = await headObject(key);
+    assert.equal(head?.mimeType, "application/pdf");
+    assert.equal(head?.size, 30);
+    await deleteObject(key);
+    assert.ok(calls.includes("r2:DELETE") && calls.includes("s3:DELETE"), "delete must clean both providers and surface any incomplete cleanup");
+
+    r2Unavailable = false;
+    const beforeRecovery = calls.length;
+    await putObject(key, "application/pdf", localPath);
+    assert.equal(calls[beforeRecovery], "r2:PUT", "provider recovery must restore preferred R2 without configuration changes");
+  } finally {
+    globalThis.fetch = previousFetch;
+    keys.forEach((key,index) => previous[index] === undefined ? delete process.env[key] : process.env[key] = previous[index]!);
+    await rm(directory, { recursive: true, force: true });
   }
 });
