@@ -92,11 +92,11 @@ async function runOutboxWithStatus(status, createdAt = Date.now()) {
 const unauthorizedReplay = await runOutboxWithStatus(401);
 assert.equal(unauthorizedReplay.outbox.size, 1, "expired authentication must never delete a queued submission");
 assert.equal(unauthorizedReplay.drafts.size, 1, "learner draft must survive authentication failure");
-assert.equal(unauthorizedReplay.events.find(event => event.id === "one")?.retryable, true);
+assert.equal(unauthorizedReplay.events.find(event => event.id === "one" && event.type === "DALLYLETTER_OFFLINE_SUBMISSION_RESULT")?.retryable, true, "401 responses must remain retryable after the progress event");
 const serverErrorReplay = await runOutboxWithStatus(503);
 assert.equal(serverErrorReplay.outbox.size, 1, "server errors must preserve queued submissions for retry");
 assert.equal(serverErrorReplay.drafts.size, 1, "server errors must preserve learner drafts");
-assert.equal(serverErrorReplay.events.find(event => event.id === "one")?.retryable, true, "server errors must be explicitly retryable");
+assert.equal(serverErrorReplay.events.find(event => event.id === "one" && event.type === "DALLYLETTER_OFFLINE_SUBMISSION_RESULT")?.retryable, true, "server errors must be explicitly retryable after the progress event");
 const rejectedReplay = await runOutboxWithStatus(422);
 assert.equal(rejectedReplay.outbox.size, 1, "terminal validation errors must remain available for learner review");
 assert.equal(rejectedReplay.drafts.size, 1, "terminal validation errors must retain the editable learner draft");
