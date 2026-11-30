@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { SystemNotificationBridge } from "@/components/SystemNotificationBridge";
+import { OfflineSyncBanner } from "@/components/OfflineSyncBanner";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import RecordBookWorkspace from "@/components/RecordBookWorkspace";
 import { DailyAttendanceTracker } from "@/components/DailyAttendanceTracker";
