@@ -27,31 +27,47 @@ type StorageConfig = {
   region: string;
 };
 
-function config(): StorageConfig | null {
-  const endpoint = process.env.MEDIA_S3_ENDPOINT?.trim();
-  const bucket = process.env.MEDIA_S3_BUCKET?.trim();
-  const accessKeyId = process.env.MEDIA_S3_ACCESS_KEY_ID?.trim();
-  const secretAccessKey = process.env.MEDIA_S3_SECRET_ACCESS_KEY?.trim();
+type ConfiguredProvider = StorageConfig & { name: "r2" | "s3-compatible" };
+
+function providerConfig(name: ConfiguredProvider["name"], prefix: "MEDIA_R2" | "MEDIA_S3"): ConfiguredProvider | null {
+  const endpoint = process.env[prefix + "_ENDPOINT"]?.trim();
+  const bucket = process.env[prefix + "_BUCKET"]?.trim();
+  const accessKeyId = process.env[prefix + "_ACCESS_KEY_ID"]?.trim();
+  const secretAccessKey = process.env[prefix + "_SECRET_ACCESS_KEY"]?.trim();
+  // Treat partial credentials as absent; never attempt a request with incomplete configuration.
   if (!endpoint || !bucket || !accessKeyId || !secretAccessKey) return null;
+  let parsed: URL;
+  try { parsed = new URL(endpoint); } catch { return null; }
+  if ((parsed.protocol !== "https:" && !(process.env.NODE_ENV !== "production" && parsed.protocol === "http:")) ||
+      parsed.username || parsed.password || parsed.search || parsed.hash) return null;
   return {
-    endpoint: endpoint.replace(/\/$/, ""),
-    bucket,
-    accessKeyId,
-    secretAccessKey,
-    region: process.env.MEDIA_S3_REGION?.trim() || "auto",
+    name, endpoint: endpoint.replace(/\/$/, ""), bucket, accessKeyId, secretAccessKey,
+    region: process.env[prefix + "_REGION"]?.trim() || (name === "r2" ? "auto" : "us-east-1"),
   };
 }
 
-export function isObjectStorageConfigured(): boolean {
-  return config() !== null;
+function configuredProviders(): ConfiguredProvider[] {
+  const r2 = providerConfig("r2", "MEDIA_R2");
+  const s3 = providerConfig("s3-compatible", "MEDIA_S3");
+  const available = [r2, s3].filter((value): value is ConfiguredProvider => value !== null);
+  const preferred = process.env.MEDIA_STORAGE_PROVIDER?.trim().toLowerCase();
+  return preferred === "s3" || preferred === "s3-compatible"
+    ? [...available.filter(p => p.name === "s3-compatible"), ...available.filter(p => p.name === "r2")]
+    : [...available.filter(p => p.name === "r2"), ...available.filter(p => p.name === "s3-compatible")];
 }
 
-/**
- * Signed object reads are opt-in until the bucket's CORS policy and private
- * delivery behavior have been verified for every supported browser client.
- */
+function config(): StorageConfig | null { return configuredProviders()[0] ?? null; }
+
+export function getConfiguredObjectStorageProviders(): string[] {
+  return configuredProviders().map(provider => provider.name);
+}
+
+export function isObjectStorageConfigured(): boolean { return configuredProviders().length > 0; }
+
+/** Signed reads stay opt-in until private delivery and CORS are verified for configured providers. */
 export function isPrivateObjectDeliveryEnabled(): boolean {
-  return config() !== null && process.env.MEDIA_S3_SIGNED_READS_ENABLED === "true";
+  return isObjectStorageConfigured() &&
+    (process.env.MEDIA_SIGNED_READS_ENABLED === "true" || process.env.MEDIA_S3_SIGNED_READS_ENABLED === "true");
 }
 
 function sha256(value: Buffer | string): string {
@@ -130,52 +146,71 @@ async function sha256File(filePath: string): Promise<string> {
 }
 
 export async function putObject(storageKey: string, mimeType: string, localPath: string): Promise<void> {
-  const cfg = config();
-  if (!cfg) return;
-  // Hash and upload as streams so large lesson videos do not require a full-file Buffer in RAM.
+  const providers = configuredProviders();
+  if (!providers.length) return;
   const payloadHash = await sha256File(localPath);
-  const signed = signRequest(cfg, "PUT", `media/${storageKey}`, {
-    "content-type": mimeType,
-  }, payloadHash);
-  const body = createReadStream(localPath);
-  const response = await fetch(signed.url, {
-    method: "PUT",
-    headers: signed.headers,
-    body,
-    duplex: "half",
-  } as RequestInit & { duplex: "half" });
-  if (!response.ok) throw new Error(`Object storage upload failed: HTTP ${response.status}`);
+  const failures: string[] = [];
+  for (const cfg of providers) {
+    try {
+      const signed = signRequest(cfg, "PUT", `media/${storageKey}`, { "content-type": mimeType }, payloadHash);
+      const response = await fetch(signed.url, {
+        method: "PUT", headers: signed.headers, body: createReadStream(localPath), duplex: "half",
+      } as RequestInit & { duplex: "half" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return;
+    } catch (error) {
+      failures.push(cfg.name + ": " + (error instanceof Error ? error.message : "provider failure"));
+    }
+  }
+  throw new Error("MEDIA_STORAGE_PROVIDERS_UNAVAILABLE: " + failures.join("; "));
 }
 
 export async function getObject(storageKey: string, range?: string): Promise<Response | null> {
-  const cfg = config();
-  if (!cfg) return null;
-  const signed = signRequest(cfg, "GET", `media/${storageKey}`, range ? { range } : {});
-  const response = await fetch(signed.url, { method: "GET", headers: signed.headers });
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`Object storage read failed: HTTP ${response.status}`);
-  return response;
+  let lastError: unknown = null;
+  for (const cfg of configuredProviders()) {
+    try {
+      const signed = signRequest(cfg, "GET", `media/${storageKey}`, range ? { range } : {});
+      const response = await fetch(signed.url, { method: "GET", headers: signed.headers });
+      if (response.status === 404) continue;
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response;
+    } catch (error) { lastError = error; }
+  }
+  if (lastError) throw new Error("MEDIA_STORAGE_PROVIDERS_UNAVAILABLE: " + (lastError instanceof Error ? lastError.message : "provider failure"));
+  return null;
 }
 
 export async function headObject(storageKey: string): Promise<{ size: number; mimeType: string | null } | null> {
-  const cfg = config();
-  if (!cfg) return null;
-  const signed = signRequest(cfg, "HEAD", `media/${storageKey}`);
-  const response = await fetch(signed.url, { method: "HEAD", headers: signed.headers });
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`Object storage metadata read failed: HTTP ${response.status}`);
-  const rawSize = response.headers.get("content-length");
-  const size = rawSize && /^\d+$/.test(rawSize) ? Number(rawSize) : NaN;
-  if (!Number.isSafeInteger(size) || size < 0) throw new Error("Object storage returned invalid content length");
-  return { size, mimeType: response.headers.get("content-type") };
+  let lastError: unknown = null;
+  for (const cfg of configuredProviders()) {
+    try {
+      const signed = signRequest(cfg, "HEAD", `media/${storageKey}`);
+      const response = await fetch(signed.url, { method: "HEAD", headers: signed.headers });
+      if (response.status === 404) continue;
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const rawSize = response.headers.get("content-length");
+      const size = rawSize && /^\d+$/.test(rawSize) ? Number(rawSize) : NaN;
+      if (!Number.isSafeInteger(size) || size < 0) throw new Error("Object storage returned invalid content length");
+      return { size, mimeType: response.headers.get("content-type") };
+    } catch (error) { lastError = error; }
+  }
+  if (lastError) throw new Error("MEDIA_STORAGE_PROVIDERS_UNAVAILABLE: " + (lastError instanceof Error ? lastError.message : "provider failure"));
+  return null;
 }
 
 export async function deleteObject(storageKey: string): Promise<void> {
-  const cfg = config();
-  if (!cfg) return;
-  const signed = signRequest(cfg, "DELETE", `media/${storageKey}`, {}, sha256(""));
-  const response = await fetch(signed.url, { method: "DELETE", headers: signed.headers });
-  if (!response.ok && response.status !== 404) throw new Error(`Object storage delete failed: HTTP ${response.status}`);
+  const failures: string[] = [];
+  // Attempt every configured backend; failed cleanup remains retryable and must not release quota.
+  for (const cfg of configuredProviders()) {
+    try {
+      const signed = signRequest(cfg, "DELETE", `media/${storageKey}`, {}, sha256(""));
+      const response = await fetch(signed.url, { method: "DELETE", headers: signed.headers });
+      if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
+    } catch (error) {
+      failures.push(cfg.name + ": " + (error instanceof Error ? error.message : "provider failure"));
+    }
+  }
+  if (failures.length) throw new Error("MEDIA_STORAGE_DELETE_INCOMPLETE: " + failures.join("; "));
 }
 
 
