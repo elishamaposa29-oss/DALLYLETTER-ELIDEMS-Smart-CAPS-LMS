@@ -38,7 +38,7 @@ export default function StudentLearningWork() {
   if(!user?.id||!token||syncLock.current)return;
   syncLock.current=true;setConnectionState("syncing");
   try{
-   const rows=await listQueuedSubmissions(user.id);let acknowledged=0;
+   const rows=await listQueuedSubmissions(user.id);let acknowledged=0;let networkFailure=false;
    for(const item of rows){
     if(item.needsAttention||item.status==="needs_attention"||Number(item.nextAttemptAt||0)>Date.now())continue;
     if(isQueuedSubmissionExpired(item)){await markQueuedSubmissionNeedsAttention(user.id,item.id,"This saved submission is older than 90 days. Review the saved draft and submit it again manually.");continue;}
@@ -58,10 +58,10 @@ export default function StudentLearningWork() {
     }catch(error){
      const message=error instanceof Error?error.message:"Network unavailable";
      await updateQueuedSubmission(user.id,item.id,message,{status:"retry_wait",nextAttemptAt:Date.now()+Math.min(3600000,1000*Math.pow(2,Math.min((item.attempts||0)+1,10)))});
-     setConnectionState("offline");break;
+     networkFailure=true;setConnectionState("offline");break;
     }
    }
-   await refreshQueue();setConnectionState("online");
+   await refreshQueue();setConnectionState(networkFailure?"offline":"online");
    if(acknowledged>0)setNotice(acknowledged+" queued submission(s) confirmed by the server.");
   }finally{syncLock.current=false;}
  },[user?.id,token,refreshQueue]); const openAssignment=async(item:Assignment)=>{setSelected(item);setAssignmentLoadedId(null);setAssignmentText("");setSubmissionAttachment(null);try{const full=await request("/api/assignments/"+item.id);setSelected(full);const previous=full.submissions?.[0];const drafts=user?.id?await listOfflineLearningRecords(user.id):[];const draft=drafts.find(row=>row.kind==="draft"&&row.id==="assignment:"+item.id)?.value as any;setAssignmentText(draft?.content??previous?.content??"");setSubmissionAttachment(draft?.attachment??(previous?.fileUrl?{attachmentUrl:previous.fileUrl,fileName:previous.fileName||"Previously uploaded attachment"}:null));setAssignmentLoadedId(item.id);}catch(e){setNotice(e instanceof Error?e.message:"Could not load assignment.");}};
