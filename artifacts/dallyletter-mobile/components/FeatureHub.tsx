@@ -326,7 +326,7 @@ export default function FeatureHub() {
     try {
       const pending = await listQueuedSubmissions(user.id);
       for (const item of pending) {
-        if (item.needsAttention) continue;
+        if (item.needsAttention || item.status === "needs_attention" || Number(item.nextAttemptAt || 0) > Date.now()) continue;
         if (isQueuedSubmissionExpired(item)) {
           await markQueuedSubmissionNeedsAttention(user.id,item.id,"This saved submission is older than 90 days. Review the saved draft and submit it again manually.");
           continue;
@@ -1303,7 +1303,7 @@ export default function FeatureHub() {
       <View style={styles.header}>
         <Text style={styles.heading}>{section ? currentTitle : "Learning tools"}</Text>
         <Text style={styles.subheading}>{section ? "Your role controls which actions are available." : "More of Dallyletter, without changing your familiar home screen."}</Text>
-        {queuedSubmissions.length>0 ? <Text style={{color:"#fde68a",fontSize:12,marginTop:6}}>{queuedSubmissions.length} submission(s) saved for offline retry · {queueBusy?"syncing…":"will retry when app is active"}</Text> : null}
+        {queuedSubmissions.length>0 ? <View style={{marginTop:6,gap:3}}><Text style={{color:"#fde68a",fontSize:12}}>{queuedSubmissions.length} submission(s) saved on this device · {queueBusy?"synchronising…":"waiting for connection"}</Text>{queuedSubmissions.slice(0,4).map(item=><Text key={item.id} style={{color:"#fff",fontSize:11}}>{item.kind} #{item.targetId} · {item.needsAttention||item.status==="needs_attention"?"needs your review":item.status==="retry_wait"?"retry scheduled":"queued"}{item.lastStatus?" · HTTP "+item.lastStatus:""}{item.lastRequestId?" · "+item.lastRequestId:""}</Text>)}</View> : null}
         {queuedSubmissions.length>0 ? <TouchableOpacity onPress={()=>void retryQueuedSubmissions()} disabled={queueBusy} style={{alignSelf:"flex-start",marginTop:6,paddingHorizontal:10,paddingVertical:6,borderRadius:7,backgroundColor:"#ffffff20"}}><Text style={{color:"#fff",fontSize:12,fontWeight:"600"}}>{queueBusy?"Retrying…":"Retry pending submissions"}</Text></TouchableOpacity> : null}
       </View>
       {!section ? <ScrollView contentContainerStyle={styles.content}>
