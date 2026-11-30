@@ -1,7 +1,21 @@
 import { getApiUrl } from "@workspace/api-client-react";
 import * as FileSystem from "expo-file-system/legacy";
 
-type DirectTicket = { ticket: string; uploadUrl: string; method: "PUT"; headers: Record<string, string> };
+type UploadTarget = { provider?: string; url: string; method: "PUT"; headers: Record<string, string> };
+type DirectTicket = { ticket: string; uploadUrl: string; method: "PUT"; headers: Record<string, string>; uploadTargets?: UploadTarget[] };
+
+async function uploadTicketTargets(ticket: DirectTicket, uri: string): Promise<void> {
+  const targets = ticket.uploadTargets?.length ? ticket.uploadTargets : [{ url: ticket.uploadUrl, method: ticket.method, headers: ticket.headers }];
+  let lastError: unknown;
+  for (const target of targets) {
+    try {
+      const stored = await FileSystem.uploadAsync(target.url, uri, { httpMethod: "PUT", uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT, headers: target.headers || {} });
+      if (stored.status >= 200 && stored.status < 300) return;
+      throw new Error("Object storage upload failed (HTTP " + stored.status + ").");
+    } catch (error) { lastError = error; }
+  }
+  throw lastError instanceof Error ? lastError : new Error("All configured object-storage providers rejected the upload.");
+}
 
 /** Native file-URI upload helper with route-bound tickets and multipart fallback. */
 export async function uploadRouteMedia(
@@ -50,8 +64,7 @@ export async function uploadRouteMedia(
     if (!issued.ok) return fallback();
     ticket = await issued.json() as DirectTicket;
     if (!ticket.ticket || !ticket.uploadUrl || ticket.method !== "PUT") return fallback();
-    const stored = await FileSystem.uploadAsync(ticket.uploadUrl, uri, { httpMethod: "PUT", uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT, headers: ticket.headers || {} });
-    if (stored.status < 200 || stored.status >= 300) throw new Error("Object storage upload failed (HTTP " + stored.status + ").");
+    await uploadTicketTargets(ticket, uri);
     const completed = await fetch(getApiUrl(routeUrl("/direct-upload-complete")), {
       method: "POST", headers: { ...auth, "Content-Type": "application/json" },
       body: JSON.stringify({ ...fields, ticket: ticket.ticket, mimeType, fileName }),
