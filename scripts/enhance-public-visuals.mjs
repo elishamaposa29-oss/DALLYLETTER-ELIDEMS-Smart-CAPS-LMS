@@ -458,7 +458,27 @@ html{scroll-padding-top:88px}
 .dl-role-block.gold{background:linear-gradient(90deg,#9a7020,#f0d78a)}
 .dl-card-visual,.dl-card-visual *{pointer-events:none}
 @media(max-width:560px){.dl-card-visual{min-height:126px}.dl-audience-card .dl-card-visual,.dl-regional-card .dl-card-visual,.dl-pathway-card .dl-card-visual{min-height:138px}}
-@media(prefers-reduced-motion:reduce){.dl-card-visual{animation:none!important;transition:none!important}}
+/* Polished chrome finish, explanatory micro-diagrams and tighter vertical rhythm */
+.dl-card-visual{min-height:104px!important;padding:0 8px 27px!important;margin-bottom:.65rem!important;background:radial-gradient(ellipse at 25% 5%,#fff,transparent 45%),linear-gradient(110deg,#526a80 0%,#eaf5ff 14%,#fff 27%,#8ba4ba 39%,#fff 51%,#b5cadd 65%,#fff 77%,#526a80 90%,#eaf5ff 100%)!important;border:1px solid rgba(255,255,255,.98)!important;box-shadow:inset 0 2px 3px #fff,inset 0 -4px 9px rgba(35,57,79,.28),0 7px 15px rgba(15,42,90,.12)!important}
+.dl-card-visual:before{background:linear-gradient(112deg,transparent 8%,rgba(255,255,255,.98) 24%,transparent 42%,rgba(255,255,255,.82) 62%,transparent 78%)!important;opacity:.95!important}
+.dl-art-object{background:linear-gradient(105deg,#536a80,#eaf5ff 14%,#fff 28%,#8da4ba 42%,#fff 55%,#b4c8d9 70%,#fff 83%,#536b82)!important;border:1px solid #fff!important;box-shadow:0 10px 18px rgba(26,48,70,.3),inset 0 2px 3px #fff,inset 0 -4px 8px rgba(36,59,82,.34)!important}
+.dl-art-node{background:radial-gradient(circle at 28% 20%,#fff,#eaf7ff 25%,#9bbbd3 58%,#31516e)!important;border-color:#fff!important}
+.dl-visual-caption{position:absolute!important;z-index:5;left:6px;right:6px;bottom:5px;display:flex!important;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+.dl-visual-caption b{display:inline-flex!important;position:static!important;padding:4px 6px;border:1px solid rgba(255,255,255,.9);border-radius:99px;background:linear-gradient(#fff,#dcebf7);color:#153451;font-size:clamp(.43rem,.68vw,.6rem);font-weight:850;letter-spacing:.025em;line-height:1.05;box-shadow:0 2px 5px rgba(29,55,79,.15)}
+.dl-visual-caption i{position:static!important;color:#274c6b;font-style:normal;font-weight:900;font-size:.7rem}
+.dl-art-feedback .dl-art-object:before,.dl-art-step .dl-art-object:before{border-color:#13a477!important}
+.dl-art-community .dl-art-object{background:linear-gradient(135deg,#a78bfa,#6546b8)!important;box-shadow:0 0 0 12px rgba(124,91,194,.18),54px 0 0 -1px #21a6b5,54px 0 0 11px rgba(33,166,181,.16),27px 38px 0 -1px #e6b84e,27px 38px 0 11px rgba(230,184,78,.16)!important}
+.dl-art-progress .dl-art-object:before{border-color:#0d9b78!important}
+.dl-audience-card .dl-card-visual,.dl-regional-card .dl-card-visual,.dl-pathway-card .dl-card-visual{min-height:104px!important}
+.dl-process-step .dl-card-visual{min-height:92px!important}
+.dl-constellation-link .dl-card-visual{min-height:82px!important;margin-bottom:.45rem!important}
+.dl-section{padding-top:clamp(2rem,3vw,2.8rem)!important;padding-bottom:clamp(2rem,3vw,2.8rem)!important}
+.dl-section-head{margin-bottom:1rem!important}
+.dl-feature-grid,.dl-role-grid,.dl-audience-grid,.dl-regional-grid,.dl-pathway-grid,.dl-process-grid,.dl-constellation-links{gap:.7rem!important}
+.dl-feature,.dl-role,.dl-audience-card,.dl-regional-card,.dl-pathway-card,.dl-constellation-link{padding:.9rem!important}
+@media(max-width:560px){.dl-section{padding-top:1.7rem!important;padding-bottom:1.7rem!important}.dl-card-visual{min-height:94px!important;padding-bottom:25px!important}.dl-audience-card .dl-card-visual,.dl-regional-card .dl-card-visual,.dl-pathway-card .dl-card-visual{min-height:94px!important}.dl-visual-caption{gap:2px}.dl-visual-caption b{padding:3px 4px;font-size:.4rem;letter-spacing:0}.dl-art-object{transform:scale(.78)!important}.dl-art-book .dl-art-object{transform:perspective(300px) rotateY(-12deg) scale(.78)!important}.dl-art-pencil .dl-art-object{transform:rotate(38deg) scale(.78)!important}.dl-constellation-section{padding-top:2rem!important;padding-bottom:2rem!important}}
+@media(prefers-reduced-motion:reduce){.dl-card-visual,.dl-visual-caption{animation:none!important;transition:none!important}}
+
 
 `;
 
@@ -592,15 +612,27 @@ const visualCardVariants = {
  "dl-process-step": ["step","book","pencil","feedback","progress"],
  "dl-constellation-link": ["educators","learners","community","record"]
 };
+const visualStories = {
+ book:["LESSON","RESOURCE","STUDY"], pencil:["PRACTISE","ANSWER","SUBMIT"],
+ feedback:["MARK","FEEDBACK","IMPROVE"], community:["CLASS","GROUP","DISCUSS"],
+ record:["ATTENDANCE","EVIDENCE","RECORD"], progress:["ACTIVITY","PROGRESS","ACHIEVE"],
+ learners:["STUDY","PRACTISE","SUBMIT"], educators:["PREPARE","ASSESS","GUIDE"],
+ schools:["COORDINATE","MONITOR","REPORT"], "region-zim":["ZIMBABWE","LOCAL NEEDS","START HERE"],
+ "region-sa":["SOUTH AFRICA","CAPS CONTEXT","REGIONAL"], "region-africa":["AFRICA","MANY CURRICULA","CONNECTED"],
+ "region-global":["GLOBAL","LOCAL CONTEXT","OPEN ACCESS"], primary:["PRIMARY","FOUNDATIONS","GUIDED PRACTICE"],
+ secondary:["SECONDARY","SUBJECT STUDY","EXAM PRACTICE"], syllabus:["COUNTRY","GRADE + SUBJECT","SYLLABUS YEAR"],
+ step:["TEACHER PREPARES","LEARNER STUDIES","EVIDENCE FOLLOWS"]
+};
 let visualizedHomepageSections = homepageSections;
 for (const [cardClass, variants] of Object.entries(visualCardVariants)) {
  let cardIndex = 0;
  const tag = cardClass === "dl-constellation-link" ? "a" : "article";
- const matcher = new RegExp('(<' + tag + ' class="' + cardClass + '")', "g");
+ const matcher = new RegExp("(<" + tag + ' class="' + cardClass + '")', "g");
  visualizedHomepageSections = visualizedHomepageSections.replace(matcher, (opening) => {
   const variant = variants[cardIndex % variants.length];
   cardIndex += 1;
-  return opening + '><div class="dl-card-visual dl-art-' + variant + '" aria-hidden="true"><span class="dl-art-orbit"></span><span class="dl-art-object"></span><span class="dl-art-node node-a"></span><span class="dl-art-node node-b"></span><span class="dl-art-node node-c"></span></div';
+  const labels = (visualStories[variant] || ["LEARN","PRACTISE","IMPROVE"]).map(label => "<b>" + label + "</b>").join('<i aria-hidden="true">›</i>');
+  return opening + '><div class="dl-card-visual dl-art-' + variant + '" aria-hidden="true"><span class="dl-art-orbit"></span><span class="dl-art-object"></span><span class="dl-art-node node-a"></span><span class="dl-art-node node-b"></span><span class="dl-art-node node-c"></span><div class="dl-visual-caption">' + labels + '</div></div';
  });
  if (cardIndex !== variants.length) throw new Error("Expected " + variants.length + " existing " + cardClass + " cards, found " + cardIndex + "; refusing to add visuals to an unexpected card set.");
 }
