@@ -36,7 +36,7 @@ export function isQueuedSubmissionExpired(item: Pick<QueuedSubmission, "createdA
 
 export async function markQueuedSubmissionNeedsAttention(storage: QueueStorage, userId: number, id: string, message: string): Promise<QueuedSubmission[]> {
   const rows = (await listQueuedSubmissions(storage, userId)).map(item =>
-    item.id === id ? { ...item, needsAttention: true, lastError: message.slice(0, 300) } : item
+    item.id === id ? { ...item, needsAttention: true, status: "needs_attention", lastError: message.slice(0, 300) } : item
   );
   await storage.setItem(queueKey(userId), JSON.stringify(rows));
   return rows;
