@@ -72,12 +72,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const replay = () => { void navigator.serviceWorker?.ready.then(registration => (navigator.serviceWorker.controller || registration.active)?.postMessage({ type: "DALLYLETTER_REPLAY_OFFLINE_OUTBOX", authorization: "Bearer " + token, userId: accountId })).catch(() => undefined); };
     replay();
     const onWorkerMessage = (event: MessageEvent) => {
-      if (event.data?.type === "DALLYLETTER_OFFLINE_SYNC_REQUIRED") replay();
+      const message = event.data;
+      if (message?.type === "DALLYLETTER_OFFLINE_SYNC_REQUIRED") { replay(); return; }
+      if (typeof message?.type === "string" && message.type.startsWith("DALLYLETTER_OFFLINE_")) {
+        window.dispatchEvent(new CustomEvent("dallyletter:offline-sync", { detail: message }));
+        if (message.type === "DALLYLETTER_OFFLINE_SYNC_COMPLETED") void queryClient.invalidateQueries();
+      }
     };
+    // Polling is a recovery fallback for browsers without Background Sync and
+    // also wakes retries after their persisted backoff deadline.
+    const retryTimer = window.setInterval(replay, 20000);
     window.addEventListener("online", replay);
     navigator.serviceWorker?.addEventListener("message", onWorkerMessage);
     navigator.serviceWorker?.ready.then(replay).catch(() => undefined);
     return () => {
+      window.clearInterval(retryTimer);
       window.removeEventListener("online", replay);
       navigator.serviceWorker?.removeEventListener("message", onWorkerMessage);
     };
