@@ -275,3 +275,21 @@ test("per-user cloud storage allowance is 10 GiB and resource categories cover l
   assert.equal(isCloudStorageCategory("another-user-private"), false);
   assert.equal(safeCloudFileName("../../private\0answer.pdf"), ".._.._private_answer.pdf");
 });
+
+test("mobile queue stores retry status, HTTP rejection and request correlation without changing idempotency", async () => {
+  const storage = new MemoryStorage();
+  await enqueueSubmission(storage, item(11, "answer"));
+  const queued = (await listQueuedSubmissions(storage, 11))[0];
+  const rows = await updateQueuedSubmission(storage, 11, queued.id, "Temporary server error", {
+    status: "retry_wait",
+    lastStatus: 503,
+    lastRequestId: "req-mobile-42",
+    nextAttemptAt: 1_800_000_000_000,
+    serverResult: { code: "SERVICE_UNAVAILABLE" },
+  });
+  assert.equal(rows[0].status, "retry_wait");
+  assert.equal(rows[0].lastStatus, 503);
+  assert.equal(rows[0].lastRequestId, "req-mobile-42");
+  assert.deepEqual(rows[0].serverResult, { code: "SERVICE_UNAVAILABLE" });
+  assert.equal(rows[0].idempotencyKey, queued.idempotencyKey);
+});
