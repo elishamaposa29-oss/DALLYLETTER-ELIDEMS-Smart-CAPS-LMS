@@ -547,6 +547,18 @@ const interactionCss = "/* Signature Dallyletter card motion: bold focus, tactil
 .dl-feature:focus-visible,.dl-role:focus-visible,.dl-audience-card:focus-visible,.dl-regional-card:focus-visible,.dl-pathway-card:focus-visible,.dl-process-step:focus-visible,.dl-constellation-link:focus-visible{outline:2px solid #f2d78a!important;outline-offset:4px!important}
 @media(max-width:760px){.dl-card-visual:before{background:repeating-linear-gradient(135deg,transparent 0 11px,rgba(231,203,132,.05) 11px 12px)!important}.dl-art-orbit{width:78px!important;height:78px!important}.dl-interactive-card.dl-scroll-focus{box-shadow:0 20px 42px rgba(0,0,0,.42),0 0 0 1px rgba(255,231,166,.9),0 0 28px rgba(212,175,55,.28)!important}}
 
+
+/* CINEMATIC HERO — precision dark chrome frame, no frosted-white haze */
+.hero-art:before{inset:4% 2%;background:radial-gradient(ellipse,rgba(212,175,55,.2),rgba(39,83,139,.18) 38%,transparent 72%)!important;filter:none!important;opacity:.9}
+.dl-browser{background:linear-gradient(145deg,#10294b,#061329)!important;border:1px solid rgba(231,203,132,.55)!important;box-shadow:0 34px 84px rgba(0,0,0,.48),0 0 34px rgba(212,175,55,.12),inset 0 1px rgba(255,255,255,.12)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.dl-browser-bar{color:#e9d69e!important}
+.dl-dot{background:linear-gradient(145deg,#f7e5ad,#9a7020)!important;box-shadow:0 0 8px rgba(212,175,55,.2)}
+.dl-dot:nth-child(2){background:linear-gradient(145deg,#f5f7fb,#8c9aaa)!important}.dl-dot:nth-child(3){background:linear-gradient(145deg,#c7d5e7,#526b89)!important}
+.dl-address{background:rgba(255,255,255,.07)!important;border:1px solid rgba(231,203,132,.2)!important;color:#dce6f5!important}
+.dl-screen{border-color:rgba(231,203,132,.32)!important;box-shadow:0 10px 30px rgba(0,0,0,.22)!important}
+.dl-preview-note{color:#e9d69e!important;letter-spacing:.08em!important;text-transform:uppercase}
+@media(max-width:760px){.hero-art:before{filter:none!important}.dl-browser{padding:8px!important;border-radius:15px!important;transform:none!important}.dl-browser-bar{height:24px!important}.dl-screen{grid-template-columns:76px minmax(0,1fr)!important;min-height:220px!important}.dl-side{padding:12px 8px!important}.dl-main{padding:12px 10px!important}.dl-stats{gap:5px!important}.dl-stat{padding:7px 5px!important}.dl-panel{padding:8px!important}}
+
 @media(prefers-reduced-motion:reduce){.dl-interactive-card{transition:none!important;opacity:1!important;transform:none!important}}";
 
 
