@@ -595,7 +595,8 @@ const visualCardVariants = {
 let visualizedHomepageSections = homepageSections;
 for (const [cardClass, variants] of Object.entries(visualCardVariants)) {
  let cardIndex = 0;
- const matcher = new RegExp('(<article class="' + cardClass + '")', "g");
+ const tag = cardClass === "dl-constellation-link" ? "a" : "article";
+ const matcher = new RegExp('(<' + tag + ' class="' + cardClass + '")', "g");
  visualizedHomepageSections = visualizedHomepageSections.replace(matcher, (opening) => {
   const variant = variants[cardIndex % variants.length];
   cardIndex += 1;
