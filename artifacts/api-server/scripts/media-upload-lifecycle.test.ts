@@ -1442,6 +1442,7 @@ test("real PostgreSQL direct-upload completion retries reserve quota once and re
       /invalid|account|target/i, "cross-account completion replay must be denied");
     const otherQuota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userB]);
     assert.equal(Number(otherQuota.rows[0]?.used_bytes ?? 0), 0);
+    await removeStoredMedia(ticket.storageKey);
   } finally {
     globalThis.fetch = previousFetch;
     keys.forEach((key,index) => previous[index] === undefined ? delete process.env[key] : process.env[key] = previous[index]!);
