@@ -1,5 +1,5 @@
 import type { Request, RequestHandler, Router } from "express";
-import { createPresignedMediaUpload, isObjectStorageConfigured } from "./object-storage";
+import { createPresignedMediaUploadCandidates, isObjectStorageConfigured } from "./object-storage";
 import { abortDirectMediaUpload, completeDirectMediaUpload, issueMediaUploadTicket } from "./media-upload-tickets";
 import { isAllowedMediaType, MAX_MEDIA_SIZE_BYTES } from "./media-storage";
 
@@ -48,9 +48,12 @@ export function registerDirectMediaUploadRoutes(
         targetId: binding.targetId, mimeType: metadata.mimeType, maxBytes: Math.min(metadata.size, binding.maxBytes ?? MAX_MEDIA_SIZE_BYTES),
         expectedSha256: metadata.sha256,
       });
-      const signed = createPresignedMediaUpload(issued.storageKey, metadata.mimeType, 300);
+      const uploadTargets = createPresignedMediaUploadCandidates(issued.storageKey, metadata.mimeType, 300);
+      const signed = uploadTargets[0];
+      if (!signed) throw new Error("No configured provider can accept a direct upload");
       response.status(201).json({ ticket: issued.ticket, storageKey: issued.storageKey, uploadUrl: signed.url,
-        method: signed.method, headers: signed.headers, expiresAt: issued.expiresAt, expectedSize: metadata.size });
+        method: signed.method, headers: signed.headers, uploadTargets,
+        expiresAt: issued.expiresAt, expectedSize: metadata.size });
     } catch {
       response.status(503).json({ error: "A direct upload ticket could not be issued. Please retry." });
     }
