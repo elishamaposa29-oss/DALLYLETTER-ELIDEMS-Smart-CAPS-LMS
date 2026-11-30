@@ -161,7 +161,7 @@ async function enqueueOfflinePost(r,u){
 }
 async function notifyClients(m){for(const c of await self.clients.matchAll({type:"window",includeUncontrolled:true}))c.postMessage(m);}
 async function replayOfflineOutbox(a,userId){
-  if(!/^Bearer\\s+\\S+/i.test(a||""))return {synced:0,failed:0,pending:0};
+  if(!/^Bearer\s+\S+/i.test(a||""))return {synced:0,failed:0,pending:0};
   const scope=await offlineScope(a,userId),fallbackScope=await offlineTokenScope(a);
   const rows=(await offlineStoreAll(OUTBOX_STORE)).filter(x=>x.scope===scope||x.scope===fallbackScope).sort((x,y)=>x.createdAt-y.createdAt);
   let synced=0,failed=0,pending=rows.length;
