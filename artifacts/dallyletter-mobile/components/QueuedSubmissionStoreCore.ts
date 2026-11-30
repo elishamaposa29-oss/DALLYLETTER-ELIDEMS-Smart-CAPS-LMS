@@ -10,7 +10,13 @@ export type QueuedSubmission = {
   createdAt: string;
   attempts: number;
   lastError?: string;
-  needsAttention?: boolean;\n  status?: "queued" | "syncing" | "retry_wait" | "needs_attention";\n  lastStatus?: number;\n  lastRequestId?: string | null;\n  nextAttemptAt?: number;\n  acknowledgedAt?: number;\n  serverResult?: unknown;
+  needsAttention?: boolean;
+  status?: "queued" | "syncing" | "retry_wait" | "needs_attention";
+  lastStatus?: number;
+  lastRequestId?: string | null;
+  nextAttemptAt?: number;
+  acknowledgedAt?: number;
+  serverResult?: unknown;
 };
 
 export interface QueueStorage {
