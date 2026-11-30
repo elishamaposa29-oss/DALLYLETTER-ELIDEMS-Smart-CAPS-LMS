@@ -348,7 +348,7 @@ html{scroll-padding-top:88px}
 .dl-hero-orbit:after{inset:0;border-color:rgba(255,244,189,.32);transform:rotateX(68deg) rotate(-24deg)}
 .dl-hero-orbit-core{position:absolute;inset:38%;border-radius:50%;background:radial-gradient(circle at 32% 25%,#fff9d8 0,#f7df78 17%,#d4af37 43%,#8f650b 78%,#4e3608 100%);box-shadow:0 0 24px rgba(247,223,120,.65),0 0 68px rgba(212,175,55,.28)}
 .dl-hero-orbit-node{position:absolute;width:9px;height:9px;border:1px solid #fff4bd;border-radius:50%;background:#d4af37;box-shadow:0 0 14px #f7df78}
-.dl-hero-orbit-node:nth-child(2){left:11%;top:45%}.dl-hero-orbit-node:nth-child(3){right:13%;top:22%}.dl-hero-orbit-node:nth-child(4){right:19%;bottom:13%}
+.dl-hero-orbit-node:nth-of-type(1){left:11%;top:45%}.dl-hero-orbit-node:nth-of-type(2){right:13%;top:22%}.dl-hero-orbit-node:nth-of-type(3){right:19%;bottom:13%}
 .dl-hero-orbit-ring{position:absolute;inset:20% 4%;border:1px solid rgba(247,223,120,.38);border-radius:50%;transform:rotate(42deg)}
 .dl-constellation-section{position:relative;overflow:hidden;max-width:none;background:radial-gradient(ellipse at 50% 48%,rgba(35,75,132,.52),transparent 47%),linear-gradient(145deg,#07172f,#0c2450 55%,#081a36);color:#fff;padding:clamp(4rem,7vw,6rem) clamp(1rem,3vw,2rem)}
 .dl-constellation-inner{max-width:1240px;margin:auto}
