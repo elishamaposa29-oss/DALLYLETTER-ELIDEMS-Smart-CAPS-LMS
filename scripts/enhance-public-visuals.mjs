@@ -596,10 +596,10 @@ const homepageSections = `
     <div class="dl-constellation-point point-community" aria-hidden="true">◎<small>Community</small></div>
    </div>
    <div class="dl-constellation-links">
-    <article class="dl-constellation-link"><a class="dl-constellation-link-action" href="/teacher/"><b>Teaching workspace</b><span>Prepare lessons, activities and assessments; review work and guide improvement.</span></a></article>
-    <article class="dl-constellation-link"><a class="dl-constellation-link-action" href="/student/"><b>Learner workspace</b><span>Study resources, practise, submit work and follow learning activity.</span></a></article>
-    <article class="dl-constellation-link"><a class="dl-constellation-link-action" href="/educators/"><b>Educator tools</b><span>Explore the tools designed to support everyday teaching workflows.</span></a></article>
-    <article class="dl-constellation-link"><a class="dl-constellation-link-action" href="/schools/"><b>School community</b><span>Discover role-based coordination, attendance and learning records.</span></a></article>
+    <article class="dl-constellation-link"><a class="dl-constellation-link-action" href="/teacher/"><b>Teaching workspace</b></a><span>Prepare lessons, activities and assessments; review work and guide improvement.</span></article>
+    <article class="dl-constellation-link"><a class="dl-constellation-link-action" href="/student/"><b>Learner workspace</b></a><span>Study resources, practise, submit work and follow learning activity.</span></article>
+    <article class="dl-constellation-link"><a class="dl-constellation-link-action" href="/educators/"><b>Educator tools</b></a><span>Explore the tools designed to support everyday teaching workflows.</span></article>
+    <article class="dl-constellation-link"><a class="dl-constellation-link-action" href="/schools/"><b>School community</b></a><span>Discover role-based coordination, attendance and learning records.</span></article>
    </div>
   </div>
  </div>
