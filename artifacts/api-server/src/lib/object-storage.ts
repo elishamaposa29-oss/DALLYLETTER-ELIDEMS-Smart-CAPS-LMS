@@ -273,6 +273,17 @@ export function createPresignedMediaUpload(storageKey: string, mimeType: string,
   return presignObject(cfg, "PUT", "media/" + storageKey, expiresInSeconds, mimeType);
 }
 
+export function createPresignedMediaUploadCandidates(
+  storageKey: string,
+  mimeType: string,
+  expiresInSeconds = 300,
+): Array<PresignedMediaRequest & { provider: "r2" | "s3-compatible" }> {
+  return configuredProviders().map(provider => ({
+    ...presignObject(provider, "PUT", "media/" + storageKey, expiresInSeconds, mimeType),
+    provider: provider.name,
+  }));
+}
+
 export function createPresignedPrivateMediaRead(storageKey: string, expiresInSeconds = 120): PresignedMediaRequest {
   const cfg = config();
   if (!cfg) throw new Error("S3-compatible media storage is not configured");
