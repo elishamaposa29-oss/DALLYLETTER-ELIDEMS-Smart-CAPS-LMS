@@ -42,7 +42,7 @@ function providerConfig(name: ConfiguredProvider["name"], prefix: "MEDIA_R2" | "
       parsed.username || parsed.password || parsed.search || parsed.hash) return null;
   return {
     name, endpoint: endpoint.replace(/\/$/, ""), bucket, accessKeyId, secretAccessKey,
-    region: process.env[prefix + "_REGION"]?.trim() || (name === "r2" ? "auto" : "us-east-1"),
+    region: process.env[prefix + "_REGION"]?.trim() || "auto",
   };
 }
 
