@@ -80,6 +80,7 @@ async function runOutboxWithStatus(status, createdAt = Date.now()) {
   };
   const replay = vm.runInNewContext("(" + extractTopLevelFunction("async function replayOfflineOutbox") + ")", context);
   await replay("Bearer learner-token", 11);
+  await replay("Bearer learner-token", 11);
   return { outbox, drafts, events, fetchCalls };
 }
 
@@ -96,6 +97,7 @@ assert.equal(rejectedReplay.outbox.size, 1, "terminal validation errors must rem
 assert.equal(rejectedReplay.drafts.size, 1, "terminal validation errors must retain the editable learner draft");
 assert.equal(rejectedReplay.events.find(event => event.id === "one")?.type, "DALLYLETTER_OFFLINE_SUBMISSION_NEEDS_ATTENTION");
 assert.equal(rejectedReplay.outbox.get("one")?.status, "needs_attention");
+assert.equal(rejectedReplay.fetchCalls, 1, "submissions requiring learner review must not be automatically replayed again");
 const acceptedReplay = await runOutboxWithStatus(201);
 assert.equal(acceptedReplay.outbox.size, 0, "successful server acknowledgement must remove the queued operation");
 assert.equal(acceptedReplay.events.find(event => event.id === "one")?.requestId, "req-test-123");
