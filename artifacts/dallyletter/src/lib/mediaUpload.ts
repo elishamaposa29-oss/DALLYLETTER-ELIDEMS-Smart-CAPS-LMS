@@ -1,7 +1,18 @@
 import { getApiUrl } from "@workspace/api-client-react";
 
 type UploadResult = { mediaUrl: string; storageKey?: string; mimeType?: string; size?: number; sha256?: string };
-type DirectTicket = { ticket: string; uploadUrl: string; method: "PUT"; headers: Record<string, string> };
+type UploadTarget = { provider?: string; url: string; method: "PUT"; headers: Record<string, string> };
+type DirectTicket = { ticket: string; uploadUrl: string; method: "PUT"; headers: Record<string, string>; uploadTargets?: UploadTarget[] };
+
+async function uploadTicketTargets(ticket: DirectTicket, file: File, onProgress?: (percent: number) => void): Promise<void> {
+  const targets = ticket.uploadTargets?.length ? ticket.uploadTargets : [{ url: ticket.uploadUrl, method: ticket.method, headers: ticket.headers }];
+  let lastError: unknown;
+  for (const target of targets) {
+    try { await xhrUpload(target.url, file, target.headers || {}, onProgress); return; }
+    catch (error) { lastError = error; }
+  }
+  throw lastError instanceof Error ? lastError : new Error("All configured object-storage providers rejected the upload.");
+}
 
 function mediaPath(groupId?: number, suffix = ""): string {
   return "/api/lessons/media" + suffix + (groupId ? "?groupId=" + encodeURIComponent(String(groupId)) : "");
@@ -82,7 +93,7 @@ export async function uploadLessonMedia(
   }
 
   try {
-    await xhrUpload(ticket.uploadUrl, file, ticket.headers || {}, options.onProgress);
+    await uploadTicketTargets(ticket, file, options.onProgress);
     const completed = await fetch(getApiUrl(mediaPath(options.groupId, "/direct-upload-complete")), {
       method: "POST",
       headers: { ...auth, "Content-Type": "application/json" },
@@ -154,7 +165,7 @@ export async function uploadRouteMedia<T extends Record<string, unknown>>(
     if (!response.ok) return await fallback();
     ticket = await response.json() as DirectTicket;
     if (!ticket.ticket || !ticket.uploadUrl || ticket.method !== "PUT") return await fallback();
-    await xhrUpload(ticket.uploadUrl, file, ticket.headers || {});
+    await uploadTicketTargets(ticket, file);
     const completed = await fetch(getApiUrl(completeUrl), {
       method: "POST", headers: { ...auth, "Content-Type": "application/json" },
       body: JSON.stringify({ ...fields, ticket: ticket.ticket, mimeType: file.type }),
