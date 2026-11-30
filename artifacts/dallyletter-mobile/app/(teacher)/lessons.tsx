@@ -23,6 +23,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import AuthenticatedMediaPreview from "@/components/AuthenticatedMediaPreview";
 import OfflineMediaDownload from "@/components/OfflineMediaDownload";
+import { uploadRouteMedia } from "@/lib/mediaUpload";
 
 function extractLessonLinks(value: unknown): string[] {
   const source = String(value ?? "");
@@ -99,19 +100,10 @@ export default function TeacherLessons() {
     }
     setUploadingMedia(true);
     try {
-      const form = new FormData();
-      form.append("file", {
-        uri: asset.uri,
-        name: asset.fileName || (asset.type === "video" ? "lesson-video.mp4" : "lesson-image.jpg"),
-        type: asset.mimeType || (asset.type === "document" ? (asset.fileName?.toLowerCase().endsWith(".pdf") ? "application/pdf" : asset.fileName?.toLowerCase().endsWith(".doc") ? "application/msword" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document") : asset.type === "video" ? "video/mp4" : "image/jpeg"),
-      } as any);
-      const response = await fetch(getApiUrl("/api/lessons/media"), {
-        method: "POST",
-        headers: token ? { Authorization: "Bearer " + token } : {},
-        body: form,
-      });
-      const uploaded = await response.json().catch(() => ({}));
-      if (!response.ok || !uploaded.mediaUrl) throw new Error(uploaded.error || "Media upload failed");
+      const fileName = asset.fileName || (asset.type === "video" ? "lesson-video.mp4" : "lesson-image.jpg");
+      const mimeType = asset.mimeType || (asset.type === "document" ? (asset.fileName?.toLowerCase().endsWith(".pdf") ? "application/pdf" : asset.fileName?.toLowerCase().endsWith(".doc") ? "application/msword" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document") : asset.type === "video" ? "video/mp4" : "image/jpeg");
+      const uploaded = await uploadRouteMedia(asset.uri, fileName, mimeType, token, "/api/lessons/media");
+      if (!uploaded.mediaUrl) throw new Error(uploaded.error || "Media upload failed");
       setMediaUrl(String(uploaded.mediaUrl));
       if (asset.type === "video") setType("video");
       else if (asset.type === "document") setType("mixed");
