@@ -359,7 +359,11 @@ export default function FeatureHub() {
               continue;
             }
           }
-          const details=e as Error & { status?: number; requestId?: string | null };\n          const status=Number(details?.status||0);\n          const needsReview=status===409||(status>=400&&status<500&&![401,403,408,429].includes(status));\n          if(needsReview) await markQueuedSubmissionNeedsAttention(user.id,item.id,message);\n          else await updateQueuedSubmission(user.id,item.id,message,{status:"retry_wait",lastStatus:status||undefined,lastRequestId:details?.requestId||null,nextAttemptAt:Date.now()+Math.min(3600000,1000*Math.pow(2,Math.min((item.attempts||0)+1,10)))});
+          const details=e as Error & { status?: number; requestId?: string | null };
+          const status=Number(details?.status||0);
+          const needsReview=status===409||(status>=400&&status<500&&![401,403,408,429].includes(status));
+          if(needsReview) await markQueuedSubmissionNeedsAttention(user.id,item.id,message);
+          else await updateQueuedSubmission(user.id,item.id,message,{status:"retry_wait",lastStatus:status||undefined,lastRequestId:details?.requestId||null,nextAttemptAt:Date.now()+Math.min(3600000,1000*Math.pow(2,Math.min((item.attempts||0)+1,10)))});
         }
       }
     } finally {
