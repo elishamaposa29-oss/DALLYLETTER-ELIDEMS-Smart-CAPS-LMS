@@ -40,7 +40,7 @@ const entry = source.slice(entryStart, entryEnd);
 assert.ok(entryStart >= 0 && !entry.includes("authorization"), "Bearer credentials must never be persisted in the offline outbox.");
 const routePolicy = source.match(/const learnerReadRoutes = (\/\^.*?\/i);/)?.[1] || "";
 assert.ok(routePolicy && !/(?:messages|notifications|profile-connections|academic-records|attendance|dashboard|users|payments)/i.test(routePolicy), "only the explicit learning-content allowlist may be persisted by the service worker");
-assert.ok(source.includes("if(r.ok){") && source.includes("retryable:true") && source.includes("needsAttention:true"), "offline replay must acknowledge only successful server responses and preserve retryable work");
+assert.ok(source.includes("if(r.ok){") && source.includes("retryable:true") && source.includes("retryable:!x.needsAttention") && source.includes("x.needsAttention=conflict||terminal"), "offline replay must acknowledge only successful server responses, retry transient failures and retain terminal failures for review");
 
 function extractTopLevelFunction(name) {
   const start = source.indexOf(name);
