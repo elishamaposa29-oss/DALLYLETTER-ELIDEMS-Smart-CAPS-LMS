@@ -727,11 +727,13 @@ test("direct upload ticket and completion endpoints run through real authenticat
       body: JSON.stringify({ mimeType: "application/pdf", size: bytes.length, sha256 }),
     });
     assert.equal(issuedResponse.status, 201);
-    const issued = await issuedResponse.json() as { ticket: string; storageKey: string; uploadUrl: string; method: string; headers: Record<string,string> };
+    const issued = await issuedResponse.json() as { ticket: string; storageKey: string; uploadUrl: string; method: string; headers: Record<string,string>; uploadTargets?: Array<{ provider: string; url: string; method: string; headers: Record<string,string> }> };
     assert.ok(issued.ticket);
     assert.ok(issued.storageKey);
     assert.equal(issued.method, "PUT");
     assert.ok(issued.uploadUrl.includes("X-Amz-Signature"));
+    assert.ok(issued.uploadTargets?.length, "ticket response must include every configured provider target");
+    assert.equal(issued.uploadTargets?.[0]?.url, issued.uploadUrl, "legacy single-target fields remain backward compatible");
     storageKeys.push(issued.storageKey);
     const crossAccount = await originalFetch(`http://127.0.0.1:${address.port}/api/lessons/media/direct-upload-complete`, {
       method: "POST", headers: { "Content-Type": "application/json", "x-test-account": "other" },
