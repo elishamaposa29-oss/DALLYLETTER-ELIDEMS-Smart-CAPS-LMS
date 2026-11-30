@@ -1280,3 +1280,80 @@ test("R2 to S3 provider failover supports upload, read, HEAD, delete and recover
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+
+test("real PostgreSQL provider-outage fallback is quota-idempotent and account-isolated", async () => {
+  const envKeys = ["MEDIA_R2_ENDPOINT","MEDIA_R2_BUCKET","MEDIA_R2_ACCESS_KEY_ID","MEDIA_R2_SECRET_ACCESS_KEY",
+    "MEDIA_S3_ENDPOINT","MEDIA_S3_BUCKET","MEDIA_S3_ACCESS_KEY_ID","MEDIA_S3_SECRET_ACCESS_KEY","MEDIA_STORAGE_PROVIDER"];
+  const previous = envKeys.map(key => process.env[key]);
+  const previousFetch = globalThis.fetch;
+  const directory = await mkdtemp(path.join(tmpdir(), "media-postgres-provider-fallback-"));
+  const localPath = path.join(directory, "fallback.pdf");
+  const bytes = Buffer.from("%PDF-1.7\\nPostgreSQL provider failover integration\\n%%EOF\\n");
+  const storageKey = randomUUID();
+  storageKeys.push(storageKey);
+  try {
+    process.env.MEDIA_R2_ENDPOINT = "https://acct.r2.cloudflarestorage.com";
+    process.env.MEDIA_R2_BUCKET = "private-media";
+    process.env.MEDIA_R2_ACCESS_KEY_ID = "r2-access";
+    process.env.MEDIA_R2_SECRET_ACCESS_KEY = "r2-secret";
+    process.env.MEDIA_S3_ENDPOINT = "https://s3.example.test";
+    process.env.MEDIA_S3_BUCKET = "private-media";
+    process.env.MEDIA_S3_ACCESS_KEY_ID = "s3-access";
+    process.env.MEDIA_S3_SECRET_ACCESS_KEY = "s3-secret";
+    delete process.env.MEDIA_STORAGE_PROVIDER;
+    const providerCalls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      providerCalls.push(new URL(String(input)).host + ":" + String(init?.method || "GET"));
+      return new Response("provider unavailable", { status: 503 });
+    }) as typeof fetch;
+    await writeFile(localPath, bytes);
+    const quotaBefore = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+    const usedBefore = Number(quotaBefore.rows[0]?.used_bytes ?? 0);
+    const owner = { userId: userA, category: "assignment" as const, fileName: "provider-fallback.pdf" };
+
+    assert.equal(await persistUploadedMedia(storageKey, "application/pdf", localPath, owner), "database");
+    assert.deepEqual(providerCalls, [
+      "acct.r2.cloudflarestorage.com:PUT",
+      "s3.example.test:PUT",
+    ], "both configured providers must be attempted before durable PostgreSQL fallback");
+    const registered = await pool.query(
+      "SELECT user_id,size_bytes,checksum_sha256 FROM public.user_cloud_objects WHERE storage_key=$1",
+      [storageKey],
+    );
+    assert.equal(Number(registered.rows[0]?.user_id), userA);
+    assert.equal(Number(registered.rows[0]?.size_bytes), bytes.length);
+    assert.equal(registered.rows[0]?.checksum_sha256, createHash("sha256").update(bytes).digest("hex"));
+    const chunks = await pool.query("SELECT count(*)::int AS count FROM media_object_chunks WHERE storage_key=$1", [storageKey]);
+    assert.ok(Number(chunks.rows[0]?.count) > 0, "fallback bytes must be stored in PostgreSQL chunks");
+
+    const firstQuota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+    assert.equal(Number(firstQuota.rows[0]?.used_bytes), usedBefore + bytes.length);
+
+    assert.equal(await persistUploadedMedia(storageKey, "application/pdf", localPath, owner), "database",
+      "same-account duplicate completion must resolve to the already registered durable object");
+    const retryQuota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+    assert.equal(Number(retryQuota.rows[0]?.used_bytes), usedBefore + bytes.length,
+      "duplicate completion must not reserve quota twice");
+
+    await assert.rejects(
+      persistUploadedMedia(storageKey, "application/pdf", localPath, { ...owner, userId: userB }),
+      /MEDIA_STORAGE_KEY_CONFLICT/,
+      "another account must not claim an existing storage key",
+    );
+    const otherQuota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userB]);
+    assert.equal(Number(otherQuota.rows[0]?.used_bytes ?? 0), 0,
+      "cross-account replay must not charge the other account");
+
+    const delivered = await streamStoredMedia(storageKey);
+    assert.equal(delivered?.status, 200, "provider outage must fall back to the PostgreSQL copy");
+    assert.deepEqual(Buffer.from(await delivered!.arrayBuffer()), bytes);
+    const ranged = await streamStoredMedia(storageKey, "bytes=0-7");
+    assert.equal(ranged?.status, 206);
+    assert.deepEqual(Buffer.from(await ranged!.arrayBuffer()), bytes.subarray(0, 8));
+  } finally {
+    globalThis.fetch = previousFetch;
+    envKeys.forEach((key,index) => previous[index] === undefined ? delete process.env[key] : process.env[key] = previous[index]!);
+    await rm(directory, { recursive: true, force: true });
+  }
+});
