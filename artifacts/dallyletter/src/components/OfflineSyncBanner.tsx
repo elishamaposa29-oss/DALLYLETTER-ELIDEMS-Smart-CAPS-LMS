@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-type SyncMessage = { type?: string; total?: number; synced?: number; failed?: number; pending?: number; status?: string; message?: string; reason?: string; progress?: { completed?: number; total?: number } };
+type SyncMessage = { type?: string; ok?: boolean; total?: number; synced?: number; failed?: number; pending?: number; status?: string; message?: string; reason?: string; progress?: { completed?: number; total?: number } };
 
 export function OfflineSyncBanner() {
   const [message, setMessage] = useState("");
