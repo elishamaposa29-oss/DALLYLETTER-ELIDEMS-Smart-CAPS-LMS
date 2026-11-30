@@ -153,7 +153,7 @@ async function enqueueOfflinePost(r,u){
   if(active.length>=OUTBOX_MAX_ITEMS||active.reduce((n,x)=>n+(x.bytes||0),0)+bytes>OUTBOX_MAX_BYTES)throw new Error("Offline submission storage is full. Reconnect and sync pending work first.");
   let bodyKey="";try{bodyKey=JSON.parse(body)?.idempotencyKey||"";}catch{}
   const key=r.headers.get("Idempotency-Key")||bodyKey||crypto.randomUUID(),draftKey=offlineDraftKeyForSubmission(u,body),draft=draftKey?await offlineGet(DRAFT_STORE,scope+":"+draftKey):null;
-  const entry={id:key,idempotencyKey:key,scope,url:u.href,method:"POST",body,bytes,createdAt:now,draftKey,draftUpdatedAt:draft?.updatedAt??null};
+  const entry={id:key,idempotencyKey:key,scope,url:u.href,method:"POST",body,bytes,createdAt:Date.now(),status:"queued",attempts:0,nextAttemptAt:0,draftKey,draftUpdatedAt:draft?.updatedAt??null};
   await offlinePut(OUTBOX_STORE,entry);
   await notifyClients({type:"DALLYLETTER_OFFLINE_SUBMISSION_QUEUED",id:entry.id});
   try{await self.registration.sync?.register("dallyletter-offline-outbox");}catch{}
@@ -161,39 +161,71 @@ async function enqueueOfflinePost(r,u){
 }
 async function notifyClients(m){for(const c of await self.clients.matchAll({type:"window",includeUncontrolled:true}))c.postMessage(m);}
 async function replayOfflineOutbox(a,userId){
-  if(!/^Bearer\s+\S+/i.test(a||""))return;
+  if(!/^Bearer\\s+\\S+/i.test(a||""))return {synced:0,failed:0,pending:0};
   const scope=await offlineScope(a,userId),fallbackScope=await offlineTokenScope(a);
   const rows=(await offlineStoreAll(OUTBOX_STORE)).filter(x=>x.scope===scope||x.scope===fallbackScope).sort((x,y)=>x.createdAt-y.createdAt);
-  for(const x of rows){
+  let synced=0,failed=0,pending=rows.length;
+  await notifyClients({type:"DALLYLETTER_OFFLINE_SYNC_STARTED",total:rows.length,pending});
+  for(let index=0;index<rows.length;index++){
+    const x=rows[index];
     if(x.scope!==scope){x.scope=scope;await offlinePut(OUTBOX_STORE,x);}
     if(Date.now()-x.createdAt>OFFLINE_MAX_AGE_MS){
-      await notifyClients({type:"DALLYLETTER_OFFLINE_SUBMISSION_NEEDS_ATTENTION",id:x.id,createdAt:x.createdAt});
+      x.status="needs_attention";x.needsAttention=true;x.lastError="This saved submission is older than the automatic retry window.";
+      await offlinePut(OUTBOX_STORE,x);
+      failed++;
+      await notifyClients({type:"DALLYLETTER_OFFLINE_SUBMISSION_NEEDS_ATTENTION",id:x.id,idempotencyKey:x.idempotencyKey,reason:"expired",message:x.lastError,progress:{completed:index,total:rows.length}});
       continue;
     }
+    if(Number(x.nextAttemptAt||0)>Date.now()){
+      await notifyClients({type:"DALLYLETTER_OFFLINE_SUBMISSION_STATUS",id:x.id,status:x.status||"retry_wait",nextAttemptAt:x.nextAttemptAt,attempts:x.attempts||0});
+      continue;
+    }
+    x.status="uploading";x.lastAttemptAt=Date.now();
+    await offlinePut(OUTBOX_STORE,x);
+    await notifyClients({type:"DALLYLETTER_OFFLINE_SUBMISSION_PROGRESS",id:x.id,idempotencyKey:x.idempotencyKey,status:"uploading",attempts:x.attempts||0,progress:{completed:index,total:rows.length}});
     try{
       const r=await fetch(x.url,{method:x.method,headers:{Authorization:a,"Content-Type":"application/json","Idempotency-Key":x.idempotencyKey},body:x.body});
+      const payload=await r.clone().json().catch(()=>({}));
+      const requestId=r.headers?.get?.("X-Request-ID")||payload?.requestId||payload?.request_id||null;
       if(r.ok){
         await offlineDelete(OUTBOX_STORE,x.id);
         if(x.draftKey){
           const current=await offlineGet(DRAFT_STORE,scope+":"+x.draftKey);
           if(current&&current.updatedAt<=x.createdAt)await offlineDelete(DRAFT_STORE,scope+":"+x.draftKey);
         }
-        await notifyClients({type:"DALLYLETTER_OFFLINE_SUBMISSION_RESULT",id:x.id,ok:true,status:r.status});
-      }else if(r.status>=400&&r.status<500&&![401,403,408,409,429].includes(r.status)){
-        // Keep the separately saved draft, but remove an invalid queue envelope so
-        // it cannot block later work. The learner is told to review and resubmit.
-        await offlineDelete(OUTBOX_STORE,x.id);
-        await notifyClients({type:"DALLYLETTER_OFFLINE_SUBMISSION_RESULT",id:x.id,ok:false,status:r.status,needsAttention:true});
+        synced++;pending--;
+        await notifyClients({type:"DALLYLETTER_OFFLINE_SUBMISSION_RESULT",id:x.id,idempotencyKey:x.idempotencyKey,ok:true,status:r.status,requestId,serverResult:payload,acknowledgedAt:Date.now(),progress:{completed:index+1,total:rows.length}});
       }else{
-        // Authentication, rate-limit, conflict and server errors are retryable.
-        // Never discard learner work because a session expired or the API is busy.
-        await notifyClients({type:"DALLYLETTER_OFFLINE_SUBMISSION_RESULT",id:x.id,ok:false,status:r.status,retryable:true});
-        break;
+        const reason=String(payload?.code||payload?.error||payload?.message||("HTTP_"+r.status)).slice(0,300);
+        const conflict=r.status===409;
+        const terminal=r.status>=400&&r.status<500&&![401,403,408,409,429].includes(r.status);
+        x.status=(conflict||terminal)?"needs_attention":"retry_wait";
+        x.needsAttention=conflict||terminal;
+        x.lastError=reason;
+        x.lastStatus=r.status;
+        x.lastRequestId=requestId;
+        x.attempts=(x.attempts||0)+1;
+        x.nextAttemptAt=x.needsAttention?0:Date.now()+Math.min(60*60*1000,1000*Math.pow(2,Math.min(x.attempts,10)));
+        await offlinePut(OUTBOX_STORE,x);
+        failed++;
+        await notifyClients({type:x.needsAttention?"DALLYLETTER_OFFLINE_SUBMISSION_NEEDS_ATTENTION":"DALLYLETTER_OFFLINE_SUBMISSION_RESULT",id:x.id,idempotencyKey:x.idempotencyKey,ok:false,status:r.status,requestId,reason,message:reason,conflict,retryable:!x.needsAttention,nextAttemptAt:x.nextAttemptAt,attempts:x.attempts,progress:{completed:index,total:rows.length}});
+        if(!x.needsAttention)break;
       }
-    }catch{break;}
+    }catch(error){
+      x.status="retry_wait";x.attempts=(x.attempts||0)+1;x.lastError=String(error?.message||"Network unavailable").slice(0,300);
+      x.nextAttemptAt=Date.now()+Math.min(60*60*1000,1000*Math.pow(2,Math.min(x.attempts,10)));
+      await offlinePut(OUTBOX_STORE,x);
+      failed++;
+      await notifyClients({type:"DALLYLETTER_OFFLINE_SUBMISSION_RESULT",id:x.id,idempotencyKey:x.idempotencyKey,ok:false,retryable:true,reason:x.lastError,nextAttemptAt:x.nextAttemptAt,attempts:x.attempts});
+      break;
+    }
   }
+  const remaining=(await offlineStoreAll(OUTBOX_STORE)).filter(x=>x.scope===scope).length;
+  const summary={synced,failed,pending:remaining,total:rows.length,completed:synced+failed};
+  await notifyClients({type:"DALLYLETTER_OFFLINE_SYNC_COMPLETED",...summary,completedAt:Date.now()});
+  return summary;
 }
-async function saveOfflineDraft(d,a,userId){if(!/^Bearer\s+\S+/i.test(a||"")||!d||typeof d.key!=="string"||d.key.length>180)throw new Error("Invalid offline draft.");const scope=await offlineScope(a,userId),body=JSON.stringify(d.value??null),bytes=new TextEncoder().encode(body).byteLength;if(bytes>262144)throw new Error("Draft exceeds offline size limit.");const rows=await offlineStoreAll(DRAFT_STORE),id=scope+":"+d.key,active=rows; /* Keep unsynced learner drafts until the learner deletes or submits them. */ const used=active.filter(x=>x.scope===scope&&x.id!==id).reduce((n,x)=>n+x.bytes,0);if(used+bytes>DRAFT_MAX_BYTES)throw new Error("Offline draft storage is full. Reconnect or remove old drafts.");await offlinePut(DRAFT_STORE,{id,scope,key:d.key,value:d.value??null,bytes,updatedAt:now});await notifyClients({type:"DALLYLETTER_OFFLINE_DRAFT_SAVED",key:d.key});}
+async function saveOfflineDraft(d,a,userId){if(!/^Bearer\s+\S+/i.test(a||"")||!d||typeof d.key!=="string"||d.key.length>180)throw new Error("Invalid offline draft.");const scope=await offlineScope(a,userId),body=JSON.stringify(d.value??null),bytes=new TextEncoder().encode(body).byteLength;if(bytes>262144)throw new Error("Draft exceeds offline size limit.");const rows=await offlineStoreAll(DRAFT_STORE),id=scope+":"+d.key,active=rows; /* Keep unsynced learner drafts until the learner deletes or submits them. */ const used=active.filter(x=>x.scope===scope&&x.id!==id).reduce((n,x)=>n+x.bytes,0);if(used+bytes>DRAFT_MAX_BYTES)throw new Error("Offline draft storage is full. Reconnect or remove old drafts.");await offlinePut(DRAFT_STORE,{id,scope,key:d.key,value:d.value??null,bytes,updatedAt:Date.now()});await notifyClients({type:"DALLYLETTER_OFFLINE_DRAFT_SAVED",key:d.key});}
 async function deleteOfflineDraft(d,a,userId){if(!d||typeof d.key!=="string")return;const scope=await offlineScope(a,userId);await offlineDelete(DRAFT_STORE,scope+":"+d.key);}
 async function clearOfflineDrafts(a,userId){const scope=await offlineScope(a,userId);for(const x of await offlineStoreAll(DRAFT_STORE))if(x.scope===scope)await offlineDelete(DRAFT_STORE,x.id);}
 
