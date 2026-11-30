@@ -1389,3 +1389,61 @@ test("provider migration pins legacy credentials until the old provider is verif
     keys.forEach((key,index) => previous[index] === undefined ? delete process.env[key] : process.env[key] = previous[index]!);
   }
 });
+
+
+test("real PostgreSQL direct-upload completion retries reserve quota once and reject another account", async () => {
+  const keys = ["MEDIA_R2_ENDPOINT","MEDIA_R2_BUCKET","MEDIA_R2_ACCESS_KEY_ID","MEDIA_R2_SECRET_ACCESS_KEY",
+    "MEDIA_S3_ENDPOINT","MEDIA_S3_BUCKET","MEDIA_S3_ACCESS_KEY_ID","MEDIA_S3_SECRET_ACCESS_KEY","MEDIA_STORAGE_PROVIDER"];
+  const previous = keys.map(key => process.env[key]);
+  const previousFetch = globalThis.fetch;
+  const bytes = Buffer.from("%PDF-1.7\\nTicket completion idempotency\\n%%EOF\\n");
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  try {
+    process.env.MEDIA_R2_ENDPOINT = "https://acct.r2.cloudflarestorage.com";
+    process.env.MEDIA_R2_BUCKET = "private-media";
+    process.env.MEDIA_R2_ACCESS_KEY_ID = "r2-access";
+    process.env.MEDIA_R2_SECRET_ACCESS_KEY = "r2-secret";
+    delete process.env.MEDIA_S3_ENDPOINT; delete process.env.MEDIA_S3_BUCKET;
+    delete process.env.MEDIA_S3_ACCESS_KEY_ID; delete process.env.MEDIA_S3_SECRET_ACCESS_KEY;
+    delete process.env.MEDIA_STORAGE_PROVIDER;
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "HEAD") return new Response(null, {
+        status: 200, headers: { "content-length": String(bytes.length), "content-type": "application/pdf" },
+      });
+      if (init?.method === "GET") return new Response(bytes, {
+        status: 200, headers: { "content-length": String(bytes.length), "content-type": "application/pdf" },
+      });
+      return new Response(null, { status: 200 });
+    }) as typeof fetch;
+
+    const ticket = await issueMediaUploadTicket({
+      userId: userA, routeKey: "test.direct-idempotency", targetType: "assignment-material",
+      targetId: "direct-idempotency", mimeType: "application/pdf", maxBytes: bytes.length, expectedSha256: sha256,
+    });
+    storageKeys.push(ticket.storageKey);
+    const quotaBefore = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+    const usedBefore = Number(quotaBefore.rows[0]?.used_bytes ?? 0);
+    const completion = {
+      ticket: ticket.ticket, userId: userA, routeKey: "test.direct-idempotency",
+      targetType: "assignment-material", targetId: "direct-idempotency", mimeType: "application/pdf",
+    };
+    const first = await completeDirectMediaUpload(completion);
+    const second = await completeDirectMediaUpload(completion);
+    assert.deepEqual(second, first, "replayed completion must return the already committed result");
+    const quotaAfter = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
+    assert.equal(Number(quotaAfter.rows[0]?.used_bytes), usedBefore + bytes.length,
+      "the PostgreSQL quota ledger must be charged exactly once across completion retries");
+    const objects = await pool.query("SELECT user_id,size_bytes,checksum_sha256 FROM public.user_cloud_objects WHERE storage_key=$1", [ticket.storageKey]);
+    assert.equal(objects.rows.length, 1);
+    assert.equal(Number(objects.rows[0]?.user_id), userA);
+    assert.equal(Number(objects.rows[0]?.size_bytes), bytes.length);
+    assert.equal(objects.rows[0]?.checksum_sha256, sha256);
+    await assert.rejects(completeDirectMediaUpload({ ...completion, userId: userB }),
+      /invalid|account|target/i, "cross-account completion replay must be denied");
+    const otherQuota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userB]);
+    assert.equal(Number(otherQuota.rows[0]?.used_bytes ?? 0), 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+    keys.forEach((key,index) => previous[index] === undefined ? delete process.env[key] : process.env[key] = previous[index]!);
+  }
+});
