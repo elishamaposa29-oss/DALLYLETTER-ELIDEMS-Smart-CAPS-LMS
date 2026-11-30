@@ -1359,3 +1359,33 @@ test("real PostgreSQL provider-outage fallback is quota-idempotent and account-i
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+
+test("provider migration pins legacy credentials until the old provider is verified and retired", () => {
+  const keys = ["MEDIA_R2_ENDPOINT","MEDIA_R2_BUCKET","MEDIA_R2_ACCESS_KEY_ID","MEDIA_R2_SECRET_ACCESS_KEY",
+    "MEDIA_S3_ENDPOINT","MEDIA_S3_BUCKET","MEDIA_S3_ACCESS_KEY_ID","MEDIA_S3_SECRET_ACCESS_KEY",
+    "MEDIA_STORAGE_PROVIDER","MEDIA_STORAGE_REQUIRED_PROVIDERS"];
+  const previous = keys.map(key => process.env[key]);
+  try {
+    delete process.env.MEDIA_R2_ENDPOINT; delete process.env.MEDIA_R2_BUCKET;
+    delete process.env.MEDIA_R2_ACCESS_KEY_ID; delete process.env.MEDIA_R2_SECRET_ACCESS_KEY;
+    process.env.MEDIA_S3_ENDPOINT = "https://s3.example.test";
+    process.env.MEDIA_S3_BUCKET = "private-media";
+    process.env.MEDIA_S3_ACCESS_KEY_ID = "s3-access";
+    process.env.MEDIA_S3_SECRET_ACCESS_KEY = "s3-secret";
+    process.env.MEDIA_STORAGE_PROVIDER = "r2";
+    process.env.MEDIA_STORAGE_REQUIRED_PROVIDERS = "s3";
+    assert.deepEqual(getConfiguredObjectStorageProviders(), ["s3-compatible"],
+      "preferred provider may change while the legacy backend remains required");
+    process.env.MEDIA_STORAGE_REQUIRED_PROVIDERS = "r2,s3";
+    assert.throws(() => getConfiguredObjectStorageProviders(), /MEDIA_STORAGE_MIGRATION_BLOCKED/,
+      "removing a still-required provider credential must fail closed");
+    process.env.MEDIA_R2_ENDPOINT = "https://acct.r2.cloudflarestorage.com";
+    process.env.MEDIA_R2_BUCKET = "private-media";
+    process.env.MEDIA_R2_ACCESS_KEY_ID = "r2-access";
+    process.env.MEDIA_R2_SECRET_ACCESS_KEY = "r2-secret";
+    assert.deepEqual(getConfiguredObjectStorageProviders(), ["r2", "s3-compatible"]);
+  } finally {
+    keys.forEach((key,index) => previous[index] === undefined ? delete process.env[key] : process.env[key] = previous[index]!);
+  }
+});
