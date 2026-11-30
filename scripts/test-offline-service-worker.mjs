@@ -94,12 +94,16 @@ assert.equal(serverErrorReplay.events.find(event => event.id === "one")?.retryab
 const rejectedReplay = await runOutboxWithStatus(422);
 assert.equal(rejectedReplay.outbox.size, 1, "terminal validation errors must remain available for learner review");
 assert.equal(rejectedReplay.drafts.size, 1, "terminal validation errors must retain the editable learner draft");
-assert.equal(rejectedReplay.events.find(event => event.id === "one")?.type, "DALLYLETTER_OFFLINE_SUBMISSION_NEEDS_ATTENTION");\nassert.equal(rejectedReplay.outbox.get("one")?.status, "needs_attention");
+assert.equal(rejectedReplay.events.find(event => event.id === "one")?.type, "DALLYLETTER_OFFLINE_SUBMISSION_NEEDS_ATTENTION");
+assert.equal(rejectedReplay.outbox.get("one")?.status, "needs_attention");
 const acceptedReplay = await runOutboxWithStatus(201);
-assert.equal(acceptedReplay.outbox.size, 0, "successful server acknowledgement must remove the queued operation");\nassert.equal(acceptedReplay.events.find(event => event.id === "one")?.requestId, "req-test-123");\nassert.deepEqual(acceptedReplay.events.find(event => event.id === "one")?.serverResult, { accepted: true, submissionId: 42 });
+assert.equal(acceptedReplay.outbox.size, 0, "successful server acknowledgement must remove the queued operation");
+assert.equal(acceptedReplay.events.find(event => event.id === "one")?.requestId, "req-test-123");
+assert.deepEqual(acceptedReplay.events.find(event => event.id === "one")?.serverResult, { accepted: true, submissionId: 42 });
 assert.equal(acceptedReplay.drafts.size, 0, "successful acknowledgement may clear the unchanged matching draft");
 const expiredReplay = await runOutboxWithStatus(200, Date.now() - 91 * 24 * 60 * 60 * 1000);
-assert.equal(expiredReplay.outbox.size, 1, "expired queued work remains available for manual review");\nassert.equal(expiredReplay.outbox.get("one")?.status, "needs_attention");
+assert.equal(expiredReplay.outbox.size, 1, "expired queued work remains available for manual review");
+assert.equal(expiredReplay.outbox.get("one")?.status, "needs_attention");
 assert.equal(expiredReplay.fetchCalls, 0, "expired work must not auto-replay beyond server idempotency retention");
 
 
