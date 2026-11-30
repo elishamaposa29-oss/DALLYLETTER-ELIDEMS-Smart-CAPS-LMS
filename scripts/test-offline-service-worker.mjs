@@ -100,7 +100,7 @@ assert.equal(serverErrorReplay.events.find(event => event.id === "one" && event.
 const rejectedReplay = await runOutboxWithStatus(422);
 assert.equal(rejectedReplay.outbox.size, 1, "terminal validation errors must remain available for learner review");
 assert.equal(rejectedReplay.drafts.size, 1, "terminal validation errors must retain the editable learner draft");
-assert.equal(rejectedReplay.events.find(event => event.id === "one")?.type, "DALLYLETTER_OFFLINE_SUBMISSION_NEEDS_ATTENTION");
+assert.equal(rejectedReplay.events.find(event => event.id === "one" && event.type === "DALLYLETTER_OFFLINE_SUBMISSION_NEEDS_ATTENTION")?.type, "DALLYLETTER_OFFLINE_SUBMISSION_NEEDS_ATTENTION", "terminal validation errors must emit a learner-review event after progress");
 assert.equal(rejectedReplay.outbox.get("one")?.status, "needs_attention");
 assert.equal(rejectedReplay.fetchCalls, 1, "submissions requiring learner review must not be automatically replayed again");
 const acceptedReplay = await runOutboxWithStatus(201);
