@@ -286,6 +286,62 @@ html{scroll-padding-top:88px}
 /* High-contrast copy on the light section surfaces */
 .dl-section-head p{color:#334155}
 
+/* True metallic gold: polished bullion, reflective foil and deep gold shadows */
+:root{
+ --dl-gold:#d4af37;
+ --dl-gold-light:#f7df78;
+ --dl-gold-rich:#a87919;
+ --dl-gold-deep:#76520d;
+ --dl-gold-foil:#fff4bd;
+}
+.hero .btn,.dl-cta-card .btn{
+ background:linear-gradient(112deg,#8f650b 0%,#d4af37 17%,#fff2a6 31%,#e5bd3e 43%,#a87919 57%,#f8df78 73%,#b8860b 88%,#fff0a0 100%);
+ background-size:220% 100%;
+ color:#101f3a;
+ border:1px solid rgba(255,244,189,.9);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -2px 3px rgba(92,57,0,.32),0 9px 28px rgba(184,134,11,.34);
+ animation:dl-real-gold-sweep 7s ease-in-out infinite;
+}
+.hero .btn:hover,.dl-cta-card .btn:hover{
+ filter:brightness(1.1) saturate(1.12);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 0 0 1px rgba(255,242,166,.55),0 14px 38px rgba(212,175,55,.48);
+}
+.eyebrow,.dl-kicker,.dl-role-tag,.dl-phone-brand,.dl-founder-credit{
+ color:#b8860b;
+}
+.hero .eyebrow,.hero .dl-founder-credit,.hero .eyebrow *{color:#ffe58a}
+.dl-progress i,.dl-role-block.gold,.dl-side-line.active{
+ background:linear-gradient(90deg,#8f650b 0%,#d4af37 28%,#fff0a0 48%,#b8860b 70%,#f7df78 100%);
+}
+.dl-course-icon,.dl-feature-icon,.dl-role-tag{
+ background:linear-gradient(135deg,#fff4bd 0%,#f1d36b 24%,#c99b25 52%,#f8e58d 76%,#a87919 100%);
+ border:1px solid rgba(168,121,25,.5);
+ color:#4d3508;
+ box-shadow:inset 0 1px 2px rgba(255,255,255,.85),inset 0 -2px 4px rgba(92,57,0,.2),0 5px 16px rgba(168,121,25,.18);
+}
+.dl-feature:before,.dl-role-tag{
+ background-image:linear-gradient(180deg,#fff2a6 0%,#d4af37 26%,#8f650b 52%,#f7df78 76%,#a87919 100%);
+}
+.dl-region-seal{
+ background:radial-gradient(circle at 30% 20%,#fff8d5 0%,#f7df78 18%,#d4af37 42%,#a87919 72%,#76520d 100%);
+ border-color:#8f650b;
+ color:#382704;
+ box-shadow:inset 0 2px 5px rgba(255,255,255,.75),inset 0 -5px 9px rgba(65,42,0,.35),0 12px 28px rgba(0,0,0,.28);
+}
+.dl-cta-card{
+ background:linear-gradient(115deg,#76520d 0%,#b8860b 18%,#e2bd45 35%,#fff0a0 48%,#c99b25 61%,#8f650b 82%,#d4af37 100%);
+ border-color:#fff0a0;
+}
+.dl-cta-card h2,.dl-cta-card p{color:#17243a}
+@keyframes dl-real-gold-sweep{
+ 0%,100%{background-position:0% 50%;filter:saturate(1)}
+ 50%{background-position:100% 50%;filter:saturate(1.16)}
+}
+@media(prefers-reduced-motion:reduce){
+ .hero .btn,.dl-cta-card .btn{animation:none!important;background-position:50% 50%}
+}
+
+
 `;
 
 const heroVisual = `
