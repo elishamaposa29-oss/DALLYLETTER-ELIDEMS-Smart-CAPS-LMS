@@ -1244,10 +1244,11 @@ test("R2 to S3 provider failover supports upload, read, HEAD, delete and recover
     const head = await headObject(key);
     assert.equal(head?.mimeType, "application/pdf");
     assert.equal(head?.size, 30);
-    await deleteObject(key);
-    assert.ok(calls.includes("r2:DELETE") && calls.includes("s3:DELETE"), "delete must clean both providers and surface any incomplete cleanup");
+    await assert.rejects(deleteObject(key), /MEDIA_STORAGE_DELETE_INCOMPLETE/, "partial provider deletion must remain visible and retryable");
+    assert.ok(calls.includes("r2:DELETE") && calls.includes("s3:DELETE"), "delete must attempt both providers");
 
     r2Unavailable = false;
+    await deleteObject(key);
     const beforeRecovery = calls.length;
     await putObject(key, "application/pdf", localPath);
     assert.equal(calls[beforeRecovery], "r2:PUT", "provider recovery must restore preferred R2 without configuration changes");
