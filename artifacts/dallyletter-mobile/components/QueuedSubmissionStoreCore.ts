@@ -73,9 +73,9 @@ export async function removeQueuedSubmission(storage: QueueStorage, userId: numb
   return rows;
 }
 
-export async function updateQueuedSubmission(storage: QueueStorage, userId: number, id: string, error: string): Promise<QueuedSubmission[]> {
+export async function updateQueuedSubmission(storage: QueueStorage, userId: number, id: string, error: string, metadata: { status?: QueuedSubmission["status"]; lastStatus?: number; lastRequestId?: string | null; nextAttemptAt?: number; serverResult?: unknown } = {}): Promise<QueuedSubmission[]> {
   const rows = (await listQueuedSubmissions(storage, userId)).map((x) =>
-    x.id === id ? { ...x, attempts: x.attempts + 1, lastError: error.slice(0, 300) } : x
+    x.id === id ? { ...x, attempts: x.attempts + 1, lastError: error.slice(0, 300), status: metadata.status || "retry_wait", lastStatus: metadata.lastStatus, lastRequestId: metadata.lastRequestId, nextAttemptAt: metadata.nextAttemptAt, serverResult: metadata.serverResult } : x
   );
   await storage.setItem(queueKey(userId), JSON.stringify(rows));
   return rows;
