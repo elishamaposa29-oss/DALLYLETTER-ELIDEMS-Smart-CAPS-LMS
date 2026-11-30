@@ -7,6 +7,7 @@ import path from "node:path";
 import { pool } from "@workspace/db";
 import { ensureCloudStorageSchema } from "../src/lib/ensureCloudStorageSchema";
 import { persistUploadedMedia, removeStoredMedia, streamStoredMedia } from "../src/lib/media-storage";
+import { isObjectStorageConfigured } from "../src/lib/object-storage";
 
 const suffix = randomUUID();
 let userA = 0;
@@ -148,6 +149,44 @@ test("deleting a registered media object releases only its owning account quota"
   assert.equal(Number(kept.rows[0]?.user_id), userB);
 });
 
+
+test("partially configured object storage is treated as unavailable and preserves the PostgreSQL upload path", async () => {
+  const previous = providerEnv.map((key) => process.env[key]);
+  const previousFetch = globalThis.fetch;
+  let providerRequests = 0;
+  const file = await fixture(Buffer.from("%PDF-1.7\\npartial configuration fallback\\n%%EOF\\n"));
+  const storageKey = randomUUID();
+  keys.push(storageKey);
+  try {
+    process.env.MEDIA_S3_ENDPOINT = "https://objects.example.test";
+    process.env.MEDIA_S3_BUCKET = "private-media";
+    process.env.MEDIA_S3_ACCESS_KEY_ID = "test-access";
+    delete process.env.MEDIA_S3_SECRET_ACCESS_KEY;
+    process.env.MEDIA_S3_REGION = "auto";
+    globalThis.fetch = (async () => {
+      providerRequests += 1;
+      throw new Error("provider must not be contacted with incomplete credentials");
+    }) as typeof fetch;
+
+    assert.equal(isObjectStorageConfigured(), false, "incomplete credentials must not activate the remote provider");
+    const stored = await persistUploadedMedia(storageKey, "application/pdf", file.path, {
+      userId: userA, category: "document", fileName: "partial-config-fallback.pdf",
+    });
+    assert.equal(stored, "database");
+    const response = await streamStoredMedia(storageKey);
+    assert.ok(response, "the existing PostgreSQL copy must remain readable without complete provider configuration");
+    assert.equal(response.status, 200);
+    assert.equal(providerRequests, 0, "the remote provider must not be contacted with partial credentials");
+    const ledger = await pool.query("SELECT user_id FROM user_cloud_objects WHERE storage_key=$1", ["media/" + storageKey]);
+    assert.equal(Number(ledger.rows[0]?.user_id), userA);
+  } finally {
+    globalThis.fetch = previousFetch;
+    providerEnv.forEach((key, index) => {
+      if (previous[index] === undefined) delete process.env[key];
+      else process.env[key] = previous[index];
+    });
+  }
+});
 
 test("configured but unavailable object storage falls back to PostgreSQL for owner-scoped uploads and reads", async () => {
   const file = await fixture(Buffer.from("%PDF-1.7\\nprovider outage fallback\\n%%EOF\\n"));
