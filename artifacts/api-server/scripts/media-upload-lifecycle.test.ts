@@ -1330,12 +1330,14 @@ test("real PostgreSQL provider-outage fallback is quota-idempotent and account-i
     const firstQuota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
     assert.equal(Number(firstQuota.rows[0]?.used_bytes), usedBefore + bytes.length);
 
+    await writeFile(localPath, bytes);
     assert.equal(await persistUploadedMedia(storageKey, "application/pdf", localPath, owner), "database",
       "same-account duplicate completion must resolve to the already registered durable object");
     const retryQuota = await pool.query("SELECT used_bytes FROM public.user_cloud_storage WHERE user_id=$1", [userA]);
     assert.equal(Number(retryQuota.rows[0]?.used_bytes), usedBefore + bytes.length,
       "duplicate completion must not reserve quota twice");
 
+    await writeFile(localPath, bytes);
     await assert.rejects(
       persistUploadedMedia(storageKey, "application/pdf", localPath, { ...owner, userId: userB }),
       /MEDIA_STORAGE_KEY_CONFLICT/,
