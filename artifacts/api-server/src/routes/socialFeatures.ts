@@ -144,12 +144,14 @@ router.get("/chat/groups/:groupId/polls", requireAuth, async(req,res)=>{
       await managerHasPermission(actor, "groups.manage") &&
       Boolean(groupCreator && canModerateUser(actor, groupCreator));
     const canDelete = Number(poll.creatorId) === Number(actor.id) || isGroupOwner || isOwnerRole(actor.role) || managerAuthorized;
+    const mayReadCorrectionNotes = Number(poll.creatorId) === Number(actor.id) || hasVoted;
     const safePoll = { ...poll, canDelete, correctOptionId: poll.autoMark && (poll.creatorId === actor.id || hasVoted) ? poll.correctOptionId : null };
     const myMark = poll.autoMark && hasVoted && poll.correctOptionId != null ? {
       isCorrect: votes.some(vote => Number(vote.userId) === Number(actor.id) && Number(vote.optionId) === Number(poll.correctOptionId)), 
       correctLabel: options.find(option => option.id === poll.correctOptionId)?.label ?? null,
+      correctionNote: options.find(option => option.id === votes.find(vote => Number(vote.userId) === Number(actor.id))?.optionId)?.correctionNote ?? null,
     } : null;
-    return { poll: safePoll, options: options.map(option => ({ ...option, voteCount: votes.filter(vote => vote.optionId === option.id).length, selected: votes.some(vote => Number(vote.optionId) === Number(option.id) && Number(vote.userId) === Number(actor.id)) })), totalVotes: new Set(votes.map(vote => vote.userId)).size, myMark };
+    return { poll: safePoll, options: options.map(option => ({ ...option, correctionNote: mayReadCorrectionNotes ? (option.correctionNote ?? null) : null, voteCount: votes.filter(vote => vote.optionId === option.id).length, selected: votes.some(vote => Number(vote.optionId) === Number(option.id) && Number(vote.userId) === Number(actor.id)) })), totalVotes: new Set(votes.map(vote => vote.userId)).size, myMark };
   }));
  res.json(out);
 });
@@ -178,7 +180,7 @@ router.delete("/chat/groups/:groupId/polls", requireAuth, async(req,res):Promise
  res.status(200).json({ok:true,deleted:true,deletedPollCount:pollIds.length});
 });
 router.post("/chat/groups/:groupId/polls", requireAuth, async(req,res):Promise<void>=>{
- const groupId=Number(req.params.groupId), user=req.currentUser!, question=typeof req.body?.question==="string"?req.body.question.trim():"", options=Array.isArray(req.body?.options)?req.body.options.filter((x:any)=>typeof x==="string"&&x.trim()).slice(0,20):[];
+ const groupId=Number(req.params.groupId), user=req.currentUser!, question=typeof req.body?.question==="string"?req.body.question.trim():"", rawOptions=Array.isArray(req.body?.options)?req.body.options.slice(0,20):[], options=rawOptions.map((x:any)=>typeof x==="string"?x.trim():(typeof x?.label==="string"?x.label.trim():"")).filter(Boolean), correctionNotes=Array.isArray(req.body?.correctionNotes)?req.body.correctionNotes:rawOptions.map((x:any)=>typeof x==="object"&&typeof x?.correctionNote==="string"?x.correctionNote:"");
   if(!(await canAccessChatGroup(groupId, user.id, user))||!question||options.length<2){res.status(400).json({error:"Group member access and at least two options are required"});return;}
   const [settings] = await db.select().from(groupSettingsTable).where(eq(groupSettingsTable.groupId, groupId));
   const [control] = await db.select({ canManageSettings: groupMemberControlsTable.canManageSettings, blocked: groupMemberControlsTable.blocked, suspended: groupMemberControlsTable.suspended, muted: groupMemberControlsTable.muted }).from(groupMemberControlsTable).where(and(eq(groupMemberControlsTable.groupId,groupId),eq(groupMemberControlsTable.userId,user.id)));
@@ -198,7 +200,7 @@ router.post("/chat/groups/:groupId/polls", requireAuth, async(req,res):Promise<v
   const correctOptionIndex = uniqueOptions.indexOf(correctOption);
   if (autoMark && correctOptionIndex < 0) { res.status(400).json({ error: "Select the correct answer before publishing an auto-marked poll." }); return; }
   const [poll]=await db.insert(chatPollsTable).values({groupId,creatorId:user.id,question,allowMultiple,anonymous:Boolean(req.body?.anonymous),autoMark,correctOptionId:null}).returning();
-  const createdOptions = await db.insert(chatPollOptionsTable).values(uniqueOptions.map((label:string)=>({pollId:poll.id,label}))).returning();
+  const createdOptions = await db.insert(chatPollOptionsTable).values(uniqueOptions.map((label:string,index:number)=>({pollId:poll.id,label,correctionNote:autoMark&&typeof correctionNotes[index]==="string"?correctionNotes[index].trim().slice(0,2000)||null:null}))).returning();
   const correctOptionId = autoMark ? createdOptions[correctOptionIndex]?.id : null;
   const [savedPoll] = autoMark ? await db.update(chatPollsTable).set({correctOptionId}).where(eq(chatPollsTable.id,poll.id)).returning() : [poll];
   res.status(201).json({poll:savedPoll,options:createdOptions});
@@ -290,7 +292,7 @@ router.post("/chat/polls/:pollId/vote", requireAuth, async(req,res):Promise<void
   await client.query("COMMIT");
  }catch(error){await client.query("ROLLBACK").catch(()=>undefined);throw error;}finally{client.release();}
  const correctOptionId = current.correct_option_id == null ? null : Number(current.correct_option_id);
- const marked = Boolean(current.auto_mark) && !Boolean(current.allow_multiple) && correctOptionId != null ? { isCorrect: optionIds[0] === correctOptionId, correctOptionId, correctLabel: valid.find(option => option.id === correctOptionId)?.label ?? null } : {};
+ const marked = Boolean(current.auto_mark) && !Boolean(current.allow_multiple) && correctOptionId != null ? { isCorrect: optionIds[0] === correctOptionId, correctOptionId, correctLabel: valid.find(option => option.id === correctOptionId)?.label ?? null, correctionNote: valid.find(option => option.id === optionIds[0])?.correctionNote ?? null } : {};
  res.json({ok:true,...marked});
 });
 
