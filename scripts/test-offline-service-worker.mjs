@@ -153,6 +153,77 @@ async function runOutboxAcrossWorkerRestart() {
 }
 await runOutboxAcrossWorkerRestart();
 
+async function testWebWorkerRestartReconnectExactlyOnce() {
+  const durableOutbox = new Map([["submission-1", {
+    id: "submission-1", idempotencyKey: "stable-web-key", scope: "user:11",
+    url: "https://dallyletter.test/api/assignments/42/submit", method: "POST",
+    body: JSON.stringify({ content: "saved before worker restart" }),
+    createdAt: 1_800_000_000_000, status: "queued", attempts: 0, nextAttemptAt: 0,
+  }]]);
+  const serverRecords = new Map();
+  let businessExecutions = 0;
+  let failFirstAck = true;
+  let now = 1_800_000_000_000;
+  const makeWorkerProcess = () => {
+    const events = [];
+    class FixedDate extends Date { static now() { return now; } }
+    const context = {
+      OFFLINE_MAX_AGE_MS: 90 * 24 * 60 * 60 * 1000,
+      OUTBOX_STORE: "outbox", DRAFT_STORE: "drafts",
+      offlineScope: async () => "user:11",
+      offlineTokenScope: async () => "token:learner",
+      offlineStoreAll: async () => [...durableOutbox.values()],
+      offlinePut: async (_store, row) => durableOutbox.set(row.id, structuredClone(row)),
+      offlineDelete: async (store, id) => {
+        if (store === "outbox" && failFirstAck) {
+          failFirstAck = false;
+          throw new Error("simulated worker termination before local acknowledgement");
+        }
+        (store === "outbox" ? durableOutbox : new Map()).delete(id);
+      },
+      offlineGet: async () => null,
+      notifyClients: async event => events.push(event),
+      fetch: async (_url, init) => {
+        const key = init.headers["Idempotency-Key"];
+        const requestHash = init.body;
+        const existing = serverRecords.get(key);
+        let responseBody;
+        if (existing) {
+          assert.equal(existing.requestHash, requestHash, "retry must contain the exact original request");
+          responseBody = existing.responseBody;
+        } else {
+          businessExecutions += 1;
+          responseBody = { submissionId: 42, status: "submitted" };
+          serverRecords.set(key, { requestHash, responseBody });
+        }
+        return { ok: true, status: 201, headers: { get: () => "req-exactly-once" }, clone() { return { json: async () => responseBody }; } };
+      },
+      Date: FixedDate,
+    };
+    return { replay: vm.runInNewContext("(" + extractTopLevelFunction("async function replayOfflineOutbox") + ")", context), events };
+  };
+
+  // First service-worker process reaches the server and commits the submission,
+  // then fails before its IndexedDB acknowledgement can be persisted.
+  const processOne = makeWorkerProcess();
+  const first = await processOne.replay("Bearer learner-token", 11);
+  assert.equal(first.failed, 1);
+  assert.equal(durableOutbox.size, 1, "outbox row must survive worker interruption");
+  assert.equal(businessExecutions, 1);
+
+  // A newly constructed worker context represents browser/service-worker restart.
+  // Once its retry window is due, it replays the same durable item and key.
+  now += 5000;
+  const processAfterRestart = makeWorkerProcess();
+  const second = await processAfterRestart.replay("Bearer learner-token", 11);
+  assert.equal(second.synced, 1);
+  assert.equal(durableOutbox.size, 0, "successful acknowledgement clears the durable outbox");
+  assert.equal(businessExecutions, 1, "server business operation must execute exactly once across worker restart");
+  assert.equal(serverRecords.get("stable-web-key").responseBody.submissionId, 42);
+}
+
+await testWebWorkerRestartReconnectExactlyOnce();
+
 async function runEmptyOutbox() {
   const events = [];
   const context = {
