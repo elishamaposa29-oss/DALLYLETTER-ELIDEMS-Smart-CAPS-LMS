@@ -11,13 +11,17 @@ const source = await readFile(workerPath, "utf8");
 const mobileWorkPath = path.join(root, "artifacts/dallyletter-mobile/app/(student)/work.tsx");
 const mobileUploadPath = path.join(root, "artifacts/dallyletter-mobile/components/ResumableUpload.ts");
 const uploadRoutePath = path.join(root, "artifacts/api-server/src/routes/resumableUploads.ts");
+const idempotencySchemaPath = path.join(root, "artifacts/api-server/src/lib/ensureConnectSchema.ts");
 const mobileWorkSource = await readFile(mobileWorkPath, "utf8");
 const mobileUploadSource = await readFile(mobileUploadPath, "utf8");
 const uploadRouteSource = await readFile(uploadRoutePath, "utf8");
+const idempotencySchemaSource = await readFile(idempotencySchemaPath, "utf8");
 assert.ok(mobileWorkSource.includes('AppState.addEventListener("change"'), "Android must recover pending submissions when the app returns to foreground after restart or reconnect.");
 assert.ok(mobileWorkSource.includes("const retry=queueCount>0?setInterval("), "Android must retry pending work while the app is active and connected.");
 assert.ok(mobileWorkSource.includes('"Idempotency-Key":item.idempotencyKey||item.id'), "Android retries must preserve the original idempotency key.");
 assert.ok(uploadRouteSource.includes("const SESSION_TTL_DAYS = 60;"), "Server resumable upload sessions must use the aligned 60-day recovery window.");
+assert.ok(idempotencySchemaSource.includes("interval '90 days'"), "Server idempotency records must outlive the 90-day web and Android submission retry window.");
+assert.ok(source.includes("OFFLINE_MAX_AGE_MS = 90*24*60*60*1000"), "Web drafts and queued submissions must use the shared 90-day retention window.");
 assert.ok(mobileUploadSource.includes("if(sourceMismatch)throw new Error("), "Android must stop on a local upload identity collision without replacing saved work.");
 assert.ok(!/if\(incomingFingerprint!==storedFingerprint\)\s*\{[^}]*FileSystem\.deleteAsync/s.test(mobileUploadSource), "A different newly selected file must never silently delete an interrupted upload source.");
 
