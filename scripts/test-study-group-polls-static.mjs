@@ -88,7 +88,7 @@ assert.ok(api.includes("const marked = Boolean(current.auto_mark)") && api.inclu
 assert.ok(api.includes("SELECT auto_mark,closed,allow_multiple,correct_option_id FROM chat_polls WHERE id=$1 FOR UPDATE"), "auto-marked submissions must serialize per poll to prevent concurrent repeat attempts");
 assert.ok(api.includes("This auto-marked poll accepts only one answer from each learner."), "auto-marked polls must reject repeat submissions server-side");
 assert.ok(api.includes("if(!current.auto_mark) await client.query"), "ordinary polls must preserve their existing editable vote behavior");
-assert.ok(panel.includes("oneShotAutoMarkLocked") && panel.includes("★ YOUR POLL") && panel.includes("GROUP MEMBER’S POLL"), "web poll cards must clearly distinguish poll ownership");
+assert.ok(panel.includes("oneShotAutoMarkLocked") && panel.includes("const authoredByMe = Number(item.poll.creatorId) > 0 && Number(item.poll.creatorId) === Number(user?.id)") && panel.includes("border-amber-300 bg-amber-50") && panel.includes("border-sky-200 bg-sky-50") && panel.includes("’s poll") && panel.includes("creatorRole"), "web poll cards must clearly distinguish ownership through the creator Profile Hub identity, role, and distinct own/other styling");
 
 assert.ok(profileLink.includes('href={"/profile/" + Number(userId)}') && profileLink.includes("<img src={image}"), "leaderboard avatars must display actual profile images and remain clickable profile links");
 
