@@ -5,6 +5,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
@@ -32,9 +33,9 @@ export default function TeacherPolls() {
   const [aiGenerating, setAiGenerating] = useState(false);
 
   const [newPoll, setNewPoll] = useState({ title: "", grade: "", subject: "", mode: "practice" });
-  const [newQuestions, setNewQuestions] = useState([{ question: "", imageUrl: "", options: ["","","",""], correct: 0, difficulty: "medium" }]);
+  const [newQuestions, setNewQuestions] = useState([{ question: "", imageUrl: "", options: ["","","",""], correctionNotes: ["","","",""], correct: 0, difficulty: "medium" }]);
   const [aiTopic, setAiTopic] = useState({ topic: "", grade: "", subject: "", count: "5" });
-  const [aiGenerated, setAiGenerated] = useState<{ title: string; questions: { question: string; difficulty: string; options: { text: string; isCorrect: boolean }[]; explanation: string }[] } | null>(null);
+  const [aiGenerated, setAiGenerated] = useState<{ title: string; questions: { question: string; difficulty: string; options: { text: string; isCorrect: boolean; correctionNote?: string }[]; explanation: string }[] } | null>(null);
 
   const token = () => localStorage.getItem("dallyletter_token");
 
@@ -57,12 +58,12 @@ export default function TeacherPolls() {
     if (!newPoll.title.trim()) { toast({ variant:"destructive",title:"Title required" }); return; }
     setCreating(true);
     try {
-      const questions=newQuestions.filter(q=>q.question.trim()).map(q=>({question:q.question.trim(),imageUrl:q.imageUrl||undefined,difficulty:q.difficulty,options:q.options.filter(Boolean).map((o,i)=>({text:o,isCorrect:i===q.correct}))}));
+      const questions=newQuestions.filter(q=>q.question.trim()).map(q=>({question:q.question.trim(),imageUrl:q.imageUrl||undefined,difficulty:q.difficulty,options:q.options.map((o,i)=>({text:o,isCorrect:i===q.correct,correctionNote:q.correctionNotes?.[i]?.trim()||undefined})).filter(option=>option.text.trim())}));
       const r=await fetch(getApiUrl("/api/polls"),{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token()}`},body:JSON.stringify({...newPoll,title:newPoll.title.trim(),type:"manual",questions})});
       const created=await r.json().catch(()=>null);if(!r.ok||!created?.id)throw new Error(created?.error||"Poll creation failed");
       const activate=await fetch(getApiUrl(`/api/polls/${created.id}`),{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token()}`},body:JSON.stringify({status:"active"})});
       if(!activate.ok)throw new Error("Poll created but could not be published");
-      toast({title:"Poll created and published!"});setCreateOpen(false);setNewQuestions([{question:"",imageUrl:"",options:["","","",""],correct:0,difficulty:"medium"}]);await load();
+      toast({title:"Poll created and published!"});setCreateOpen(false);setNewQuestions([{question:"",imageUrl:"",options:["","","",""],correctionNotes:["","","",""],correct:0,difficulty:"medium"}]);await load();
     } catch(e){toast({variant:"destructive",title:"Poll creation failed",description:e instanceof Error?e.message:"Try again."});} finally{setCreating(false);}
   }
 
@@ -182,7 +183,7 @@ export default function TeacherPolls() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <Label>Questions</Label>
-                  <Button type="button" variant="outline" size="sm" onClick={() => setNewQuestions(q => [...q, { question: "", imageUrl: "", options: ["","","",""], correct: 0, difficulty: "medium" }])}><Plus className="h-3.5 w-3.5 mr-1" />Add Question</Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setNewQuestions(q => [...q, { question: "", imageUrl: "", options: ["","","",""], correctionNotes: ["","","",""], correct: 0, difficulty: "medium" }])}><Plus className="h-3.5 w-3.5 mr-1" />Add Question</Button>
                 </div>
                 {newQuestions.map((q, qi) => (
                   <Card key={qi} className="p-3 space-y-2 bg-muted/30">
@@ -193,9 +194,12 @@ export default function TeacherPolls() {
                     <Input placeholder="Enter question" value={q.question} onChange={e => setNewQuestions(qs => qs.map((x, i) => i === qi ? { ...x, question: e.target.value } : x))} /><div className="flex items-center gap-2"><label className="cursor-pointer rounded-md border px-3 py-2 text-xs"><input type="file" accept="image/*" className="sr-only" onChange={e=>{const f=e.target.files?.[0];if(f)void uploadQuestionImage(qi,f).catch(err=>toast({variant:"destructive",title:"Image upload failed",description:err instanceof Error?err.message:"Try again."}));e.currentTarget.value=""}} />{q.imageUrl?"Replace image":"Add question image"}</label>{q.imageUrl && (q.imageUrl.startsWith("/api/")?<AuthenticatedMedia url={q.imageUrl} type="image" title={q.question}/>:<img src={q.imageUrl} alt={q.question} className="max-h-40 rounded object-contain"/>)}</div>
                     <div className="space-y-1">
                       {q.options.map((opt, oi) => (
-                        <div key={oi} className="flex gap-2 items-center">
-                          <input type="radio" name={`c-${qi}`} checked={q.correct === oi} onChange={() => setNewQuestions(qs => qs.map((x, i) => i === qi ? { ...x, correct: oi } : x))} className="accent-emerald-600" />
-                          <Input placeholder={`Option ${String.fromCharCode(65 + oi)}`} value={opt} className="text-sm h-8" onChange={e => setNewQuestions(qs => qs.map((x, i) => i === qi ? { ...x, options: x.options.map((o, j) => j === oi ? e.target.value : o) } : x))} />
+                        <div key={oi} className="rounded-lg border bg-background/70 p-2 space-y-2">
+                          <div className="flex gap-2 items-center">
+                            <input type="radio" name={`c-${qi}`} checked={q.correct === oi} onChange={() => setNewQuestions(qs => qs.map((x, i) => i === qi ? { ...x, correct: oi } : x))} className="accent-emerald-600" />
+                            <Input placeholder={`Option ${String.fromCharCode(65 + oi)}`} value={opt} className="text-sm h-8" onChange={e => setNewQuestions(qs => qs.map((x, i) => i === qi ? { ...x, options: x.options.map((o, j) => j === oi ? e.target.value : o) } : x))} />
+                          </div>
+                          <Textarea rows={2} value={q.correctionNotes?.[oi] ?? ""} onChange={e => setNewQuestions(qs => qs.map((x,i) => i===qi ? {...x,correctionNotes:(x.correctionNotes ?? ["","","",""]).map((note,j)=>j===oi?e.target.value:note)} : x))} placeholder={q.correct===oi?"Optional note for a correct answer":"Optional correction note for this answer"} className="min-h-[56px] resize-y text-xs" />
                         </div>
                       ))}
                     </div>
@@ -242,7 +246,7 @@ export default function TeacherPolls() {
                   {aiGenerated.questions.slice(0, 3).map((q, i) => (
                     <div key={i} className="bg-card border rounded p-2 text-xs space-y-1">
                       <p className="font-medium">Q{i+1}: {q.question}</p>
-                      {q.options.map((o, j) => <p key={j} className={o.isCorrect ? "text-emerald-700 font-semibold" : "text-muted-foreground"}>• {o.text}</p>)}
+                      {q.options.map((o, j) => <div key={j} className="space-y-1"><p className={o.isCorrect ? "text-emerald-700 font-semibold" : "text-muted-foreground"}>• {o.text}</p><Textarea rows={2} value={o.correctionNote ?? ""} onChange={e => setAiGenerated(previous => previous ? ({...previous,questions:previous.questions.map((question,qi)=>qi===i?{...question,options:question.options.map((option,oi)=>oi===j?{...option,correctionNote:e.target.value}:option)}:question)}) : previous)} placeholder={o.isCorrect ? "Optional note for a correct answer" : "Optional correction note for this answer"} className="min-h-[48px] resize-y text-xs" /></div>)}
                     </div>
                   ))}
                   {aiGenerated.questions.length > 3 && <p className="text-xs text-muted-foreground text-center">…and {aiGenerated.questions.length - 3} more questions</p>}

@@ -16,7 +16,7 @@ interface Poll { id: number; title: string; grade: string | null; subject: strin
 interface PollOption { id: number; text: string; isCorrect?: boolean; }
 interface PollQuestion { id: number; question: string; difficulty: string; explanation: string | null; imageUrl?: string | null; options: PollOption[]; }
 interface PollDetail extends Poll { questions: PollQuestion[]; }
-interface SubmitResult { score: number; totalQuestions: number; percentage: number; feedback: { questionId: number; question: string; explanation: string | null; correctText: string | null; submittedOptionId: number | null; isCorrect: boolean; }[]; }
+interface SubmitResult { score: number; totalQuestions: number; percentage: number; feedback: { questionId: number; question: string; explanation: string | null; correctText: string | null; submittedOptionId: number | null; isCorrect: boolean; correctionNote?: string | null; }[]; }
 interface LeaderEntry { studentName: string; studentId?: number | null; avatarUrl?: string | null; score: number; totalQuestions: number; }
 
 type Screen = "list" | "quiz" | "results" | "leaderboard";
@@ -43,7 +43,9 @@ export default function StudentPolls() {
   const [instantMarkingPanelOpen, setInstantMarkingPanelOpen] = useState(false);
   const [privacyPanelOpen, setPrivacyPanelOpen] = useState(false);
   const [feedbackEffects, setFeedbackEffects] = useState(true);
-  const [instantFeedback, setInstantFeedback] = useState<Record<number, { isCorrect: boolean; explanation: string | null; correctText?: string }>>({});
+  const [instantFeedback, setInstantFeedback] = useState<Record<number, { isCorrect: boolean; explanation: string | null; correctText?: string; correctionNote?: string | null }>>({});
+  const [visibleInstantNotes, setVisibleInstantNotes] = useState<Record<number, boolean>>({});
+  const [visibleResultNotes, setVisibleResultNotes] = useState<Record<number, boolean>>({});
   const [checkingAnswer, setCheckingAnswer] = useState(false);
   const [selectedFriendIds, setSelectedFriendIds] = useState<number[]>([]);
   const [friends, setFriends] = useState<{ id: number; name: string }[]>([]);
@@ -228,7 +230,7 @@ export default function StudentPolls() {
                   </button>
                 ))}
               </div>
-              {instantMarking && instantFeedback[currentQuestion.id] && (() => { const feedback = instantFeedback[currentQuestion.id]; return <div role="status" aria-live="polite" className={`rounded-xl border p-3 ${feedback.isCorrect ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-rose-300 bg-rose-50 text-rose-900"}`}><p className="font-semibold">{feedback.isCorrect ? "✓ Correct answer!" : "Not quite — review the correction."}</p>{!feedback.isCorrect && feedback.correctText && <p className="mt-1 text-sm">Correct answer: {feedback.correctText}</p>}{feedback.explanation && <p className="mt-1 text-sm">{feedback.explanation}</p>}</div>; })()}
+              {instantMarking && instantFeedback[currentQuestion.id] && (() => { const feedback = instantFeedback[currentQuestion.id]; return <div role="status" aria-live="polite" className={`rounded-xl border p-3 ${feedback.isCorrect ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-rose-300 bg-rose-50 text-rose-900"}`}><p className="font-semibold">{feedback.isCorrect ? "✓ Correct answer!" : "Not quite — review the correction."}</p>{!feedback.isCorrect && feedback.correctText && <p className="mt-1 text-sm">Correct answer: {feedback.correctText}</p>}{feedback.explanation && <p className="mt-1 text-sm">{feedback.explanation}</p>}{feedback.correctionNote && <div className="mt-2"><button type="button" aria-label="Show correction note" aria-expanded={Boolean(visibleInstantNotes[currentQuestion.id])} onClick={() => setVisibleInstantNotes(previous => ({...previous,[currentQuestion.id]:!previous[currentQuestion.id]}))} className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100">ⓘ Correction note</button>{visibleInstantNotes[currentQuestion.id] && <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">{feedback.correctionNote}</p>}</div>}</div>; })()}
               <div className="flex flex-wrap items-center gap-2">
                 {activePoll.mode === "practice" && <Button type="button" size="sm" variant={instantMarkingPanelOpen ? "secondary" : "outline"} aria-label="Instant marking settings" aria-expanded={instantMarkingPanelOpen} onClick={() => setInstantMarkingPanelOpen(open => !open)} className="gap-2">
                   <Zap className="h-4 w-4" />Instant marking
@@ -292,7 +294,7 @@ export default function StudentPolls() {
                     <div>
                       <p className="font-medium text-sm">{f.question}</p>
                       {!f.isCorrect && f.correctText && <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1">✓ Correct answer: {f.correctText}</p>}
-                      {f.explanation && <p className="text-xs text-muted-foreground mt-1 italic">{f.explanation}</p>}
+                      {f.explanation && <p className="text-xs text-muted-foreground mt-1 italic">{f.explanation}</p>}{f.correctionNote && <div className="mt-2"><button type="button" aria-label={`Show correction note for question ${i + 1}`} aria-expanded={Boolean(visibleResultNotes[f.questionId])} onClick={() => setVisibleResultNotes(previous => ({...previous,[f.questionId]:!previous[f.questionId]}))} className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100">ⓘ Correction note</button>{visibleResultNotes[f.questionId] && <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">{f.correctionNote}</p>}</div>}
                     </div>
                   </div>
                 </CardContent>
