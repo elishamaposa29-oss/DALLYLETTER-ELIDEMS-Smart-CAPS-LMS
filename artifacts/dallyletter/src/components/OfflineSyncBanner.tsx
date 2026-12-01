@@ -8,6 +8,8 @@ export function OfflineSyncBanner() {
 
   useEffect(() => {
     let hideTimer: ReturnType<typeof setTimeout> | undefined;
+    let lastCompletionKey = "";
+    let lastCompletionAt = 0;
     const show = (text: string, needsAttention = false, autoHide = false) => {
       setMessage(text);
       setAttention(needsAttention);
@@ -20,7 +22,7 @@ export function OfflineSyncBanner() {
       const data = (event as CustomEvent<SyncMessage>).detail || {};
       switch (data.type) {
         case "DALLYLETTER_OFFLINE_SYNC_STARTED":
-          show("Synchronising " + (data.total || 0) + " saved submission(s)…");
+          if (Number(data.total || 0) > 0) show("Synchronising " + data.total + " saved submission(s)…");
           break;
         case "DALLYLETTER_OFFLINE_SUBMISSION_PROGRESS":
           show("Submitting saved work… " + ((data.progress?.completed || 0) + 1) + "/" + (data.progress?.total || 1));
@@ -31,9 +33,21 @@ export function OfflineSyncBanner() {
         case "DALLYLETTER_OFFLINE_SUBMISSION_RESULT":
           if (data.ok === false) show("Sync could not finish yet. Your saved work is retained for retry.", false);
           break;
-        case "DALLYLETTER_OFFLINE_SYNC_COMPLETED":
-          show(data.synced + " submission(s) confirmed by the server; " + data.pending + " still saved on this device.", Boolean(data.failed), true);
+        case "DALLYLETTER_OFFLINE_SYNC_COMPLETED": {
+          const synced = Number(data.synced || 0);
+          const failed = Number(data.failed || 0);
+          const pending = Number(data.pending || 0);
+          // Empty background sync cycles are normal; they are not user-facing events.
+          if (synced === 0 && failed === 0 && pending === 0) break;
+          const completionKey = String(synced) + ":" + String(failed) + ":" + String(pending);
+          const now = Date.now();
+          // Avoid repeatedly showing the same result when the browser retries a sync event.
+          if (completionKey === lastCompletionKey && now - lastCompletionAt < 30_000) break;
+          lastCompletionKey = completionKey;
+          lastCompletionAt = now;
+          show(synced + " submission(s) confirmed by the server; " + pending + " still saved on this device.", failed > 0, true);
           break;
+        }
       }
     };
     window.addEventListener("offline", onOffline);
