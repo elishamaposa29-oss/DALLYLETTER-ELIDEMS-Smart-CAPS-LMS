@@ -32,7 +32,7 @@ export default function TeacherPolls() {
   const [newPoll, setNewPoll] = useState({ title: "", grade: "", subject: "", mode: "practice" });
   const [newQuestions, setNewQuestions] = useState([{ question: "", imageUrl: "", options: ["","","",""], correctionNotes: ["","","",""], correct: 0, difficulty: "medium" }]);
   const [aiTopic, setAiTopic] = useState({ topic: "", grade: "", subject: "", count: "5" });
-  const [aiGenerated, setAiGenerated] = useState<{ title: string; questions: { question: string; difficulty: string; options: { text: string; isCorrect: boolean }[]; explanation: string }[] } | null>(null);
+  const [aiGenerated, setAiGenerated] = useState<{ title: string; questions: { question: string; difficulty: string; options: { text: string; isCorrect: boolean; correctionNote?: string }[]; explanation: string }[] } | null>(null);
 
   const token = () => localStorage.getItem("dallyletter_token");
 
@@ -244,7 +244,7 @@ export default function TeacherPolls() {
                   {aiGenerated.questions.slice(0, 3).map((q, i) => (
                     <div key={i} className="bg-card border rounded p-2 text-xs space-y-1">
                       <p className="font-medium">Q{i+1}: {q.question}</p>
-                      {q.options.map((o, j) => <p key={j} className={o.isCorrect ? "text-emerald-700 font-semibold" : "text-muted-foreground"}>• {o.text}</p>)}
+                      {q.options.map((o, j) => <div key={j} className="space-y-1"><p className={o.isCorrect ? "text-emerald-700 font-semibold" : "text-muted-foreground"}>• {o.text}</p><Textarea rows={2} value={o.correctionNote ?? ""} onChange={e => setAiGenerated(previous => previous ? ({...previous,questions:previous.questions.map((question,qi)=>qi===i?{...question,options:question.options.map((option,oi)=>oi===j?{...option,correctionNote:e.target.value}:option)}:question)}) : previous)} placeholder={o.isCorrect ? "Optional note for a correct answer" : "Optional correction note for this answer"} className="min-h-[48px] resize-y text-xs" /></div>)}
                     </div>
                   ))}
                   {aiGenerated.questions.length > 3 && <p className="text-xs text-muted-foreground text-center">…and {aiGenerated.questions.length - 3} more questions</p>}
