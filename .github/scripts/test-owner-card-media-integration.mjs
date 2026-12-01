@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 
-const require = createRequire(new URL("../../artifacts/api-server/package.json", import.meta.url));
+const require = createRequire(new URL("../../lib/db/package.json", import.meta.url));
 const { Pool } = require("pg");
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const base = (process.env.API_BASE_URL || "http://127.0.0.1:4000").replace(/\/$/, "");
