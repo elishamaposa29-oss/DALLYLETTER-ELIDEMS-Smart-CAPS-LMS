@@ -34,21 +34,6 @@ export default function StudentLearningWork() {
  const request=useCallback(async(path:string,init:RequestInit={})=>{const response=await fetch(getApiUrl(path),{...init,headers:{...headers,...init.headers}});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body?.error||("Request failed (HTTP "+response.status+")"));return body;},[headers]);
  const refresh=useCallback(async()=>{if(!token){setLoading(false);return;}setLoading(true);try{const [a]=await Promise.all([request("/api/assignments"),Promise.resolve(null)]);setAssignments(Array.isArray(a)?a:[]);const lessonRows=Array.isArray(lessons)?lessons:[];const exerciseLists=await Promise.all(lessonRows.map(async (lesson:any)=>{try{const rows=await request("/api/exercises/lessons/"+lesson.id+"/exercises");return Array.isArray(rows)?rows:[];}catch{return [];}}));setExercises(exerciseLists.flat());}catch(e){setNotice(e instanceof Error?e.message:"Could not load learning work.");}finally{setLoading(false);}},[token,request,lessons]);
  const refreshQueue=useCallback(async()=>{if(!user?.id)return;const rows=await listQueuedSubmissions(user.id);setQueuedRows(rows);setQueueCount(rows.length);},[user?.id]);
- // Recover persisted work after process restart and retry automatically when the
- // app returns to foreground or connectivity comes back. Backoff remains enforced
- // by each queue record's nextAttemptAt timestamp.
- useEffect(()=>{
-  if(!user?.id)return;
-  let active=true;
-  const recover=async()=>{
-   await refreshQueue();
-   if(active&&token)await syncQueue();
-  };
-  void recover();
-  const appState=AppState.addEventListener("change",state=>{if(state==="active")void recover();});
-  const retry=queueCount>0?setInterval(()=>{if(AppState.currentState==="active"&&token)void syncQueue();},15000):null;
-  return()=>{active=false;appState.remove();if(retry)clearInterval(retry);};
- },[user?.id,token,queueCount,refreshQueue,syncQueue]);
  const syncQueue=useCallback(async()=>{
   if(!user?.id||!token||syncLock.current)return;
   syncLock.current=true;setConnectionState("syncing");
@@ -79,7 +64,23 @@ export default function StudentLearningWork() {
    await refreshQueue();setConnectionState(networkFailure?"offline":"online");
    if(acknowledged>0)setNotice(acknowledged+" queued submission(s) confirmed by the server.");
   }finally{syncLock.current=false;}
- },[user?.id,token,refreshQueue]); const openAssignment=async(item:Assignment)=>{setSelected(item);setAssignmentLoadedId(null);setAssignmentText("");setSubmissionAttachment(null);try{const full=await request("/api/assignments/"+item.id);setSelected(full);const previous=full.submissions?.[0];const drafts=user?.id?await listOfflineLearningRecords(user.id):[];const draft=drafts.find(row=>row.kind==="draft"&&row.id==="assignment:"+item.id)?.value as any;setAssignmentText(draft?.content??previous?.content??"");setSubmissionAttachment(draft?.attachment??(previous?.fileUrl?{attachmentUrl:previous.fileUrl,fileName:previous.fileName||"Previously uploaded attachment"}:null));setAssignmentLoadedId(item.id);}catch(e){setNotice(e instanceof Error?e.message:"Could not load assignment.");}};
+ },[user?.id,token,refreshQueue]);
+ // Recover persisted work after process restart and retry automatically when the
+ // app returns to foreground or connectivity comes back. Backoff remains enforced
+ // by each queue record's nextAttemptAt timestamp.
+ useEffect(()=>{
+  if(!user?.id)return;
+  let active=true;
+  const recover=async()=>{
+   await refreshQueue();
+   if(active&&token)await syncQueue();
+  };
+  void recover();
+  const appState=AppState.addEventListener("change",state=>{if(state==="active")void recover();});
+  const retry=queueCount>0?setInterval(()=>{if(AppState.currentState==="active"&&token)void syncQueue();},15000):null;
+  return()=>{active=false;appState.remove();if(retry)clearInterval(retry);};
+ },[user?.id,token,queueCount,refreshQueue,syncQueue]);
+ const openAssignment=async(item:Assignment)=>{setSelected(item);setAssignmentLoadedId(null);setAssignmentText("");setSubmissionAttachment(null);try{const full=await request("/api/assignments/"+item.id);setSelected(full);const previous=full.submissions?.[0];const drafts=user?.id?await listOfflineLearningRecords(user.id):[];const draft=drafts.find(row=>row.kind==="draft"&&row.id==="assignment:"+item.id)?.value as any;setAssignmentText(draft?.content??previous?.content??"");setSubmissionAttachment(draft?.attachment??(previous?.fileUrl?{attachmentUrl:previous.fileUrl,fileName:previous.fileName||"Previously uploaded attachment"}:null));setAssignmentLoadedId(item.id);}catch(e){setNotice(e instanceof Error?e.message:"Could not load assignment.");}};
  const chooseSubmissionFile=async()=>{if(!selected||busy)return;try{const picked=await DocumentPicker.getDocumentAsync({copyToCacheDirectory:true,multiple:false});if(picked.canceled||!picked.assets?.[0])return;const file=picked.assets[0];setBusy(true);setNotice("Uploading attachment…");if(!user?.id||!token)throw new Error("Sign in before uploading an assignment attachment.");const info=await FileSystem.getInfoAsync(file.uri);const size=Number(file.size||("size" in info?info.size:0));if(!size)throw new Error("Could not verify the selected file size.");const body=await uploadFileResumably({userId:user.id,token,uri:file.uri,fileName:file.name||"assignment-submission",mimeType:file.mimeType||"application/pdf",totalBytes:size,onProgress:p=>setNotice("Uploading attachment "+p.percent+"%…")});if(typeof body.mediaUrl!=="string")throw new Error("Upload response did not include a saved attachment URL.");setSubmissionAttachment({attachmentUrl:body.mediaUrl,fileName:file.name||body.fileName||"Assignment attachment",mimeType:file.mimeType,size:file.size||body.size});setNotice("Attachment uploaded and ready to submit.");}catch(e){setNotice(e instanceof Error?e.message:"Could not upload attachment.");}finally{setBusy(false);}};
  const submitAssignment=async()=>{if(!selected||(!assignmentText.trim()&&!submissionAttachment)||busy)return;setBusy(true);setNotice("");const payload={content:assignmentText.trim(),...(submissionAttachment?{fileUrl:submissionAttachment.attachmentUrl,fileName:submissionAttachment.fileName}:{})};const idempotencyKey=createSubmissionIdempotencyKey();try{await request("/api/assignments/"+selected.id+"/submit",{method:"POST",headers:{"Idempotency-Key":idempotencyKey},body:JSON.stringify(payload)});setNotice("Assignment submitted successfully.");await removeOfflineLearningRecord(Number(user?.id),"draft","assignment:"+selected.id);await openAssignment(selected);await refresh();}catch(e){const message=e instanceof Error?e.message:"Submission failed.";if(/network|fetch|offline|timeout/i.test(message)){try{await enqueueSubmission({userId:Number(user?.id),kind:"assignment",targetId:selected.id,path:"/api/assignments/"+selected.id+"/submit",body:JSON.stringify(payload),idempotencyKey});await refreshQueue();setNotice("Submission saved on this device and queued to sync when the connection returns.");}catch{setNotice(message);}}else setNotice(message);}finally{setBusy(false);}};
  const openExercise=async(item:Exercise)=>{setBusy(true);setNotice("");setExerciseLoadedId(null);try{const [detail,res]=await Promise.all([request("/api/exercises/"+item.id),request("/api/exercises/"+item.id+"/result").catch(()=>null)]);setExercise(detail.exercise);setQuestions(detail.questions??[]);setOptions(detail.options??[]);const drafts=user?.id?await listOfflineLearningRecords(user.id):[];const draft=drafts.find(row=>row.kind==="draft"&&row.id==="exercise:"+item.id)?.value as any;setAnswers(draft?.answers??Object.fromEntries((res?.answers??[]).map((a:any)=>[a.questionId,{textAnswer:a.textAnswer??"",selectedValue:a.selectedValue??"",drawData:a.drawData??null,mediaReference:a.mediaReference??undefined}])));setResult(res);setSelected(null);setExerciseLoadedId(item.id);}catch(e){setNotice(e instanceof Error?e.message:"Could not open exercise.");}finally{setBusy(false);}};
