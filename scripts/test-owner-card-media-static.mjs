@@ -21,6 +21,8 @@ assert.match(route,/parsed\.protocol !== "https:"/,"links must reject non-HTTPS 
 assert.match(route,/persistUploadedMedia/,"images must use the existing durable media provider/fallback");
 assert.match(route,/streamStoredMedia/,"public images must be served through stored-media handling");
 assert.match(route,/SELECT 1 FROM landing_card_media WHERE image_url/,"public media URLs must be limited to images published on a landing card");
+assert.match(route,/image_url = CASE WHEN \$2 THEN EXCLUDED\.image_url ELSE landing_card_media\.image_url END/,"link-only edits must not overwrite an image changed concurrently");
+assert.match(route,/link_url = CASE WHEN \$4 THEN EXCLUDED\.link_url ELSE landing_card_media\.link_url END/,"image-only edits must not overwrite a link changed concurrently");
 assert.match(routes,/landingCardMediaRouter/,"landing card media routes must be registered");
 assert.match(schema,/pgTable\("landing_card_media"/,"landing card media must be part of the canonical Drizzle schema");
 assert.match(schemaIndex,/landingCardMedia/,"landing card media schema must be exported");
