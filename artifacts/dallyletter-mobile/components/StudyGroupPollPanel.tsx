@@ -24,6 +24,7 @@ export function StudyGroupPollPanel({ groupId, token, colors, allowPolls, curren
   const [correctionNotes,setCorrectionNotes]=useState<string[]>([]);
   const [visibleCorrectionNoteIds,setVisibleCorrectionNoteIds]=useState<Record<number,number|null>>({});
   const [marks,setMarks]=useState<Record<number,Mark>>({});
+  const [correctionNoteOpenIds,setCorrectionNoteOpenIds]=useState<Record<number,boolean>>({});
   const [selectedAnswers,setSelectedAnswers]=useState<Record<number,number>>({});
   const [votingIds,setVotingIds]=useState<Record<number,boolean>>({});
   const [leaderboardOpenId,setLeaderboardOpenId]=useState<number|null>(null);
@@ -71,6 +72,7 @@ export function StudyGroupPollPanel({ groupId, token, colors, allowPolls, curren
     if(selectedIds.length===0)return;
     setSelectedAnswers(current=>({...current,[poll.poll.id]:optionId}));
     setMarks(current=>{const next={...current};delete next[poll.poll.id];return next;});
+    setCorrectionNoteOpenIds(current=>({...current,[poll.poll.id]:false}));
     setVotingIds(current=>({...current,[poll.poll.id]:true}));
     try{
       const r=await fetch(getApiUrl("/api/chat/polls/"+poll.poll.id+"/vote"),{
@@ -80,7 +82,7 @@ export function StudyGroupPollPanel({ groupId, token, colors, allowPolls, curren
       });
       const data=await r.json().catch(()=>null);
       if(!r.ok)throw new Error(data?.error||"Vote not saved");
-      if(data?.isCorrect!==undefined){
+      if(data?.isCorrect!==undefined || (typeof data?.correctionNote === "string" && data.correctionNote.trim().length > 0)){
         setMarks(current=>({...current,[poll.poll.id]:data}));
         try{Vibration.vibrate(data.isCorrect?[45,35,70]:[110,45,110]);}catch{/* Haptics are optional on unsupported devices. */}
       }
