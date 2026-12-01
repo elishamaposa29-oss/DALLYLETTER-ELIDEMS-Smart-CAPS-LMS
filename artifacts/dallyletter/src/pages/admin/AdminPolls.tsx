@@ -91,7 +91,7 @@ export default function AdminPolls() {
       toast({ title: "Poll created and published!" });
       setCreateOpen(false);
       setNewPoll({ title: "", grade: "", subject: "", mode: "practice" });
-      setNewQuestions([{ question: "", imageUrl: "", options: ["", "", "", ""], correct: 0, difficulty: "medium" }]);
+      setNewQuestions([{ question: "", imageUrl: "", options: ["", "", "", ""], correctionNotes: ["", "", "", ""], correct: 0, difficulty: "medium" }]);
       await loadPolls();
     } catch (error) {
       toast({ variant: "destructive", title: "Poll creation failed", description: error instanceof Error ? error.message : "Try again." });
