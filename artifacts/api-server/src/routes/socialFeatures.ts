@@ -145,7 +145,8 @@ router.get("/chat/groups/:groupId/polls", requireAuth, async(req,res)=>{
       Boolean(groupCreator && canModerateUser(actor, groupCreator));
     const canDelete = Number(poll.creatorId) === Number(actor.id) || isGroupOwner || isOwnerRole(actor.role) || managerAuthorized;
     const isPollCreator = Number(poll.creatorId) === Number(actor.id);
-    const safePoll = { ...poll, canDelete, correctOptionId: poll.autoMark && (poll.creatorId === actor.id || hasVoted) ? poll.correctOptionId : null };
+    const [pollCreator] = await db.select({ name: usersTable.name, avatarUrl: usersTable.avatarUrl, role: usersTable.role }).from(usersTable).where(eq(usersTable.id, poll.creatorId));
+    const safePoll = { ...poll, canDelete, creatorName: pollCreator?.name ?? "Group member", creatorAvatarUrl: pollCreator?.avatarUrl ?? null, creatorRole: pollCreator?.role ?? "member", correctOptionId: poll.autoMark && (poll.creatorId === actor.id || hasVoted) ? poll.correctOptionId : null };
     const myMark = poll.autoMark && hasVoted && poll.correctOptionId != null ? {
       isCorrect: votes.some(vote => Number(vote.userId) === Number(actor.id) && Number(vote.optionId) === Number(poll.correctOptionId)), 
       correctLabel: options.find(option => option.id === poll.correctOptionId)?.label ?? null,
