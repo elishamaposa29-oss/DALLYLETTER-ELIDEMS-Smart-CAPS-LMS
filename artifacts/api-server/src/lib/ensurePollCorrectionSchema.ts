@@ -6,8 +6,6 @@ import { pool } from "@workspace/db";
  * a learner has submitted an auto-marked answer (or to the poll creator).
  */
 export async function ensurePollCorrectionSchema(): Promise<void> {
-  await pool.query(`
-    ALTER TABLE chat_poll_options
-    ADD COLUMN IF NOT EXISTS correction_note TEXT
-  `);
+  await pool.query(`ALTER TABLE chat_poll_options ADD COLUMN IF NOT EXISTS correction_note TEXT`);
+  await pool.query(`ALTER TABLE poll_options ADD COLUMN IF NOT EXISTS correction_note TEXT`);
 }
