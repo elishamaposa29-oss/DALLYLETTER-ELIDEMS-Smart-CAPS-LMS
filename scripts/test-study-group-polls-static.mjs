@@ -82,7 +82,7 @@ assert.ok(api.includes("const marked = Boolean(current.auto_mark)") && api.inclu
 assert.ok(api.includes("SELECT auto_mark,closed,allow_multiple,correct_option_id FROM chat_polls WHERE id=$1 FOR UPDATE"), "auto-marked submissions must serialize per poll to prevent concurrent repeat attempts");
 assert.ok(api.includes("This auto-marked poll accepts only one answer from each learner."), "auto-marked polls must reject repeat submissions server-side");
 assert.ok(api.includes("if(!current.auto_mark) await client.query"), "ordinary polls must preserve their existing editable vote behavior");
-assert.ok(panel.includes("oneShotAutoMarkLocked") && panel.includes("Created by you"), "web poll cards must lock answered auto-marked polls and distinguish the current user's polls");
+assert.ok(panel.includes("oneShotAutoMarkLocked") && panel.includes("★ YOUR POLL") && panel.includes("GROUP MEMBER’S POLL"), "web poll cards must clearly distinguish poll ownership");
 
 assert.ok(profileLink.includes('href={"/profile/" + Number(userId)}') && profileLink.includes("<img src={image}"), "leaderboard avatars must display actual profile images and remain clickable profile links");
 
@@ -109,4 +109,9 @@ assert.ok(ownerCommandCenter.includes("/owner/command-center/retention/preview")
 assert.ok(academicRecords.includes('managerHasPermission(actor,"reports.view")') && academicRecords.includes('managerHasPermission(actor,"transfers.view")'), "report and transfer deletion must enforce existing manager permissions");
 assert.ok(academicRecords.includes('"academic_report.deleted"') && academicRecords.includes('"transfer_letter.deleted"'), "report and transfer deletion must write audit events");
 
+assert.ok(panel.includes("Optional correction note for each answer") && panel.includes("Correction note"), "web poll creation must support optional per-answer correction notes");
+assert.ok(panel.includes("Selected answers") && panel.includes("entry.answers.map"), "web leaderboard must display selected answers below each ranked learner");
+assert.ok(mobilePanel.includes("Optional correction note for each answer") && mobilePanel.includes("Show correction note"), "mobile poll creation and results must support optional correction notes");
+assert.ok(mobilePanel.includes("SELECTED ANSWERS") && mobilePanel.includes("entry.answers.map"), "mobile leaderboard must display selected answers below each ranked learner");
+assert.ok(api.includes("mayReadCorrectionNotes") && api.includes("correctionNote:autoMark") && api.includes("correctionNote: valid.find"), "API must persist notes and restrict their visibility until a learner has submitted an answer");
 console.log("STUDY_GROUP_POLLS_STATIC: PASS (polls, one-shot auto-marking, bulk poll clearing, compact individual deletion, owner actions, normalized authorization, profile links, privacy, haptics, AI diagnostics)");
