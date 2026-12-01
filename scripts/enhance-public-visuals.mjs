@@ -309,6 +309,8 @@ html{scroll-padding-top:88px}
 .eyebrow,.dl-kicker,.dl-role-tag,.dl-phone-brand,.dl-founder-credit{
  color:#b8860b;
 }
+/* Keep small gold section labels readable on pale surfaces. */
+.dl-section-head .dl-kicker{color:#805900}
 .hero .eyebrow,.hero .dl-founder-credit,.hero .eyebrow *{color:#ffe58a}
 .dl-progress i,.dl-role-block.gold,.dl-side-line.active{
  background:linear-gradient(90deg,#8f650b 0%,#d4af37 28%,#fff0a0 48%,#b8860b 70%,#f7df78 100%);
