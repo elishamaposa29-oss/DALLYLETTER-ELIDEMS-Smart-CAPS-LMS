@@ -130,8 +130,8 @@ router.get("/polls/:id", requireAuth, requireManagerPermissionIfManager("polls.m
     const options = await db.select().from(pollOptionsTable).where(eq(pollOptionsTable.questionId, q.id));
     const user = req.currentUser!;
     // Hide isCorrect from students unless poll is closed
-    const safeOptions = (user.role === "student" && poll.status !== "closed")
-      ? options.map(o => ({ ...o, isCorrect: undefined }))
+    const safeOptions = user.role === "student"
+      ? options.map(o => ({ ...o, isCorrect: undefined, correctionNote: undefined }))
       : options;
     return { ...q, options: safeOptions };
   }));
@@ -267,9 +267,30 @@ router.get("/polls/:id/my-results", requireAuth, async (req, res): Promise<void>
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const [poll] = await db.select({ id: pollsTable.id, title: pollsTable.title }).from(pollsTable).where(eq(pollsTable.id, id));
   if (!poll) { res.status(404).json({ error: "Poll not found" }); return; }
-  const [submission] = await db.select({ score: pollSubmissionsTable.score, totalQuestions: pollSubmissionsTable.totalQuestions, completedAt: pollSubmissionsTable.completedAt }).from(pollSubmissionsTable).where(and(eq(pollSubmissionsTable.pollId, id), eq(pollSubmissionsTable.studentId, req.currentUser!.id)));
-  if (!submission) { res.json({ poll, submitted: false, score: 0, totalQuestions: 0, percentage: 0 }); return; }
-  res.json({ poll, submitted: true, ...submission, percentage: submission.totalQuestions ? Math.round((submission.score / submission.totalQuestions) * 100) : 0 });
+  const [submission] = await db.select({ id: pollSubmissionsTable.id, score: pollSubmissionsTable.score, totalQuestions: pollSubmissionsTable.totalQuestions, completedAt: pollSubmissionsTable.completedAt, answers: pollSubmissionsTable.answers }).from(pollSubmissionsTable).where(and(eq(pollSubmissionsTable.pollId, id), eq(pollSubmissionsTable.studentId, req.currentUser!.id))).orderBy(desc(pollSubmissionsTable.completedAt));
+  if (!submission) { res.json({ poll, submitted: false, score: 0, totalQuestions: 0, percentage: 0, feedback: [] }); return; }
+  let savedAnswers: { questionId: number; optionId: number; isCorrect: boolean }[] = [];
+  try {
+    const parsed = JSON.parse(submission.answers || "{}");
+    savedAnswers = Array.isArray(parsed?.answers) ? parsed.answers : [];
+  } catch { savedAnswers = []; }
+  const questions = await db.select().from(pollQuestionsTable).where(eq(pollQuestionsTable.pollId, id)).orderBy(pollQuestionsTable.orderIndex);
+  const feedback = await Promise.all(questions.map(async question => {
+    const options = await db.select().from(pollOptionsTable).where(eq(pollOptionsTable.questionId, question.id));
+    const submitted = savedAnswers.find(answer => Number(answer.questionId) === Number(question.id));
+    const selected = options.find(option => Number(option.id) === Number(submitted?.optionId));
+    const correct = options.find(option => option.isCorrect);
+    return {
+      questionId: question.id,
+      question: question.question,
+      explanation: question.explanation,
+      correctText: correct?.text ?? null,
+      submittedOptionId: selected?.id ?? null,
+      isCorrect: Boolean(submitted?.isCorrect),
+      correctionNote: selected?.correctionNote ?? null,
+    };
+  }));
+  res.json({ poll, submitted: true, ...submission, percentage: submission.totalQuestions ? Math.round((submission.score / submission.totalQuestions) * 100) : 0, feedback });
 });
 
 // GET /polls/:id/results — leaderboard + analytics
