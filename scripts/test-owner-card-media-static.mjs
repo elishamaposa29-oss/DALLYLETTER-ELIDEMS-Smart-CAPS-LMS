@@ -15,6 +15,7 @@ assert.match(route,/router\.get\("\/landing-card-media\/manage",\s*requireAuth,\
 assert.match(route,/CREATE TABLE IF NOT EXISTS landing_card_media/,"card media metadata must persist in PostgreSQL");
 assert.match(route,/MAX_IMAGE_BYTES = 10 \* 1024 \* 1024/,"uploads must have a bounded 10 MiB size");
 assert.match(route,/image\/jpeg.*image\/png.*image\/webp/,"only supported image formats are accepted");
+assert.match(route,/hasValidImageSignature/,"uploaded image bytes must match their declared image format");
 assert.match(route,/parsed\.protocol !== "https:"/,"links must reject non-HTTPS schemes");
 assert.match(route,/persistUploadedMedia/,"images must use the existing durable media provider/fallback");
 assert.match(route,/streamStoredMedia/,"public images must be served through stored-media handling");
