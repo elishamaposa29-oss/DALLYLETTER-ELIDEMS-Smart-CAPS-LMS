@@ -95,6 +95,12 @@ router.get("/landing-card-media/:storageKey", async (req, res): Promise<void> =>
     res.status(400).json({ error: "Invalid image key." });
     return;
   }
+  await ensureSchema();
+  const published = await pool.query("SELECT 1 FROM landing_card_media WHERE image_url = $1 LIMIT 1", [`/api/landing-card-media/${storageKey}`]);
+  if (!published.rows.length) {
+    res.status(404).json({ error: "Image not found." });
+    return;
+  }
   const stored = await streamStoredMedia(storageKey, typeof req.headers.range === "string" ? req.headers.range : undefined);
   if (!stored) {
     res.status(404).json({ error: "Image not found." });
