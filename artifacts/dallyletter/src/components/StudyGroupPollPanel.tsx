@@ -26,7 +26,8 @@ export function StudyGroupPollCard({ item, onVoted, canDelete = false }: { item:
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [leaderboard, setLeaderboard] = useState<PollLeaderboardEntry[]>([]);
-  const [leaderboardError, setLeaderboardError] = useState<string | null>(null);\n  const [visibleCorrectionNoteId, setVisibleCorrectionNoteId] = useState<number | null>(null);
+  const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
+  const [visibleCorrectionNoteId, setVisibleCorrectionNoteId] = useState<number | null>(null);
   const { toast } = useToast();
   const remove = async () => {
     if (!canDelete || !window.confirm("Permanently delete this poll and its votes?")) return;
@@ -106,7 +107,8 @@ export function StudyGroupPollPanel({ groupId, allowPolls = true, inline = false
   const [optionsText, setOptionsText] = useState("Yes\nNo");
   const [error, setError] = useState<string | null>(null);
   const [autoMark, setAutoMark] = useState(false);
-  const [correctOptionIndex, setCorrectOptionIndex] = useState(0);\n  const [correctionNotes, setCorrectionNotes] = useState<string[]>([]);
+  const [correctOptionIndex, setCorrectOptionIndex] = useState(0);
+  const [correctionNotes, setCorrectionNotes] = useState<string[]>([]);
   const pollsEnabled=allowPolls;
 
   const load = useCallback(async () => {
