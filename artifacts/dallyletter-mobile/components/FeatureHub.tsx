@@ -390,7 +390,7 @@ export default function FeatureHub() {
 
   useEffect(() => {
     if (section !== "polls" || !isStudent || !selected || !detail || !user?.id || !pollDraftReady) return;
-    const packedAnswers = (detail.questions || []).map((q: any) => ({ questionId: q.id, selectedOptionId: answers[String(q.id)] })).filter((answer: any) => answer.selectedOptionId);
+    const packedAnswers = (detail.questions || []).map((q: any) => ({ questionId: q.id, optionId: answers[String(q.id)] })).filter((answer: any) => answer.selectedOptionId);
     const key = `dallyletter_poll_draft_${user.id}_${selected.id}`;
     void AsyncStorage.setItem(key, JSON.stringify({ item: selected, detail, answers: packedAnswers, resultPrivacy: pollPrivacy, savedAt: Date.now() })).catch(() => undefined);
   }, [section, isStudent, selected?.id, detail?.poll?.id, answers, pollPrivacy, user?.id, pollDraftReady]);
