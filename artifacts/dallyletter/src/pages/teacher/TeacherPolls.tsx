@@ -192,9 +192,12 @@ export default function TeacherPolls() {
                     <Input placeholder="Enter question" value={q.question} onChange={e => setNewQuestions(qs => qs.map((x, i) => i === qi ? { ...x, question: e.target.value } : x))} /><div className="flex items-center gap-2"><label className="cursor-pointer rounded-md border px-3 py-2 text-xs"><input type="file" accept="image/*" className="sr-only" onChange={e=>{const f=e.target.files?.[0];if(f)void uploadQuestionImage(qi,f).catch(err=>toast({variant:"destructive",title:"Image upload failed",description:err instanceof Error?err.message:"Try again."}));e.currentTarget.value=""}} />{q.imageUrl?"Replace image":"Add question image"}</label>{q.imageUrl && (q.imageUrl.startsWith("/api/")?<AuthenticatedMedia url={q.imageUrl} type="image" title={q.question}/>:<img src={q.imageUrl} alt={q.question} className="max-h-40 rounded object-contain"/>)}</div>
                     <div className="space-y-1">
                       {q.options.map((opt, oi) => (
-                        <div key={oi} className="flex gap-2 items-center">
-                          <input type="radio" name={`c-${qi}`} checked={q.correct === oi} onChange={() => setNewQuestions(qs => qs.map((x, i) => i === qi ? { ...x, correct: oi } : x))} className="accent-emerald-600" />
-                          <Input placeholder={`Option ${String.fromCharCode(65 + oi)}`} value={opt} className="text-sm h-8" onChange={e => setNewQuestions(qs => qs.map((x, i) => i === qi ? { ...x, options: x.options.map((o, j) => j === oi ? e.target.value : o) } : x))} />
+                        <div key={oi} className="rounded-lg border bg-background/70 p-2 space-y-2">
+                          <div className="flex gap-2 items-center">
+                            <input type="radio" name={`c-${qi}`} checked={q.correct === oi} onChange={() => setNewQuestions(qs => qs.map((x, i) => i === qi ? { ...x, correct: oi } : x))} className="accent-emerald-600" />
+                            <Input placeholder={`Option ${String.fromCharCode(65 + oi)}`} value={opt} className="text-sm h-8" onChange={e => setNewQuestions(qs => qs.map((x, i) => i === qi ? { ...x, options: x.options.map((o, j) => j === oi ? e.target.value : o) } : x))} />
+                          </div>
+                          <Textarea rows={2} value={q.correctionNotes?.[oi] ?? ""} onChange={e => setNewQuestions(qs => qs.map((x,i) => i===qi ? {...x,correctionNotes:(x.correctionNotes ?? ["","","",""]).map((note,j)=>j===oi?e.target.value:note)} : x))} placeholder={q.correct===oi?"Optional note for a correct answer":"Optional correction note for this answer"} className="min-h-[56px] resize-y text-xs" />
                         </div>
                       ))}
                     </div>
