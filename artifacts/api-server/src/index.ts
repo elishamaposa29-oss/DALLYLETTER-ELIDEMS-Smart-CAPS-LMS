@@ -8,6 +8,8 @@ import { ensureProfileHubSchema } from "./lib/ensureProfileHubSchema";
 import { ensureManagerPermissionSchema } from "./lib/ensureManagerPermissionSchema";
 import { startEmailNotificationDispatcher } from "./lib/email-notification-queue";
 import { startDailyAttendanceLifecycle } from "./lib/daily-attendance-lifecycle";
+import { startRetentionCleanupScheduler } from "./lib/retention-cleanup";
+import { ensurePollCorrectionSchema } from "./lib/ensurePollCorrectionSchema";
 
 const rawPort = process.env["PORT"] ?? process.env["API_PORT"] ?? "4000";
 
@@ -27,11 +29,13 @@ async function startServer(): Promise<void> {
     // Manager authorization queries these tables on every protected request.
     // Empty grant tables are default-deny; schema creation grants no authority.
     await ensureManagerPermissionSchema();
+    await ensurePollCorrectionSchema();
     startEmailNotificationDispatcher();
     logger.info("Connect/social and manager-permission schemas verified");
     startPushDispatcher();
     startTeacherCvExpiryScheduler();
     startDailyAttendanceLifecycle();
+    await startRetentionCleanupScheduler();
   } catch (error) {
     logger.error({ err: error }, "Database schema verification failed; refusing to serve traffic");
     process.exit(1);

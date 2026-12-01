@@ -59,6 +59,7 @@ export const chatPollOptionsTable = pgTable("chat_poll_options", {
   id: serial("id").primaryKey(),
   pollId: integer("poll_id").notNull().references(() => chatPollsTable.id),
   label: text("label").notNull(),
+  correctionNote: text("correction_note"),
 });
 
 export const chatPollVotesTable = pgTable("chat_poll_votes", {

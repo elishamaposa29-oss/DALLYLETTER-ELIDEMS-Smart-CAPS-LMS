@@ -45,7 +45,7 @@ router.post("/polls", requireAuth, requireManagerPermissionIfManager("polls.mana
   const { title, topic, type = "manual", grade, subject, mode = "practice", timerSeconds, questions } = req.body as {
     title: string; topic?: string; type?: string; grade?: string; subject?: string;
     mode?: string; timerSeconds?: number;
-    questions?: { question: string; difficulty?: string; explanation?: string; imageUrl?: string; options: { text: string; isCorrect: boolean }[] }[];
+    questions?: { question: string; difficulty?: string; explanation?: string; imageUrl?: string; options: { text: string; isCorrect: boolean; correctionNote?: string }[] }[];
   };
   if (typeof title !== "string" || !title.trim()) { res.status(400).json({ error: "title required" }); return; }
   if (!Array.isArray(questions) || questions.length === 0) { res.status(400).json({ error: "At least one question is required" }); return; }
@@ -61,7 +61,7 @@ router.post("/polls", requireAuth, requireManagerPermissionIfManager("polls.mana
       const q = questions[i];
       const [pq] = await db.insert(pollQuestionsTable).values({ pollId: poll.id, question: q.question.trim(), difficulty: q.difficulty ?? "medium", explanation: q.explanation, imageUrl: typeof q.imageUrl === "string" ? q.imageUrl.trim().slice(0, 2000) || null : null, orderIndex: i }).returning();
       for (const opt of q.options) {
-        await db.insert(pollOptionsTable).values({ questionId: pq.id, text: opt.text, isCorrect: opt.isCorrect });
+        await db.insert(pollOptionsTable).values({ questionId: pq.id, text: opt.text, isCorrect: opt.isCorrect, correctionNote: typeof opt.correctionNote === "string" ? opt.correctionNote.trim().slice(0, 2000) || null : null });
       }
     }
   }
@@ -130,8 +130,8 @@ router.get("/polls/:id", requireAuth, requireManagerPermissionIfManager("polls.m
     const options = await db.select().from(pollOptionsTable).where(eq(pollOptionsTable.questionId, q.id));
     const user = req.currentUser!;
     // Hide isCorrect from students unless poll is closed
-    const safeOptions = (user.role === "student" && poll.status !== "closed")
-      ? options.map(o => ({ ...o, isCorrect: undefined }))
+    const safeOptions = user.role === "student"
+      ? options.map(o => ({ ...o, isCorrect: undefined, correctionNote: undefined }))
       : options;
     return { ...q, options: safeOptions };
   }));
@@ -195,7 +195,7 @@ router.post("/polls/:id/check-answer", requireAuth, async (req, res): Promise<vo
   if (!selected) { res.status(400).json({ error: "Option does not belong to this question" }); return; }
   const options = await db.select().from(pollOptionsTable).where(eq(pollOptionsTable.questionId, questionId));
   const correct = options.find(option => option.isCorrect);
-  res.json({ isCorrect: selected.isCorrect, explanation: question.explanation, correctText: selected.isCorrect ? undefined : correct?.text });
+  res.json({ isCorrect: selected.isCorrect, explanation: question.explanation, correctText: selected.isCorrect ? undefined : correct?.text, correctionNote: selected.correctionNote ?? null });
 });
 
 // POST /polls/:id/submit — student submits answers
@@ -253,7 +253,8 @@ router.post("/polls/:id/submit", requireAuth, async (req, res): Promise<void> =>
     const options = await db.select().from(pollOptionsTable).where(eq(pollOptionsTable.questionId, q.id));
     const correct = options.find(o => o.isCorrect);
     const submitted = detailedAnswers.find(a => a.questionId === q.id);
-    return { questionId: q.id, question: q.question, explanation: q.explanation, correctOptionId: correct?.id, correctText: correct?.text, submittedOptionId: submitted?.optionId, isCorrect: submitted?.isCorrect ?? false };
+    const selected = options.find(option => option.id === submitted?.optionId);
+    return { questionId: q.id, question: q.question, explanation: q.explanation, correctOptionId: correct?.id, correctText: correct?.text, submittedOptionId: submitted?.optionId, isCorrect: submitted?.isCorrect ?? false, correctionNote: selected?.correctionNote ?? null };
   }));
 
   res.json({ submission, score, totalQuestions: questions.length, percentage: questions.length > 0 ? Math.round((score / questions.length) * 100) : 0, feedback });
@@ -266,9 +267,30 @@ router.get("/polls/:id/my-results", requireAuth, async (req, res): Promise<void>
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const [poll] = await db.select({ id: pollsTable.id, title: pollsTable.title }).from(pollsTable).where(eq(pollsTable.id, id));
   if (!poll) { res.status(404).json({ error: "Poll not found" }); return; }
-  const [submission] = await db.select({ score: pollSubmissionsTable.score, totalQuestions: pollSubmissionsTable.totalQuestions, completedAt: pollSubmissionsTable.completedAt }).from(pollSubmissionsTable).where(and(eq(pollSubmissionsTable.pollId, id), eq(pollSubmissionsTable.studentId, req.currentUser!.id)));
-  if (!submission) { res.json({ poll, submitted: false, score: 0, totalQuestions: 0, percentage: 0 }); return; }
-  res.json({ poll, submitted: true, ...submission, percentage: submission.totalQuestions ? Math.round((submission.score / submission.totalQuestions) * 100) : 0 });
+  const [submission] = await db.select({ id: pollSubmissionsTable.id, score: pollSubmissionsTable.score, totalQuestions: pollSubmissionsTable.totalQuestions, completedAt: pollSubmissionsTable.completedAt, answers: pollSubmissionsTable.answers }).from(pollSubmissionsTable).where(and(eq(pollSubmissionsTable.pollId, id), eq(pollSubmissionsTable.studentId, req.currentUser!.id))).orderBy(desc(pollSubmissionsTable.completedAt));
+  if (!submission) { res.json({ poll, submitted: false, score: 0, totalQuestions: 0, percentage: 0, feedback: [] }); return; }
+  let savedAnswers: { questionId: number; optionId: number; isCorrect: boolean }[] = [];
+  try {
+    const parsed = JSON.parse(submission.answers || "{}");
+    savedAnswers = Array.isArray(parsed?.answers) ? parsed.answers : [];
+  } catch { savedAnswers = []; }
+  const questions = await db.select().from(pollQuestionsTable).where(eq(pollQuestionsTable.pollId, id)).orderBy(pollQuestionsTable.orderIndex);
+  const feedback = await Promise.all(questions.map(async question => {
+    const options = await db.select().from(pollOptionsTable).where(eq(pollOptionsTable.questionId, question.id));
+    const submitted = savedAnswers.find(answer => Number(answer.questionId) === Number(question.id));
+    const selected = options.find(option => Number(option.id) === Number(submitted?.optionId));
+    const correct = options.find(option => option.isCorrect);
+    return {
+      questionId: question.id,
+      question: question.question,
+      explanation: question.explanation,
+      correctText: correct?.text ?? null,
+      submittedOptionId: selected?.id ?? null,
+      isCorrect: Boolean(submitted?.isCorrect),
+      correctionNote: selected?.correctionNote ?? null,
+    };
+  }));
+  res.json({ poll, submitted: true, ...submission, percentage: submission.totalQuestions ? Math.round((submission.score / submission.totalQuestions) * 100) : 0, feedback });
 });
 
 // GET /polls/:id/results — leaderboard + analytics
