@@ -137,6 +137,19 @@ test("unsynced drafts and learner work survive beyond the 90-day lesson-cache wi
   assert.equal(rows.some(row => row.id === "event-long-lived"), true);
 });
 
+test("Android lesson cache is available at 59 and exactly 60 days, then expires after 60 days", async () => {
+  const storage = new MemoryStorage();
+  const now = 1_800_000_000_000;
+  const day = 24 * 60 * 60 * 1000;
+  storage.values.set("dallyletter_offline_learning_v1_user_11", JSON.stringify([
+    { id: "lesson-59", userId: 11, kind: "lesson", value: "59 days", createdAt: now - 59 * day, updatedAt: now - 59 * day, expiresAt: now + day, bytes: 8 },
+    { id: "lesson-60", userId: 11, kind: "lesson", value: "60 days", createdAt: now - 60 * day, updatedAt: now - 60 * day, expiresAt: now, bytes: 8 },
+    { id: "lesson-60-plus", userId: 11, kind: "lesson", value: "expired", createdAt: now - 60 * day - 1, updatedAt: now - 60 * day - 1, expiresAt: now - 1, bytes: 8 },
+  ]));
+  const rows = await listOfflineLearningRecords(storage, 11, { now });
+  assert.deepEqual(rows.map(row => row.id), ["lesson-59", "lesson-60"]);
+});
+
 test("retention pruning removes expired cached lessons deterministically", async () => {
   const storage = new MemoryStorage();
   const now = 1_800_000_000_000;
