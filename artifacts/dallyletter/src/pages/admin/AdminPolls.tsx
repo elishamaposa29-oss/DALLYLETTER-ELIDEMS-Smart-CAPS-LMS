@@ -33,7 +33,7 @@ export default function AdminPolls() {
   const [pollDetail, setPollDetail] = useState<PollWithQuestions | null>(null);
 
   const [newPoll, setNewPoll] = useState({ title: "", grade: "", subject: "", mode: "practice" });
-  const [newQuestions, setNewQuestions] = useState([{ question: "", imageUrl: "", options: ["", "", "", ""], correct: 0, difficulty: "medium" }]);
+  const [newQuestions, setNewQuestions] = useState([{ question: "", imageUrl: "", options: ["", "", "", ""], correctionNotes: ["", "", "", ""], correct: 0, difficulty: "medium" }]);
   const [aiTopic, setAiTopic] = useState({ topic: "", grade: "", subject: "", count: "5" });
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiGenerated, setAiGenerated] = useState<{ title: string; questions: { question: string; difficulty: string; options: { text: string; isCorrect: boolean }[]; explanation: string }[] } | null>(null);
@@ -74,7 +74,7 @@ export default function AdminPolls() {
       const questions = validQuestions.map(q => ({
         question: q.question.trim(), difficulty: q.difficulty,
         imageUrl: q.imageUrl || undefined,
-        options: q.options.filter(Boolean).map((o, i) => ({ text: o, isCorrect: i === q.correct }))
+        options: q.options.map((o, i) => ({ text: o, isCorrect: i === q.correct, correctionNote: q.correctionNotes?.[i]?.trim() || undefined })).filter(option => option.text.trim())
       }));
       const r = await fetch(getApiUrl("/api/polls"), {
         method: "POST",
@@ -272,7 +272,7 @@ export default function AdminPolls() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <Label>Questions</Label>
-                  <Button type="button" variant="outline" size="sm" onClick={() => setNewQuestions(q => [...q, { question: "", imageUrl: "", options: ["","","",""], correct: 0, difficulty: "medium" }])}>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setNewQuestions(q => [...q, { question: "", imageUrl: "", options: ["","","",""], correctionNotes: ["","","",""], correct: 0, difficulty: "medium" }])}>
                     <Plus className="h-3.5 w-3.5 mr-1" />Add Question
                   </Button>
                 </div>
