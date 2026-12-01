@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { unlink } from "node:fs/promises";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import multer from "multer";
 import { pool } from "@workspace/db";
@@ -49,6 +50,7 @@ function parseImageUpload(req: Request, res: Response, next: NextFunction): void
       res.status(400).json({ error: error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE" ? "Choose an image smaller than 10 MB." : "Only JPG, PNG or WebP images are accepted." });
       return;
     }
+    if (req.file?.path) res.on("close", () => { void unlink(req.file!.path).catch(() => undefined); });
     next();
   });
 }
