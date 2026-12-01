@@ -131,4 +131,5 @@ assert.ok(mobileFeatureHub.includes("pollCorrectionNotes") && mobileFeatureHub.i
 assert.ok(teacherPolls.includes("o.correctionNote ?? \"\"") && adminPolls.includes("o.correctionNote ?? \"\""), "AI-generated quiz answers must remain editable so creators can add optional correction notes before publishing");
 assert.ok(mobileFeatureHub.includes("optionId: answers[String(q.id)]"), "mobile poll submissions must use the server API optionId contract");
 assert.ok(mobileFeatureHub.includes("section !== \"polls\" && q.type === \"poll\""), "mobile quiz options must not be confused with exercise multiple-choice answers");
-\nconsole.log("STUDY_GROUP_POLLS_STATIC: PASS (polls, one-shot auto-marking, bulk poll clearing, compact individual deletion, owner actions, normalized authorization, profile links, privacy, haptics, AI diagnostics)");
+
+console.log("STUDY_GROUP_POLLS_STATIC: PASS (polls, one-shot auto-marking, bulk poll clearing, compact individual deletion, owner actions, normalized authorization, profile links, privacy, haptics, AI diagnostics)");
