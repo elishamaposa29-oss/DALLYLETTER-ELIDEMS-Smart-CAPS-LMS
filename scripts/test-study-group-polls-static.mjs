@@ -113,5 +113,5 @@ assert.ok(panel.includes("Optional correction note for each answer") && panel.in
 assert.ok(panel.includes("Selected answers") && panel.includes("entry.answers.map"), "web leaderboard must display selected answers below each ranked learner");
 assert.ok(mobilePanel.includes("Optional correction note for each answer") && mobilePanel.includes("Show correction note"), "mobile poll creation and results must support optional correction notes");
 assert.ok(mobilePanel.includes("SELECTED ANSWERS") && mobilePanel.includes("entry.answers.map"), "mobile leaderboard must display selected answers below each ranked learner");
-assert.ok(api.includes("mayReadCorrectionNotes") && api.includes("correctionNote:autoMark") && api.includes("correctionNote: valid.find"), "API must persist notes and restrict their visibility until a learner has submitted an answer");
+assert.ok(api.includes("isPollCreator") && api.includes("correctionNote:autoMark") && api.includes("correctionNote: valid.find"), "API must persist notes and restrict their visibility until a learner has submitted an answer");
 console.log("STUDY_GROUP_POLLS_STATIC: PASS (polls, one-shot auto-marking, bulk poll clearing, compact individual deletion, owner actions, normalized authorization, profile links, privacy, haptics, AI diagnostics)");
