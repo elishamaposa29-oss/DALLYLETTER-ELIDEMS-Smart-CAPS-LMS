@@ -39,7 +39,7 @@ const imageUpload = multer({
   limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
   fileFilter: (_req, file, callback) => {
     const mime = file.mimetype.split(";", 1)[0].trim().toLowerCase();
-    callback(null, IMAGE_TYPES.has(mime));
+    callback(IMAGE_TYPES.has(mime) ? null : new Error("Only JPG, PNG or WebP images are accepted."), IMAGE_TYPES.has(mime));
   },
 });
 
@@ -57,13 +57,13 @@ function validCardKey(value: string): boolean {
   return CARD_KEY_PATTERN.test(value);
 }
 
-function normalizeLink(value: unknown): string | null | undefined {
+function normalizeLink(value: unknown): string | null | undefined | false {
   if (value === undefined) return undefined;
   if (value === null || value === "") return null;
-  if (typeof value !== "string" || value.length > 2048) return undefined;
+  if (typeof value !== "string" || value.length > 2048) return false;
   try {
     const parsed = new URL(value.trim());
-    if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) return undefined;
+    if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) return false;
     return parsed.toString();
   } catch {
     return undefined;
