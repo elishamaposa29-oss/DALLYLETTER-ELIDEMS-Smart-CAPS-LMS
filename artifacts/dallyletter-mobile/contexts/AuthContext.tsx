@@ -79,12 +79,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             cacheEpoch = newAuthCacheEpoch();
             await AsyncStorage.setItem(AUTH_CACHE_EPOCH_KEY, cacheEpoch);
           }
-          // Revalidate cached credentials on every cold start so expired/revoked
-          // sessions cannot restore a stale account into the app.
+          // Preserve the last successful verification marker during a temporary
+          // network outage. Only the allowlisted learner-content cache may hydrate
+          // from that prior verified session; a server 401/403 clears it below.
+          const verifiedEpoch = await AsyncStorage.getItem(AUTH_CACHE_VERIFIED_KEY);
           try {
-            // Do not hydrate private/offline API data until this exact session
-            // has been revalidated by the server on this app launch.
-            await AsyncStorage.removeItem(AUTH_CACHE_VERIFIED_KEY);
             const response = await fetch(getApiUrl("/api/auth/me"), { headers: { Authorization: "Bearer " + storedToken } });
             if (response.ok) {
               const currentUser = await response.json();
@@ -123,11 +122,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             } else {
               setToken(storedToken);
               setUser(JSON.parse(storedUser));
+              if (verifiedEpoch === cacheEpoch) DeviceEventEmitter.emit("dallyletter-auth-changed");
             }
           } catch {
-            // Keep cached state during a temporary network outage; next API call revalidates it.
+            // Keep cached state during a temporary network outage. Previously verified,
+            // account-scoped learning content remains available; protected writes still
+            // require the API to accept the current token.
             setToken(storedToken);
             setUser(JSON.parse(storedUser));
+            if (verifiedEpoch === cacheEpoch) DeviceEventEmitter.emit("dallyletter-auth-changed");
           }
         }
       } catch (_) {

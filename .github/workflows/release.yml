@@ -57,13 +57,16 @@ jobs:
       - name: Provision CI database schema
         run: pnpm --filter @workspace/db push
 
+      - name: Verify cloud storage quota with real PostgreSQL
+        run: pnpm --dir artifacts/api-server run test:cloud-storage-postgres
+
       - name: Verify health endpoint is available
         run: |
           node - <<'NODE'
           const http = require('http');
           const { spawn } = require('child_process');
 
-          const server = spawn('pnpm', ['start:api'], { stdio: 'inherit' });
+          const server = spawn('node', ['--enable-source-maps', './dist/index.mjs'], { cwd: 'artifacts/api-server', stdio: 'inherit' });
 
           const deadline = Date.now() + 30000;
           const check = () => {

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Share, Text, TouchableOpacity, View } from "react-native";
 import { useAuth } from "@/contexts/AuthContext";
 import { getApiMediaAuthHeaders, requiresApiMediaAuth } from "@/components/media-auth";
+import { planOfflineMediaEvictions } from "@/components/OfflineLearningStoreCore";
 import { useColors } from "@/hooks/useColors";
 
 type SavedMedia = Record<string, { localUri: string; fileName: string; downloadedAt: string; bytes?: number }>;
@@ -13,7 +14,50 @@ type OfflineUsage = {items:number;bytes:number;maxItems:number;maxBytes:number};
 const keyFor = (userId: number) => "dallyletter_offline_media_v1_user_" + userId;
 const MAX_OFFLINE_MEDIA_BYTES = 512 * 1024 * 1024;
 const MAX_OFFLINE_MEDIA_ITEMS = 250;
+// Match the web's 60-day offline learning-content cache window.
+const OFFLINE_MEDIA_RETENTION_MS = 60 * 24 * 60 * 60 * 1000;
+async function pruneOfflineMedia(userId: number, incomingBytes = 0, preserveUrl?: string): Promise<void> {
+  const key = keyFor(userId);
+  const raw = await AsyncStorage.getItem(key);
+  const saved = raw ? JSON.parse(raw) as SavedMedia : {};
+  const entries: Array<{url:string;record:SavedMedia[string];bytes:number;time:number;evictable:boolean}> = [];
+  for (const [url,record] of Object.entries(saved)) {
+    const info = await FileSystem.getInfoAsync(record.localUri).catch(() => null);
+    if (info && !info.exists) { delete saved[url]; continue; }
+    const time = Date.parse(record.downloadedAt);
+    const bytes = info && "size" in info ? Number(info.size || record.bytes || 0) : Number(record.bytes || 0);
+    if (!info) {
+      entries.push({url,record,bytes,time:Number.isFinite(time)?time:0,evictable:false});
+      continue;
+    }
+    if (!Number.isFinite(time) || Date.now() - time > OFFLINE_MEDIA_RETENTION_MS) {
+      try { await FileSystem.deleteAsync(record.localUri,{idempotent:true}); delete saved[url]; continue; }
+      catch { entries.push({url,record,bytes,time:Number.isFinite(time)?time:0,evictable:false}); continue; }
+    }
+    entries.push({url,record,bytes,time,evictable:true});
+  }
+  const evictions = planOfflineMediaEvictions(
+    entries.map(entry => ({url:entry.url,bytes:entry.bytes,downloadedAt:entry.time,evictable:entry.evictable})),
+    incomingBytes,
+    MAX_OFFLINE_MEDIA_BYTES,
+    MAX_OFFLINE_MEDIA_ITEMS,
+    preserveUrl,
+  );
+  for (const url of evictions) {
+    const entry = entries.find(item => item.url === url);
+    if (!entry) continue;
+    try { await FileSystem.deleteAsync(entry.record.localUri,{idempotent:true}); }
+    catch {
+      await AsyncStorage.setItem(key,JSON.stringify(saved)).catch(()=>undefined);
+      throw new Error("Could not free device storage safely. Existing saved media and learner drafts were preserved.");
+    }
+    delete saved[url];
+  }
+  await AsyncStorage.setItem(key,JSON.stringify(saved));
+}
+
 export async function getOfflineMediaUsage(userId: number): Promise<{items:number;bytes:number;maxItems:number;maxBytes:number}> {
+  await pruneOfflineMedia(userId);
   const raw = await AsyncStorage.getItem(keyFor(userId));
   const saved = raw ? JSON.parse(raw) as SavedMedia : {};
   let bytes = 0;
@@ -45,6 +89,10 @@ async function downloadOfflineMediaRecord(
   if (!FileSystem.documentDirectory) throw new Error("Offline file storage is unavailable on this device.");
   const directory = FileSystem.documentDirectory + "dallyletter-offline/";
   await FileSystem.makeDirectoryAsync(directory, { intermediates: true }).catch(() => undefined);
+  // Reserve space before downloading when the private media endpoint exposes a size.
+  const head = await fetch(resolveMediaUrl(url), { method: "HEAD", headers: getApiMediaAuthHeaders(url, token, getApiUrl("/")) }).catch(() => null);
+  const expectedBytes = Number(head?.headers.get("content-length") || 0);
+  if (head?.ok && Number.isSafeInteger(expectedBytes) && expectedBytes > 0) await pruneOfflineMedia(userId, expectedBytes, url);
   const ext = (url.match(/\.([a-z0-9]{2,5})(?:[?#]|$)/i)?.[1] || (url.match(/[?&]type=([^&]+)/)?.[1] || "").split("/").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "bin";
   const localUri = directory + hash(String(userId) + ":" + url) + "-" + Date.now().toString(36) + "." + ext;
   try {
@@ -68,6 +116,7 @@ async function downloadOfflineMediaRecord(
     const raw = await AsyncStorage.getItem(keyFor(userId));
     const entries = raw ? JSON.parse(raw) as SavedMedia : {};
     const previous = entries[url];
+    await pruneOfflineMedia(userId, bytes, url);
     const current = await getOfflineMediaUsage(userId);
     const previousBytes = Number(previous?.bytes || 0);
     if (!previous && current.items >= MAX_OFFLINE_MEDIA_ITEMS) throw new Error("Offline storage item limit reached (250 files).");
@@ -118,8 +167,18 @@ export async function getOfflineMediaUri(userId: number | undefined, url: string
   try {
     const raw = await AsyncStorage.getItem(keyFor(userId));
     const saved = raw ? JSON.parse(raw) as SavedMedia : {};
-    const localUri = saved[url]?.localUri;
+    const record = saved[url];
+    const localUri = record?.localUri;
     if (!localUri) return null;
+    const savedAt = Date.parse(record.downloadedAt);
+    if (!Number.isFinite(savedAt) || Date.now() - savedAt > OFFLINE_MEDIA_RETENTION_MS) {
+      try {
+        await FileSystem.deleteAsync(localUri,{idempotent:true});
+        delete saved[url];
+        await AsyncStorage.setItem(keyFor(userId), JSON.stringify(saved));
+      } catch { /* Keep the registry entry so undeleted bytes are not falsely counted as freed. */ }
+      return null;
+    }
     const info = await FileSystem.getInfoAsync(localUri);
     if (info.exists) return localUri;
     delete saved[url];

@@ -9,8 +9,11 @@ import { useColors } from "@/hooks/useColors";
 import AuthenticatedMediaPreview from "@/components/AuthenticatedMediaPreview";
 import { saveOfflineMediaForAccount } from "@/components/OfflineMediaDownload";
 import { useAuth } from "@/contexts/AuthContext";
+import { putOfflineLearningRecord } from "@/components/OfflineLearningStore";
+import { OFFLINE_LEARNING_RETENTION_MS as OFFLINE_LEARNING_RETENTION_POLICY_MS } from "@/components/OfflineLearningStoreCore";
 import { useEffect, useState } from "react";
 
+const OFFLINE_LEARNING_RETENTION_MS = OFFLINE_LEARNING_RETENTION_POLICY_MS;
 const LESSON_CACHE_KEY = "dallyletter_cached_lessons_v1";
 const typeIcon: Record<string, any> = { video: "play-circle", image: "image", audio: "headphones", notes: "file-text", mixed: "layers" };
 const typeColor: Record<string, string> = { video: "#8b5cf6", image: "#3b82f6", audio: "#10b981", notes: "#f59e0b", mixed: "#ef4444" };
@@ -140,13 +143,18 @@ export default function StudentLessons() {
     setUnfinishedLessons({});
     setSavedForOffline({});
     if (savedOfflineKey) {
-      void AsyncStorage.getItem(savedOfflineKey).then(raw => {
+      void AsyncStorage.getItem(savedOfflineKey).then(async raw => {
         if (!active || !raw) return;
         try {
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-            setSavedBundles(parsed);
-            setSavedForOffline(Object.fromEntries(Object.entries(parsed).map(([id, value]: [string, any]) => [id, Number(value && typeof value === "object" ? value.savedAt : value || 0)])));
+            const fresh = Object.fromEntries(Object.entries(parsed).filter(([, value]: [string, any]) => {
+              const savedAt = Number(value && typeof value === "object" ? value.savedAt : 0);
+              return Number.isFinite(savedAt) && savedAt > 0 && Date.now() - savedAt <= OFFLINE_LEARNING_RETENTION_MS;
+            }));
+            setSavedBundles(fresh);
+            setSavedForOffline(Object.fromEntries(Object.entries(fresh).map(([id, value]: [string, any]) => [id, Number(value.savedAt)])));
+            if (Object.keys(fresh).length !== Object.keys(parsed).length) await AsyncStorage.setItem(savedOfflineKey, JSON.stringify(fresh)).catch(() => undefined);
           }
         } catch { /* Ignore invalid local bundle index. */ }
       }).catch(() => undefined);
@@ -163,9 +171,12 @@ export default function StudentLessons() {
     setCachedLessons(null);
     setCacheReady(false);
     if (!lessonCacheKey) { setCacheReady(true); return () => { active = false; }; }
-    AsyncStorage.getItem(lessonCacheKey).then(raw => {
-      if (active && raw) {
+    Promise.all([AsyncStorage.getItem(lessonCacheKey), AsyncStorage.getItem(lessonCacheKey + "_saved_at")]).then(async ([raw, savedAtRaw]) => {
+      const savedAt = Number(savedAtRaw || 0);
+      if (active && raw && Number.isFinite(savedAt) && savedAt > 0 && Date.now() - savedAt <= OFFLINE_LEARNING_RETENTION_MS) {
         try { setCachedLessons(JSON.parse(raw)); } catch { /* Ignore corrupt cache and keep network results usable. */ }
+      } else if (active && (raw || savedAtRaw)) {
+        await AsyncStorage.multiRemove([lessonCacheKey, lessonCacheKey + "_saved_at"]).catch(() => undefined);
       }
     }).catch(() => undefined).finally(() => { if (active) setCacheReady(true); });
     if (Platform.OS === "web" && typeof window !== "undefined") {
@@ -184,7 +195,8 @@ export default function StudentLessons() {
     // Preserve the full authorized lesson payload, including available attached activity and teacher feedback metadata.
     const safeSnapshot = lessons.map((lesson: any) => ({ ...lesson }));
     setCachedLessons(safeSnapshot);
-    AsyncStorage.setItem(lessonCacheKey, JSON.stringify(safeSnapshot)).catch(() => undefined);
+    void Promise.all([AsyncStorage.setItem(lessonCacheKey, JSON.stringify(safeSnapshot)), AsyncStorage.setItem(lessonCacheKey + "_saved_at", String(Date.now()))]).catch(() => undefined);
+    if (user?.id) void putOfflineLearningRecord(user.id, "lesson", "lesson-catalog", safeSnapshot).catch(() => undefined);
   }, [lessons, lessonCacheKey]);
 
   const displayedLessons = lessons?.length ? lessons : cachedLessons ?? [];
@@ -237,7 +249,7 @@ export default function StudentLessons() {
         try { const parsed = existingRaw ? JSON.parse(existingRaw) : []; existing = Array.isArray(parsed) ? parsed : []; } catch { existing = []; }
         const merged = new Map<string, any>();
         [...existing, ...incoming].forEach(item => { if (item?.id != null) merged.set(String(item.id), item); });
-        await AsyncStorage.setItem(cacheKey, JSON.stringify([...merged.values()]));
+        await Promise.all([AsyncStorage.setItem(cacheKey, JSON.stringify([...merged.values()])), AsyncStorage.setItem(cacheKey + "_saved_at", String(savedAt))]);
       }
       const activityDetailKey = "dallyletter_saved_learning_items_v1_" + user.id + "_" + user.role;
       const activityDetailRaw = await AsyncStorage.getItem(activityDetailKey).catch(() => null);

@@ -8,11 +8,16 @@ import { getListNotificationsQueryKey, useListNotifications, useMarkNotification
 import { useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system/legacy";
 import * as Linking from "expo-linking";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, AppState, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { enqueueSubmission, listQueuedSubmissions, removeQueuedSubmission, updateQueuedSubmission, type QueuedSubmission } from "@/components/QueuedSubmissionStore";
+import { enqueueSubmission, listQueuedSubmissions, removeQueuedSubmission, updateQueuedSubmission, markQueuedSubmissionNeedsAttention, type QueuedSubmission } from "@/components/QueuedSubmissionStore";
+import { createSubmissionIdempotencyKey, isQueuedSubmissionExpired } from "@/components/QueuedSubmissionStoreCore";
+import { OFFLINE_LEARNING_RETENTION_MS as OFFLINE_LEARNING_RETENTION_POLICY_MS } from "@/components/OfflineLearningStoreCore";
+import { listOfflineLearningRecords, putOfflineLearningRecord, removeOfflineLearningRecord } from "@/components/OfflineLearningStore";
+import { uploadFileResumably } from "@/components/ResumableUpload";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
@@ -22,8 +27,9 @@ import VoiceMessageComposer, { type VoiceRecordingFile } from "@/components/Voic
 import AuthenticatedAudioMessage from "@/components/AuthenticatedAudioMessage";
 import NativePushControls from "@/components/NativePushControls";
 import BreakElidemsShortcut from "@/components/BreakElidemsShortcut";
+import CloudStorageManager from "@/components/CloudStorageManager";
 
-type Section = "assignments" | "exercises" | "polls" | "notifications" | "groups" | "messages" | "payments" | "achievements" | "prefect" | "reports" | "audit";
+type Section = "cloud" | "assignments" | "exercises" | "polls" | "notifications" | "groups" | "messages" | "payments" | "achievements" | "prefect" | "reports" | "audit";
 type Row = Record<string, any> & { id: number; title?: string; name?: string };
 
 function stableValue(value: any): string {
@@ -54,6 +60,7 @@ function queuedExerciseAlreadyAccepted(current: any, item: QueuedSubmission): bo
 }
 
 const sections: { id: Section; title: string; subtitle: string; icon: string }[] = [
+  { id: "cloud", title: "Cloud storage", subtitle: "Your private 10 GB learning file space", icon: "cloud" },
   { id: "assignments", title: "Assignments", subtitle: "Due dates, submissions and feedback", icon: "clipboard" },
   { id: "exercises", title: "Exercises", subtitle: "Practice, submit answers and review results", icon: "edit-3" },
   { id: "polls", title: "Polls & quizzes", subtitle: "Timed quizzes, attempts and results", icon: "check-square" },
@@ -141,6 +148,21 @@ export default function FeatureHub() {
   const [privateRecipient, setPrivateRecipient] = useState<Row | null>(null);
   const [privateMessages, setPrivateMessages] = useState<Row[]>([]);
   const [privateDraft, setPrivateDraft] = useState("");
+  useEffect(() => {
+    if (!user?.id || !privateRecipient?.id) return;
+    let active = true;
+    setPrivateDraft("");
+    void listOfflineLearningRecords(user.id).then(records => {
+      const draft = records.find(row => row.kind === "draft" && row.id === "private-message:" + privateRecipient.id);
+      if (active && typeof (draft?.value as any)?.content === "string") setPrivateDraft((draft!.value as any).content);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [user?.id, privateRecipient?.id]);
+  useEffect(() => {
+    if (!user?.id || !privateRecipient?.id || !privateDraft.trim()) return;
+    const timer = setTimeout(() => { void putOfflineLearningRecord(user.id, "draft", "private-message:" + privateRecipient.id, { content: privateDraft }).catch(() => undefined); }, 350);
+    return () => clearTimeout(timer);
+  }, [user?.id, privateRecipient?.id, privateDraft]);
   const [privateBusy, setPrivateBusy] = useState(false);
   const [privateMediaBusy, setPrivateMediaBusy] = useState(false);
   const [groupSettings, setGroupSettings] = useState<any>(null);
@@ -230,8 +252,13 @@ export default function FeatureHub() {
     if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
     const response = await fetch(getApiUrl(path), { ...init, headers });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload?.error || payload?.message || `Request failed (${response.status})`);
-    return payload;
+    const requestId = response.headers.get("X-Request-ID") || payload?.requestId || null;
+    if (!response.ok) {
+      const error = new Error(payload?.error || payload?.message || `Request failed (${response.status})`) as Error & { status?: number; requestId?: string | null; code?: string };
+      error.status = response.status; error.requestId = requestId; error.code = payload?.code;
+      throw error;
+    }
+    return payload && typeof payload === "object" ? { ...payload, requestId } : payload;
   }, [token]);
 
   useEffect(() => {
@@ -246,7 +273,7 @@ export default function FeatureHub() {
 
 
   const saveLearningItemOffline = useCallback(async () => {
-    if (!user?.id || !section || !selected || !["assignments", "exercises", "polls"].includes(section)) return;
+    if (!user?.id || !isStudent || !section || !selected || !["assignments", "exercises", "polls"].includes(section)) return;
     const key = "dallyletter_saved_learning_items_v1_" + user.id + "_" + role;
     try {
       const raw = await AsyncStorage.getItem(key);
@@ -255,11 +282,12 @@ export default function FeatureHub() {
       const itemKey = section + ":" + String(selected.id);
       saved[itemKey] = { section, item: { ...selected }, detail: detail ? { ...detail } : null, savedAt: Date.now(), accountId: user.id, role };
       await AsyncStorage.setItem(key, JSON.stringify(saved));
+      await putOfflineLearningRecord(user.id, "lesson", itemKey, saved[itemKey]);
       Alert.alert("Saved for offline access", "This learning item and the details currently available are saved on this device. Submissions stay drafts until the server confirms them.");
     } catch {
       Alert.alert("Could not save", "Check available device storage and try again.");
     }
-  }, [user?.id, role, section, selected, detail]);
+  }, [user?.id, role, isStudent, section, selected, detail]);
 
   useEffect(() => {
     if (!user?.id || !isStudent) return;
@@ -302,6 +330,11 @@ export default function FeatureHub() {
     try {
       const pending = await listQueuedSubmissions(user.id);
       for (const item of pending) {
+        if (item.needsAttention || item.status === "needs_attention" || Number(item.nextAttemptAt || 0) > Date.now()) continue;
+        if (isQueuedSubmissionExpired(item)) {
+          await markQueuedSubmissionNeedsAttention(user.id,item.id,"This saved submission is older than 90 days. Review the saved draft and submit it again manually.");
+          continue;
+        }
         try {
           if (item.kind === "exercise") {
             const current = await request(`/api/exercises/${item.targetId}/result`).catch(() => null);
@@ -311,7 +344,13 @@ export default function FeatureHub() {
               continue;
             }
           }
-          await request(item.path,{method:"POST",body:item.body});
+          const acknowledgement = await request(item.path,{method:"POST",body:item.body,headers:{"Idempotency-Key":item.idempotencyKey || item.id}});
+          if (acknowledgement?.queued === true) {
+            await updateQueuedSubmission(user.id,item.id,"Saved locally; waiting for a server acknowledgement.",{status:"queued"});
+            continue;
+          }
+          // A 2xx server response (not a local 202 queue receipt) is the only
+          // condition that permits clearing the durable learner draft.
           await clearDraft(item);
           await removeQueuedSubmission(user.id,item.id);
         } catch (e) {
@@ -324,7 +363,11 @@ export default function FeatureHub() {
               continue;
             }
           }
-          await updateQueuedSubmission(user.id,item.id,message);
+          const details=e as Error & { status?: number; requestId?: string | null };
+          const status=Number(details?.status||0);
+          const needsReview=status===409||(status>=400&&status<500&&![401,403,408,429].includes(status));
+          if(needsReview) await markQueuedSubmissionNeedsAttention(user.id,item.id,message);
+          else await updateQueuedSubmission(user.id,item.id,message,{status:"retry_wait",lastStatus:status||undefined,lastRequestId:details?.requestId||null,nextAttemptAt:Date.now()+Math.min(3600000,1000*Math.pow(2,Math.min((item.attempts||0)+1,10)))});
         }
       }
     } finally {
@@ -412,7 +455,7 @@ export default function FeatureHub() {
 
   const loadSection = useCallback(async (target: Section) => {
     setSection(target); setSelected(null); setDetail(null); setSelectedSubmission(null); setSubmissionDetail(null); setError(""); setLoading(true); setRows([]);
-    const cacheKey = user?.id && ["assignments", "exercises", "polls"].includes(target)
+    const cacheKey = user?.id && isStudent && ["assignments", "exercises", "polls"].includes(target)
       ? `dallyletter_mobile_list_${user.id}_${role}_${target}_v1`
       : null;
     try {
@@ -485,19 +528,21 @@ export default function FeatureHub() {
           const bundleRaw = await AsyncStorage.getItem(bundleKey).catch(() => null);
           try {
             const bundles = bundleRaw ? JSON.parse(bundleRaw) : {};
-            const savedRows = Object.values(bundles).flatMap((bundle: any) => Array.isArray(bundle?.[target]) ? bundle[target] : []);
+            const freshBundles = Object.values(bundles).filter((bundle: any) => Number(bundle?.accountId) === Number(user.id) && bundle?.role === role && Number(bundle?.savedAt) > 0 && Date.now() - Number(bundle.savedAt) <= OFFLINE_LEARNING_RETENTION_POLICY_MS);
+            const savedRows = freshBundles.flatMap((bundle: any) => Array.isArray(bundle?.[target]) ? bundle[target] : []);
             const merged = new Map<string, any>();
             [...savedRows, ...loadedRows].forEach(item => { if (item?.id != null) merged.set(String(item.id), item); });
             loadedRows = [...merged.values()];
           } catch { /* Ignore a damaged bundle and keep server results. */ }
         }
         setRows(loadedRows);
-        if (cacheKey) await AsyncStorage.setItem(cacheKey, JSON.stringify(loadedRows)).catch(() => undefined);
+        if (cacheKey) await Promise.all([AsyncStorage.setItem(cacheKey, JSON.stringify(loadedRows)), AsyncStorage.setItem(cacheKey + "_saved_at", String(Date.now()))]).catch(() => undefined);
       }
     } catch (e) {
       if (cacheKey) {
-        const cached = await AsyncStorage.getItem(cacheKey).catch(() => null);
-        if (cached) {
+        const [cached, savedAtRaw] = await Promise.all([AsyncStorage.getItem(cacheKey).catch(() => null), AsyncStorage.getItem(cacheKey + "_saved_at").catch(() => null)]);
+        const savedAt = Number(savedAtRaw || 0);
+        if (cached && Number.isFinite(savedAt) && savedAt > 0 && Date.now() - savedAt <= OFFLINE_LEARNING_RETENTION_POLICY_MS) {
           try {
             const saved = JSON.parse(cached);
             if (Array.isArray(saved)) {
@@ -506,6 +551,8 @@ export default function FeatureHub() {
               return;
             }
           } catch { /* Ignore invalid cached data and show the real load error. */ }
+        } else {
+          await AsyncStorage.multiRemove([cacheKey, cacheKey + "_saved_at"]).catch(() => undefined);
         }
       }
       setError(e instanceof Error ? e.message : "Could not load content. Retry when connected.");
@@ -548,16 +595,24 @@ export default function FeatureHub() {
           const raw = await AsyncStorage.getItem(savedKey).catch(() => null);
           try {
             const registry = raw ? JSON.parse(raw) : {};
-            const entry = registry[section + ":" + String(row.id)];
-            if (entry?.detail) { setDetail(entry.detail); restored = true; }
+            const itemKey = section + ":" + String(row.id);
+            const entry = registry[itemKey];
+            if (entry?.detail && Number(entry.accountId) === Number(user?.id) && entry.role === role && Number(entry.savedAt) > 0 && Date.now() - Number(entry.savedAt) <= OFFLINE_LEARNING_RETENTION_POLICY_MS) {
+              setDetail(entry.detail); restored = true;
+            } else if (entry) {
+              delete registry[itemKey];
+              await AsyncStorage.setItem(savedKey, JSON.stringify(registry)).catch(() => undefined);
+            }
           } catch { /* Ignore corrupt offline item snapshots. */ }
         }
         if (section === "exercises" && markedKey && isStudent) {
           const raw = await AsyncStorage.getItem(markedKey).catch(() => null);
           try {
             const registry = raw ? JSON.parse(raw) : {};
-            const marked = registry["exercise:" + String(row.id)];
-            if (marked?.result) setExerciseResult(marked.result);
+            const markedItemKey = "exercise:" + String(row.id);
+            const marked = registry[markedItemKey];
+            if (marked?.result && Number(marked.savedAt) > 0 && Date.now() - Number(marked.savedAt) <= OFFLINE_LEARNING_RETENTION_POLICY_MS) setExerciseResult(marked.result);
+            else if (marked) { delete registry[markedItemKey]; await AsyncStorage.setItem(markedKey, JSON.stringify(registry)).catch(() => undefined); }
           } catch { /* Ignore corrupt marked-result snapshots. */ }
         }
         if (!restored) setError(e instanceof Error ? e.message : "Could not open this item online or from its saved offline copy.");
@@ -588,11 +643,14 @@ export default function FeatureHub() {
     }
     setUploading(true);
     try {
-      const form = new FormData();
-      form.append("file", { uri: asset.uri, name: asset.fileName || "lesson-media", type: asset.mimeType || (asset.type === "document" ? (asset.fileName?.toLowerCase().endsWith(".pdf") ? "application/pdf" : asset.fileName?.toLowerCase().endsWith(".doc") ? "application/msword" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document") : asset.type === "video" ? "video/mp4" : "image/jpeg") } as any);
-      const result = await request("/api/assignments/material", { method: "POST", body: form });
-      if (!result.attachmentUrl) throw new Error("Upload completed without an attachment link");
-      setAttachmentUrl(result.attachmentUrl);
+      const fileName = asset.fileName || "lesson-media";
+      const mimeType = asset.mimeType || (asset.type === "document" ? (fileName.toLowerCase().endsWith(".pdf") ? "application/pdf" : fileName.toLowerCase().endsWith(".doc") ? "application/msword" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document") : asset.type === "video" ? "video/mp4" : "image/jpeg");
+      const info = await FileSystem.getInfoAsync(asset.uri);
+      const totalBytes = Number((asset as any).fileSize || (info as any).size || 0);
+      if (!user?.id || !totalBytes) throw new Error("Could not verify the selected file size or account.");
+      const result = await uploadFileResumably({ userId:Number(user.id), token:token || "", uri:asset.uri, fileName, mimeType, totalBytes });
+      if (!result.mediaUrl) throw new Error("Upload completed without an attachment link");
+      setAttachmentUrl(result.mediaUrl);
       Alert.alert("Uploaded", "Media is ready to attach to your assignment.");
     } catch (e) { Alert.alert("Upload failed", e instanceof Error ? e.message : "Please retry."); }
     finally { setUploading(false); }
@@ -656,8 +714,10 @@ export default function FeatureHub() {
       return;
     }
     setBusy(true);
+    const idempotencyKey = createSubmissionIdempotencyKey();
+    const submissionBody = { content: answerText.trim() || (attachmentUrl ? "See attached submission file." : ""), fileUrl: attachmentUrl || null, fileName: attachmentUrl ? attachmentUrl.split("/").pop() : null };
     try {
-      await request(`/api/assignments/${selected.id}/submit`, { method: "POST", body: JSON.stringify({ content: answerText.trim() || (attachmentUrl ? "See attached submission file." : ""), fileUrl: attachmentUrl || null, fileName: attachmentUrl ? attachmentUrl.split("/").pop() : null }) });
+      await request(`/api/assignments/${selected.id}/submit`, { method: "POST", headers: { "Idempotency-Key": idempotencyKey }, body: JSON.stringify(submissionBody) });
       setAnswerText(""); setAttachmentUrl("");
       if (user?.id) await AsyncStorage.removeItem("dallyletter_assignment_draft_" + user.id + "_" + selected.id).catch(() => undefined);
       Alert.alert("Submitted", "Your work was submitted successfully.");
@@ -666,7 +726,7 @@ export default function FeatureHub() {
       const message=e instanceof Error?e.message:"Please retry.";
       if (/network request failed|failed to fetch|network error|offline|timed? ?out|connection lost/i.test(message)) {
         try {
-          await enqueueSubmission({userId:Number(user?.id),kind:"assignment",targetId:Number(selected.id),path:`/api/assignments/${selected.id}/submit`,body:JSON.stringify({content:answerText.trim()||(attachmentUrl?"See attached submission file.":""),fileUrl:attachmentUrl||null,fileName:attachmentUrl?attachmentUrl.split("/").pop():null})});
+          await enqueueSubmission({userId:Number(user?.id),kind:"assignment",targetId:Number(selected.id),path:`/api/assignments/${selected.id}/submit`,body:JSON.stringify(submissionBody),idempotencyKey});
           await refreshQueuedSubmissions();
           Alert.alert("Saved for retry","You appear to be offline. Your assignment is stored on this device and will retry when the app becomes active again.");
         } catch { Alert.alert("Submission failed",message); }
@@ -684,9 +744,17 @@ export default function FeatureHub() {
     const asset = picked.assets[0];
     setUploadingAnswerId(questionId);
     try {
-      const form = new FormData();
-      form.append("file", { uri: asset.uri, name: asset.fileName || "exercise-answer", type: asset.mimeType || (asset.type === "video" ? "video/mp4" : "image/jpeg") } as any);
-      const result = await request("/api/exercises/answer-media", { method: "POST", body: form });
+      const info = await FileSystem.getInfoAsync(asset.uri);
+      const totalBytes = Number((asset as any).fileSize || ("size" in info ? info.size : 0));
+      if (!user?.id || !token || !totalBytes) throw new Error("Could not verify the selected media size or learner account.");
+      const result = await uploadFileResumably({
+        userId:Number(user.id),
+        token,
+        uri:asset.uri,
+        fileName:asset.fileName || "exercise-answer",
+        mimeType:asset.mimeType || (asset.type === "video" ? "video/mp4" : "image/jpeg"),
+        totalBytes,
+      });
       if (!result.mediaUrl) throw new Error("Upload completed without a media link");
       setAnswers(old => ({ ...old, [String(questionId)]: { ...(old[String(questionId)] || {}), mediaReference: result.mediaUrl } }));
     } catch (e) { Alert.alert("Answer upload failed", e instanceof Error ? e.message : "Please retry."); }
@@ -746,12 +814,14 @@ export default function FeatureHub() {
   const submitExercise = async () => {
     if (!isStudent || !selected || !detail?.exercise || busy) return;
     setBusy(true);
+    const idempotencyKey = createSubmissionIdempotencyKey();
+    const packedAnswers = (detail.questions || []).map((q: any) => {
+      const answer = answers[String(q.id)] || {};
+      return { questionId: q.id, ...answer, ...(answer.textAnswer ? {} : { textAnswer: "" }), ...(answer.drawData ? { drawData: { ...(answer.drawData as any), teacherDrawing: q.config?.teacherDrawing ?? null, learnerDrawing: answer.drawData } } : {}) };
+    });
+    const submissionBody = { newAttempt, answers: packedAnswers };
     try {
-      const packedAnswers = (detail.questions || []).map((q: any) => {
-        const answer = answers[String(q.id)] || {};
-        return { questionId: q.id, ...answer, ...(answer.textAnswer ? {} : { textAnswer: "" }), ...(answer.drawData ? { drawData: { ...(answer.drawData as any), teacherDrawing: q.config?.teacherDrawing ?? null, learnerDrawing: answer.drawData } } : {}) };
-      });
-      await request(`/api/exercises/${detail.exercise.id}/submit`, { method: "POST", body: JSON.stringify({ newAttempt, answers: packedAnswers }) });
+      await request(`/api/exercises/${detail.exercise.id}/submit`, { method: "POST", headers: { "Idempotency-Key": idempotencyKey }, body: JSON.stringify(submissionBody) });
       if (draftKey) await AsyncStorage.removeItem(draftKey).catch(() => undefined);
       setDraftKey(null);
       setNewAttempt(false);
@@ -762,8 +832,7 @@ export default function FeatureHub() {
       const message=e instanceof Error?e.message:"Please retry.";
       if (/network request failed|failed to fetch|network error|offline|timed? ?out|connection lost/i.test(message)) {
         try {
-          const packedAnswers = (detail.questions || []).map((q:any) => { const answer=answers[String(q.id)]||{}; return {questionId:q.id,...answer,...(answer.textAnswer?{}:{textAnswer:""}),...(answer.drawData?{drawData:{...(answer.drawData as any),teacherDrawing:q.config?.teacherDrawing??null,learnerDrawing:answer.drawData}}:{})}; });
-          await enqueueSubmission({userId:Number(user?.id),kind:"exercise",targetId:Number(detail.exercise.id),path:`/api/exercises/${detail.exercise.id}/submit`,body:JSON.stringify({newAttempt,answers:packedAnswers})});
+          await enqueueSubmission({userId:Number(user?.id),kind:"exercise",targetId:Number(detail.exercise.id),path:`/api/exercises/${detail.exercise.id}/submit`,body:JSON.stringify(submissionBody),idempotencyKey});
           await refreshQueuedSubmissions();
           Alert.alert("Saved for retry","You appear to be offline. Your exercise attempt is stored on this device and will retry when the app becomes active again. Your draft remains available.");
         } catch { Alert.alert("Submission failed",message); }
@@ -782,12 +851,13 @@ export default function FeatureHub() {
   const submitPoll = async () => {
     if (!isStudent || !selected || !detail || busy) return;
     setBusy(true);
+    const idempotencyKey = createSubmissionIdempotencyKey();
     const pollQuestions = detail.questions || [];
     const packed = pollQuestions.map((q: any) => ({ questionId: q.id, selectedOptionId: answers[String(q.id)] }));
     try {
       if (packed.some((a: any) => !a.selectedOptionId)) throw new Error("Answer every question before submitting.");
       const body = { answers: packed, resultPrivacy: pollPrivacy, selectedFriendIds: [] };
-      await request(`/api/polls/${selected.id}/submit`, { method: "POST", body: JSON.stringify(body) });
+      await request(`/api/polls/${selected.id}/submit`, { method: "POST", headers: { "Idempotency-Key": idempotencyKey }, body: JSON.stringify(body) });
       if (user?.id) await AsyncStorage.removeItem(`dallyletter_poll_draft_${user.id}_${selected.id}`).catch(() => undefined);
       const result = await request(`/api/polls/${selected.id}/my-results`);
       setPollResult(result);
@@ -798,7 +868,7 @@ export default function FeatureHub() {
         try {
           const body = { answers: packed, resultPrivacy: pollPrivacy, selectedFriendIds: [] };
           await AsyncStorage.setItem(`dallyletter_poll_draft_${user.id}_${selected.id}`, JSON.stringify({ item: selected, detail, answers: packed, resultPrivacy: pollPrivacy, savedAt: Date.now() }));
-          await enqueueSubmission({ userId: Number(user.id), kind: "poll", targetId: Number(selected.id), path: `/api/polls/${selected.id}/submit`, body: JSON.stringify(body) });
+          await enqueueSubmission({ userId: Number(user.id), kind: "poll", targetId: Number(selected.id), path: `/api/polls/${selected.id}/submit`, body: JSON.stringify(body), idempotencyKey });
           await refreshQueuedSubmissions();
           Alert.alert("Saved as draft", "Your poll answers are saved on this device and will be submitted when the app reconnects. They are not published yet.");
         } catch {
@@ -846,8 +916,16 @@ export default function FeatureHub() {
   const sendPrivateMessage = async () => {
     if (!privateRecipient || !privateDraft.trim() || privateBusy) return;
     setPrivateBusy(true);
-    try { await request("/api/messages",{method:"POST",body:JSON.stringify({recipientId:Number(privateRecipient.id),content:privateDraft.trim(),type:"text"})}); setPrivateDraft(""); const messages=await request("/api/messages?recipientId="+encodeURIComponent(String(privateRecipient.id))); setPrivateMessages(Array.isArray(messages)?messages:[]); }
-    catch(e) { Alert.alert("Message not sent",e instanceof Error?e.message:"Reconnect and retry."); }
+    const idempotencyKey=createSubmissionIdempotencyKey();
+    const body=JSON.stringify({recipientId:Number(privateRecipient.id),content:privateDraft.trim(),type:"text",idempotencyKey});
+    try { await request("/api/messages",{method:"POST",headers:{"Idempotency-Key":idempotencyKey},body}); await removeOfflineLearningRecord(Number(user?.id),"draft","private-message:"+privateRecipient.id); setPrivateDraft(""); const messages=await request("/api/messages?recipientId="+encodeURIComponent(String(privateRecipient.id))); setPrivateMessages(Array.isArray(messages)?messages:[]); }
+    catch(e) {
+      const message=e instanceof Error?e.message:"Reconnect and retry.";
+      if (/network request failed|failed to fetch|network error|offline|timed? ?out|connection lost/i.test(message) && user?.id) {
+        try { await enqueueSubmission({userId:Number(user.id),kind:"message",targetId:Number(privateRecipient.id),path:"/api/messages",body,idempotencyKey}); await refreshQueuedSubmissions(); await removeOfflineLearningRecord(Number(user.id),"draft","private-message:"+privateRecipient.id); setPrivateDraft(""); Alert.alert("Saved offline","Your private message is queued on this device and will send when the connection returns."); }
+        catch { Alert.alert("Message not saved","Device storage could not save this message. Keep the text and retry when online."); }
+      } else Alert.alert("Message not sent",message);
+    }
     finally { setPrivateBusy(false); }
   };
   const uploadPrivateMedia = async (documentOnly = false) => {
@@ -1236,7 +1314,7 @@ export default function FeatureHub() {
       <View style={styles.header}>
         <Text style={styles.heading}>{section ? currentTitle : "Learning tools"}</Text>
         <Text style={styles.subheading}>{section ? "Your role controls which actions are available." : "More of Dallyletter, without changing your familiar home screen."}</Text>
-        {queuedSubmissions.length>0 ? <Text style={{color:"#fde68a",fontSize:12,marginTop:6}}>{queuedSubmissions.length} submission(s) saved for offline retry · {queueBusy?"syncing…":"will retry when app is active"}</Text> : null}
+        {queuedSubmissions.length>0 ? <View style={{marginTop:6,gap:3}}><Text style={{color:"#fde68a",fontSize:12}}>{queuedSubmissions.length} submission(s) saved on this device · {queueBusy?"synchronising…":"waiting for connection"}</Text>{queuedSubmissions.slice(0,4).map(item=><Text key={item.id} style={{color:"#fff",fontSize:11}}>{item.kind} #{item.targetId} · {item.needsAttention||item.status==="needs_attention"?"needs your review":item.status==="retry_wait"?"retry scheduled":"queued"}{item.lastStatus?" · HTTP "+item.lastStatus:""}{item.lastRequestId?" · "+item.lastRequestId:""}</Text>)}</View> : null}
         {queuedSubmissions.length>0 ? <TouchableOpacity onPress={()=>void retryQueuedSubmissions()} disabled={queueBusy} style={{alignSelf:"flex-start",marginTop:6,paddingHorizontal:10,paddingVertical:6,borderRadius:7,backgroundColor:"#ffffff20"}}><Text style={{color:"#fff",fontSize:12,fontWeight:"600"}}>{queueBusy?"Retrying…":"Retry pending submissions"}</Text></TouchableOpacity> : null}
       </View>
       {!section ? <ScrollView contentContainerStyle={styles.content}>
@@ -1251,6 +1329,7 @@ export default function FeatureHub() {
         ))}
       </ScrollView> : <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <TouchableOpacity onPress={() => { setSection(null); setSelected(null); setDetail(null); setError(""); }} style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}><Feather name="arrow-left" size={18} color={colors.primary}/><Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold" }}>All learning tools</Text></TouchableOpacity>
+        {section === "cloud" && <CloudStorageManager />}
         {section === "assignments" && (canCreateAssignments || (editingAssignmentId!==null&&canEditAssignments)) && <>
           <Text style={styles.sectionTitle}>{editingAssignmentId !== null ? "Edit assignment" : "Create assignment"}</Text>
           <TextInput style={styles.input} value={newTitle} onChangeText={setNewTitle} placeholder="Assignment title" placeholderTextColor={colors.mutedForeground}/>
