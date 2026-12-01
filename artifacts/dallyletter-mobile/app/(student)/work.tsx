@@ -46,9 +46,9 @@ export default function StudentLearningWork() {
   };
   void recover();
   const appState=AppState.addEventListener("change",state=>{if(state==="active")void recover();});
-  const retry=setInterval(()=>{if(AppState.currentState==="active"&&token)void syncQueue();},15000);
-  return()=>{active=false;appState.remove();clearInterval(retry);};
- },[user?.id,token,refreshQueue,syncQueue]);
+  const retry=queueCount>0?setInterval(()=>{if(AppState.currentState==="active"&&token)void syncQueue();},15000):null;
+  return()=>{active=false;appState.remove();if(retry)clearInterval(retry);};
+ },[user?.id,token,queueCount,refreshQueue,syncQueue]);
  const syncQueue=useCallback(async()=>{
   if(!user?.id||!token||syncLock.current)return;
   syncLock.current=true;setConnectionState("syncing");
