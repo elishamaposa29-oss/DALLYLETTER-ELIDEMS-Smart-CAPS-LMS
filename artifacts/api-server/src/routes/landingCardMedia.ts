@@ -137,7 +137,8 @@ router.put("/landing-card-media/:cardKey", requireAuth, requireOwner, parseImage
   }
 
   const linkUrl = normalizeLink(req.body?.linkUrl);
-  if (linkUrl === false) {
+  const imageUrl = normalizeLink(req.body?.imageUrl);
+  if (linkUrl === false || imageUrl === false) {
     res.status(400).json({ error: "Use a valid HTTPS link (YouTube links are supported)." });
     return;
   }
@@ -145,6 +146,10 @@ router.put("/landing-card-media/:cardKey", requireAuth, requireOwner, parseImage
   await ensureSchema();
   let nextImageUrl: string | null = null;
   let newStorageKey: string | null = null;
+  if (req.file && imageUrl !== undefined && imageUrl !== null) {
+    res.status(400).json({ error: "Choose an uploaded image or an HTTPS image URL, not both." });
+    return;
+  }
   if (req.file) {
     const mime = req.file.mimetype.split(";", 1)[0].trim().toLowerCase();
     if (!IMAGE_TYPES.has(mime) || !(await hasValidImageSignature(req.file.path, mime))) {
@@ -159,11 +164,13 @@ router.put("/landing-card-media/:cardKey", requireAuth, requireOwner, parseImage
       res.status(503).json({ error: error instanceof Error ? error.message : "Image storage is temporarily unavailable." });
       return;
     }
+  } else if (imageUrl !== undefined) {
+    nextImageUrl = imageUrl;
   } else if (String(req.body?.removeImage || "").toLowerCase() === "true") {
     nextImageUrl = null;
   }
 
-  const hasImageUpdate = Boolean(req.file) || String(req.body?.removeImage || "").toLowerCase() === "true";
+  const hasImageUpdate = Boolean(req.file) || imageUrl !== undefined || String(req.body?.removeImage || "").toLowerCase() === "true";
   const hasLinkUpdate = linkUrl !== undefined;
   const nextLinkUrl = linkUrl === undefined ? null : linkUrl;
   let previousImageUrl: string | null = null;
