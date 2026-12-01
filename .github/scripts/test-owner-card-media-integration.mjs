@@ -59,6 +59,7 @@ async function uploadCardMedia(token, options = {}) {
     form.append("image", new Blob([options.imageBytes], { type: "image/png" }), "card-image.png");
   }
   if (options.linkUrl !== undefined) form.append("linkUrl", options.linkUrl);
+  if (options.imageUrl !== undefined) form.append("imageUrl", options.imageUrl);
   const response = await fetch(base + "/api/landing-card-media/" + encodeURIComponent(cardKey), {
     method: "PUT",
     headers: token ? { Authorization: "Bearer " + token } : {},
@@ -122,6 +123,19 @@ try {
   const initialKey = storageKeyFromUrl(initialImageUrl);
   assert(initialKey, "owner upload must return a stable public image route");
   mediaKeys.push(initialKey);
+  await assertPublishedImage(initialImageUrl, pngA);
+
+  assert.equal((await uploadCardMedia(ownerToken, { imageUrl: "javascript:alert(1)" })).status, 400, "non-HTTPS image URLs must be rejected");
+  const externalImageUrl = "https://cdn.example.test/dallyletter-card.webp";
+  const externalImageUpdate = await uploadCardMedia(ownerToken, { imageUrl: externalImageUrl });
+  assert.equal(externalImageUpdate.status, 200, "owner must be able to publish an HTTPS-hosted image URL without uploading a file");
+  assert.equal(externalImageUpdate.data.image_url, externalImageUrl, "the externally hosted image URL must persist");
+  const restoredUpload = await uploadCardMedia(ownerToken, { imageBytes: pngA });
+  assert.equal(restoredUpload.status, 200, "owner must be able to switch back from a remote image URL to a gallery upload");
+  initialImageUrl = restoredUpload.data.image_url;
+  const restoredKey = storageKeyFromUrl(initialImageUrl);
+  assert(restoredKey, "restored gallery image must use the private media storage path");
+  mediaKeys.push(restoredKey);
   await assertPublishedImage(initialImageUrl, pngA);
 
   const nextLink = "https://www.youtube.com/watch?v=abc123xyz89";
