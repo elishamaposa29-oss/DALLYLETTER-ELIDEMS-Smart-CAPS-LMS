@@ -25,6 +25,7 @@ assert.ok(enhancer.includes("dallyletter_token"),"owner editor must use the auth
 assert.match(enhancer,/\/api\/landing-card-media\/manage/,"owner controls must require server confirmation");
 assert.ok(enhancer.includes("image/jpeg,image/png,image/webp"),"owner must be able to choose an image from the device gallery");
 assert.match(enhancer,/dl-owner-media-image/,"uploaded images must render as a contained visual layer");
+assert.match(enhancer,/dl-feature-icon/,"uploaded images must replace the original feature icon without removing card copy");
 assert.ok(enhancer.includes("noopener noreferrer"),"card links must open safely");
 assert.match(enhancer,/dl-feature.*dl-role.*dl-audience-card/,"all existing public card families must be eligible");
 assert.ok(packageJson.scripts.build.includes("add-owner-card-media.mjs"),"the public build must inject the owner media editor");
