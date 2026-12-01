@@ -5,8 +5,6 @@ import { canReserveOfflineUpload } from "@/components/OfflineLearningStoreCore";
 
 type UploadSession = { sessionId: string | null; clientSessionId: string; durableUri: string; fileName: string; totalBytes: number; mimeType: string; fingerprint: string; updatedAt: number };
 type UploadProgress = { sentBytes: number; totalBytes: number; percent: number };
-// Keep the durable source and resumable metadata for the full 60-day offline window.
-const SESSION_TTL_MS = 60 * 24 * 60 * 60 * 1000;
 const MAX_LOCAL_UPLOAD_SESSIONS = 5;
 const MAX_LOCAL_UPLOAD_BYTES = 100 * 1024 * 1024;
 const createClientUploadId = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16); });
@@ -77,18 +75,19 @@ export async function uploadFileResumably(options: {
     session=null;
   }
   if (session && session.durableUri) {
+    let sourceMismatch=false;
     try {
       const incomingFingerprint=await sourceFingerprint(uri,totalBytes);
       const storedFingerprint=session.fingerprint || await sourceFingerprint(session.durableUri,totalBytes);
       if(incomingFingerprint!==storedFingerprint) {
-        if(session.sessionId)await requestJson("/api/uploads/sessions/"+session.sessionId,token,{method:"DELETE"}).catch(()=>undefined);
-        await FileSystem.deleteAsync(session.durableUri,{idempotent:true}).catch(()=>undefined);
-        session=null;
+        // Never replace or delete an interrupted learner upload implicitly.
+        sourceMismatch=true;
       } else if(!session.fingerprint) {
         session={...session,fingerprint:storedFingerprint};
         await AsyncStorage.setItem(key,JSON.stringify(session));
       }
     } catch { /* A picker URI may no longer be readable; the persisted copy remains authoritative. */ }
+    if(sourceMismatch)throw new Error("An interrupted upload with the same file name and size already exists. Cancel that upload explicitly before starting a different file.");
   }
   if (!session) {
     await ensureLocalUploadCapacity(userId,totalBytes,key);
