@@ -9,6 +9,7 @@ export * from "./notifications";
 export * from "./handRaises";
 export * from "./activityLog";
 export * from "./platformSettings";
+export * from "./landingCardMedia";
 export * from "./polls";
 export * from "./breakElidems";
 export * from "./aiActions";
