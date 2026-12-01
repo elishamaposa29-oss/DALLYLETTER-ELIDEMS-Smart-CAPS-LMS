@@ -31,6 +31,7 @@ export const pollOptionsTable = pgTable("poll_options", {
   questionId: integer("question_id").references(() => pollQuestionsTable.id, { onDelete: "cascade" }).notNull(),
   text: text("text").notNull(),
   isCorrect: boolean("is_correct").notNull().default(false),
+  correctionNote: text("correction_note"),
 });
 
 export const pollSubmissionsTable = pgTable("poll_submissions", {
