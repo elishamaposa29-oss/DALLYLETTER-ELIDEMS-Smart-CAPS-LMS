@@ -5,6 +5,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
@@ -29,7 +30,7 @@ export default function TeacherPolls() {
   const [aiGenerating, setAiGenerating] = useState(false);
 
   const [newPoll, setNewPoll] = useState({ title: "", grade: "", subject: "", mode: "practice" });
-  const [newQuestions, setNewQuestions] = useState([{ question: "", imageUrl: "", options: ["","","",""], correct: 0, difficulty: "medium" }]);
+  const [newQuestions, setNewQuestions] = useState([{ question: "", imageUrl: "", options: ["","","",""], correctionNotes: ["","","",""], correct: 0, difficulty: "medium" }]);
   const [aiTopic, setAiTopic] = useState({ topic: "", grade: "", subject: "", count: "5" });
   const [aiGenerated, setAiGenerated] = useState<{ title: string; questions: { question: string; difficulty: string; options: { text: string; isCorrect: boolean }[]; explanation: string }[] } | null>(null);
 
@@ -55,7 +56,7 @@ export default function TeacherPolls() {
     if (!newPoll.title.trim()) { toast({ variant:"destructive",title:"Title required" }); return; }
     setCreating(true);
     try {
-      const questions=newQuestions.filter(q=>q.question.trim()).map(q=>({question:q.question.trim(),imageUrl:q.imageUrl||undefined,difficulty:q.difficulty,options:q.options.filter(Boolean).map((o,i)=>({text:o,isCorrect:i===q.correct}))}));
+      const questions=newQuestions.filter(q=>q.question.trim()).map(q=>({question:q.question.trim(),imageUrl:q.imageUrl||undefined,difficulty:q.difficulty,options:q.options.map((o,i)=>({text:o,isCorrect:i===q.correct,correctionNote:q.correctionNotes?.[i]?.trim()||undefined})).filter(option=>option.text.trim())}));
       const r=await fetch(getApiUrl("/api/polls"),{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token()}`},body:JSON.stringify({...newPoll,title:newPoll.title.trim(),type:"manual",questions})});
       const created=await r.json().catch(()=>null);if(!r.ok||!created?.id)throw new Error(created?.error||"Poll creation failed");
       const activate=await fetch(getApiUrl(`/api/polls/${created.id}`),{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token()}`},body:JSON.stringify({status:"active"})});
@@ -180,7 +181,7 @@ export default function TeacherPolls() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <Label>Questions</Label>
-                  <Button type="button" variant="outline" size="sm" onClick={() => setNewQuestions(q => [...q, { question: "", imageUrl: "", options: ["","","",""], correct: 0, difficulty: "medium" }])}><Plus className="h-3.5 w-3.5 mr-1" />Add Question</Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setNewQuestions(q => [...q, { question: "", imageUrl: "", options: ["","","",""], correctionNotes: ["","","",""], correct: 0, difficulty: "medium" }])}><Plus className="h-3.5 w-3.5 mr-1" />Add Question</Button>
                 </div>
                 {newQuestions.map((q, qi) => (
                   <Card key={qi} className="p-3 space-y-2 bg-muted/30">
