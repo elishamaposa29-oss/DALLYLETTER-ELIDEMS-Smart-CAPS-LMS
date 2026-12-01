@@ -61,7 +61,7 @@ export default function TeacherPolls() {
       const created=await r.json().catch(()=>null);if(!r.ok||!created?.id)throw new Error(created?.error||"Poll creation failed");
       const activate=await fetch(getApiUrl(`/api/polls/${created.id}`),{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token()}`},body:JSON.stringify({status:"active"})});
       if(!activate.ok)throw new Error("Poll created but could not be published");
-      toast({title:"Poll created and published!"});setCreateOpen(false);setNewQuestions([{question:"",imageUrl:"",options:["","","",""],correct:0,difficulty:"medium"}]);await load();
+      toast({title:"Poll created and published!"});setCreateOpen(false);setNewQuestions([{question:"",imageUrl:"",options:["","","",""],correctionNotes:["","","",""],correct:0,difficulty:"medium"}]);await load();
     } catch(e){toast({variant:"destructive",title:"Poll creation failed",description:e instanceof Error?e.message:"Try again."});} finally{setCreating(false);}
   }
 
