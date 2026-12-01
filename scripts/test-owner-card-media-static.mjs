@@ -31,5 +31,6 @@ assert.match(enhancer,/dl-feature-icon/,"uploaded images must replace the origin
 assert.ok(enhancer.includes("noopener noreferrer"),"card links must open safely");
 assert.match(enhancer,/dl-feature.*dl-role.*dl-audience-card/,"all existing public card families must be eligible");
 assert.match(enhancer,/loadPublicMedia\(\)\.finally\(\(\)=>enableOwnerTools\(\)\)/,"owner controls must wait until saved card media has loaded");
+assert.match(enhancer,/process\.env\.VERCEL \? "https:\/\/dallyletter-elidems-smart-caps-lms-4\.onrender\.com" : ""/,"CI without a configured API must not generate failing external network requests");
 assert.ok(packageJson.scripts.build.includes("add-owner-card-media.mjs"),"the public build must inject the owner media editor");
 console.log("Owner landing-card media static contract: PASS");
