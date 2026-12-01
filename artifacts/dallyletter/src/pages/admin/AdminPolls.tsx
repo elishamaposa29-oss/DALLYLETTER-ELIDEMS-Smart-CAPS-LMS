@@ -36,7 +36,7 @@ export default function AdminPolls() {
   const [newQuestions, setNewQuestions] = useState([{ question: "", imageUrl: "", options: ["", "", "", ""], correctionNotes: ["", "", "", ""], correct: 0, difficulty: "medium" }]);
   const [aiTopic, setAiTopic] = useState({ topic: "", grade: "", subject: "", count: "5" });
   const [aiGenerating, setAiGenerating] = useState(false);
-  const [aiGenerated, setAiGenerated] = useState<{ title: string; questions: { question: string; difficulty: string; options: { text: string; isCorrect: boolean }[]; explanation: string }[] } | null>(null);
+  const [aiGenerated, setAiGenerated] = useState<{ title: string; questions: { question: string; difficulty: string; options: { text: string; isCorrect: boolean; correctionNote?: string }[]; explanation: string }[] } | null>(null);
   const [creating, setCreating] = useState(false);
   const [canManage, setCanManage] = useState(false);
 
@@ -349,9 +349,10 @@ export default function AdminPolls() {
                     <div key={i} className="bg-card border rounded p-3 text-sm space-y-2">
                       <p className="font-medium">Q{i+1}: {q.question} <Badge variant="outline" className="text-xs ml-1">{q.difficulty}</Badge></p>
                       {q.options.map((o, j) => (
-                        <p key={j} className={`ml-2 text-xs ${o.isCorrect ? "text-emerald-700 font-semibold" : "text-muted-foreground"}`}>
-                          {o.isCorrect ? "✅" : "⬜"} {o.text}
-                        </p>
+                        <div key={j} className="ml-2 space-y-1">
+                          <p className={`text-xs ${o.isCorrect ? "text-emerald-700 font-semibold" : "text-muted-foreground"}`}>{o.isCorrect ? "✅" : "⬜"} {o.text}</p>
+                          <Textarea rows={2} value={o.correctionNote ?? ""} onChange={e => setAiGenerated(previous => previous ? ({...previous,questions:previous.questions.map((question,qi)=>qi===i?{...question,options:question.options.map((option,oi)=>oi===j?{...option,correctionNote:e.target.value}:option)}:question)}) : previous)} placeholder={o.isCorrect ? "Optional note for a correct answer" : "Optional correction note for this answer"} className="min-h-[48px] resize-y text-xs" />
+                        </div>
                       ))}
                       {q.explanation && <p className="text-xs text-muted-foreground italic">{q.explanation}</p>}
                     </div>
