@@ -8,6 +8,7 @@ const routes=fs.readFileSync(path.join(root,"artifacts/api-server/src/routes/ind
 const schema=fs.readFileSync(path.join(root,"lib/db/src/schema/landingCardMedia.ts"),"utf8");
 const schemaIndex=fs.readFileSync(path.join(root,"lib/db/src/schema/index.ts"),"utf8");
 const enhancer=fs.readFileSync(path.join(root,"scripts/add-owner-card-media.mjs"),"utf8");
+const visuals=fs.readFileSync(path.join(root,"scripts/enhance-public-visuals.mjs"),"utf8");
 const packageJson=JSON.parse(fs.readFileSync(path.join(root,"artifacts/dallyletter/package.json"),"utf8"));
 
 assert.match(route,/router\.put\("\/landing-card-media\/:cardKey",\s*requireAuth,\s*requireOwner/,"card media writes must require an authenticated owner");
@@ -32,5 +33,7 @@ assert.ok(enhancer.includes("noopener noreferrer"),"card links must open safely"
 assert.match(enhancer,/dl-feature.*dl-role.*dl-audience-card/,"all existing public card families must be eligible");
 assert.match(enhancer,/loadPublicMedia\(\)\.finally\(\(\)=>enableOwnerTools\(\)\)/,"owner controls must wait until saved card media has loaded");
 assert.match(enhancer,/process\.env\.VERCEL \? "https:\/\/dallyletter-elidems-smart-caps-lms-4\.onrender\.com" : ""/,"CI without a configured API must not generate failing external network requests");
+assert.match(enhancer,/if\(!cards\.length\|\|!API\)return;/,"public pages must not make relative API requests when no API base is configured");
+assert.match(visuals,/\.dl-section-head \.dl-kicker\{color:#805900\}/,"small gold section labels must meet readable contrast on pale backgrounds");
 assert.ok(packageJson.scripts.build.includes("add-owner-card-media.mjs"),"the public build must inject the owner media editor");
 console.log("Owner landing-card media static contract: PASS");
