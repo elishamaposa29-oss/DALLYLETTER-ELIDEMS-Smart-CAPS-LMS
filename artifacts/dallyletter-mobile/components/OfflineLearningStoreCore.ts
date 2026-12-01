@@ -13,8 +13,8 @@ export type OfflineLearningRecord<T = unknown> = {
 };
 
 export type OfflineStorePolicy = { now?: number; retentionMs?: number; maxBytes?: number; maxEntries?: number };
-// Keep offline learning material for 90 days by default (well beyond the 60-day minimum).
-export const OFFLINE_LEARNING_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
+// Match the web's 60-day learning-content cache window. Learner drafts and work do not expire here.
+export const OFFLINE_LEARNING_RETENTION_MS = 60 * 24 * 60 * 60 * 1000;
 const retentionDefault = OFFLINE_LEARNING_RETENTION_MS;
 const maxBytesDefault = 8 * 1024 * 1024;
 const maxEntriesDefault = 500;
