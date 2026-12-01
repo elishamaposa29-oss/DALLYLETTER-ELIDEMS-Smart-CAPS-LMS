@@ -169,20 +169,28 @@ router.put("/landing-card-media/:cardKey", requireAuth, requireOwner, parseImage
     nextImageUrl = null;
   }
 
-  const nextLinkUrl = linkUrl === undefined ? currentRow?.link_url ?? null : linkUrl;
+  const hasImageUpdate = Boolean(req.file) || String(req.body?.removeImage || "").toLowerCase() === "true";
+  const hasLinkUpdate = linkUrl !== undefined;
+  const nextLinkUrl = linkUrl === undefined ? null : linkUrl;
   try {
     const saved = await pool.query(
-      `INSERT INTO landing_card_media(card_key, image_url, link_url, updated_by, updated_at)
-       VALUES($1, $2, $3, $4, NOW())
-       ON CONFLICT(card_key) DO UPDATE SET image_url = EXCLUDED.image_url, link_url = EXCLUDED.link_url,
+      \`INSERT INTO landing_card_media(card_key, image_url, link_url, updated_by, updated_at)
+       VALUES($1, CASE WHEN $2 THEN $3 ELSE NULL END, CASE WHEN $4 THEN $5 ELSE NULL END, $6, NOW())
+       ON CONFLICT(card_key) DO UPDATE SET
+         image_url = CASE WHEN $2 THEN EXCLUDED.image_url ELSE landing_card_media.image_url END,
+         link_url = CASE WHEN $4 THEN EXCLUDED.link_url ELSE landing_card_media.link_url END,
          updated_by = EXCLUDED.updated_by, updated_at = NOW()
-       RETURNING card_key, image_url, link_url, updated_at`,
-      [cardKey, nextImageUrl, nextLinkUrl, req.currentUser!.id],
+       RETURNING card_key, image_url, link_url, updated_at\`,
+      [cardKey, hasImageUpdate, nextImageUrl, hasLinkUpdate, nextLinkUrl, req.currentUser!.id],
     );
 
-    const oldKey = currentRow?.image_url?.match(/^\/api\/landing-card-media\/([a-f0-9-]{36})$/i)?.[1];
-    if (oldKey && oldKey !== newStorageKey && oldKey !== nextImageUrl?.split("/").pop()) {
-      await removeStoredMedia(oldKey).catch(() => undefined);
+    const oldKey = hasImageUpdate ? currentRow?.image_url?.match(/^\/api\/landing-card-media\/([a-f0-9-]{36})$/i)?.[1] : undefined;
+    if (oldKey && oldKey !== newStorageKey && currentRow?.image_url !== saved.rows[0]?.image_url) {
+      const stillReferenced = await pool.query(
+        "SELECT 1 FROM landing_card_media WHERE image_url = $1 LIMIT 1",
+        [currentRow?.image_url],
+      );
+      if (!stillReferenced.rows.length) await removeStoredMedia(oldKey).catch(() => undefined);
     }
     res.setHeader("Cache-Control", "no-store");
     res.json(saved.rows[0]);
