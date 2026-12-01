@@ -149,6 +149,31 @@ try {
   const oldChunks = await pool.query("SELECT 1 FROM media_object_chunks WHERE storage_key=$1 LIMIT 1", [initialKey]);
   assert.equal(oldChunks.rows.length, 0, "replaced image bytes must be cleaned from PostgreSQL fallback storage");
 
+  const [imageRaceA, imageRaceB] = await Promise.all([
+    uploadCardMedia(ownerToken, { imageBytes: pngA }),
+    uploadCardMedia(ownerToken, { imageBytes: pngB }),
+  ]);
+  assert.equal(imageRaceA.status, 200, "first concurrent image replacement must succeed");
+  assert.equal(imageRaceB.status, 200, "second concurrent image replacement must succeed");
+  const raceUrls = [imageRaceA.data.image_url, imageRaceB.data.image_url];
+  const raceKeys = raceUrls.map(storageKeyFromUrl);
+  assert(raceKeys.every(Boolean), "both concurrent image uploads must return valid storage keys");
+  mediaKeys.push(...raceKeys);
+  const afterImageRace = await apiRequest("/api/landing-card-media");
+  const afterRaceCard = afterImageRace.data.items.find((item) => item.card_key === cardKey);
+  assert(afterRaceCard, "card must remain published after concurrent image replacements");
+  assert.equal(afterRaceCard.link_url, nextLink, "concurrent image replacements must preserve the current link");
+  const winnerIndex = raceUrls.indexOf(afterRaceCard.image_url);
+  assert.notEqual(winnerIndex, -1, "the final card image must be one of the completed uploads");
+  const winnerBytes = winnerIndex === 0 ? pngA : pngB;
+  const losingUrl = raceUrls[winnerIndex === 0 ? 1 : 0];
+  const losingKey = raceKeys[winnerIndex === 0 ? 1 : 0];
+  await assertPublishedImage(afterRaceCard.image_url, winnerBytes);
+  const losingImageResponse = await fetch(base + losingUrl, { signal: AbortSignal.timeout(15000) });
+  assert.equal(losingImageResponse.status, 404, "the losing concurrent image upload must not remain publicly addressable");
+  const losingChunks = await pool.query("SELECT 1 FROM media_object_chunks WHERE storage_key=$1 LIMIT 1", [losingKey]);
+  assert.equal(losingChunks.rows.length, 0, "the losing concurrent image upload must be removed from PostgreSQL fallback storage");
+
   console.log("OWNER_CARD_MEDIA_INTEGRATION: PASS (owner-only writes, public reads, HTTPS links, upload validation, private-media isolation, concurrent field updates, old-image cleanup)");
 } catch (error) {
   failed = true;
