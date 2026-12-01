@@ -89,6 +89,70 @@ async function runOutboxWithStatus(status, createdAt = Date.now()) {
   return { outbox, drafts, events, fetchCalls };
 }
 
+async function runOutboxAcrossWorkerRestart() {
+  // Model IndexedDB as durable storage shared by two distinct service-worker
+  // execution contexts. The first request reaches the server, but its response
+  // is lost; the worker is then restarted before the retry.
+  const outbox = new Map([["restart-op", {
+    id: "restart-op", idempotencyKey: "dl-restart-exactly-once", scope: "user:11",
+    createdAt: Date.now(), url: "/api/assignments/91/submit", method: "POST",
+    body: JSON.stringify({ content: "saved before restart" }), draftKey: "assignment:91",
+  }]]);
+  const drafts = new Map([["user:11:assignment:91", { updatedAt: Date.now(), body: "saved before restart" }]]);
+  const acceptedKeys = new Set();
+  const events = [];
+  let requestAttempts = 0;
+  let acceptedOperations = 0;
+  const serverFetch = async (_url, init) => {
+    requestAttempts += 1;
+    const key = init?.headers?.["Idempotency-Key"];
+    assert.equal(key, "dl-restart-exactly-once", "the same durable idempotency key must be reused after worker restart");
+    if (!acceptedKeys.has(key)) {
+      acceptedKeys.add(key);
+      acceptedOperations += 1;
+    }
+    if (requestAttempts === 1) throw new Error("connection dropped after server accepted the operation");
+    return {
+      ok: true, status: 201,
+      headers: { get: name => name === "X-Request-ID" ? "req-restart-123" : null },
+      clone() { return { json: async () => ({ accepted: true, submissionId: 91 }) }; },
+    };
+  };
+  function makeWorkerContext() {
+    return {
+      OFFLINE_MAX_AGE_MS: 90 * 24 * 60 * 60 * 1000,
+      OUTBOX_STORE: "outbox", DRAFT_STORE: "drafts",
+      offlineScope: async () => "user:11",
+      offlineTokenScope: async () => "token:learner",
+      offlineStoreAll: async store => store === "outbox" ? [...outbox.values()] : [...drafts.values()],
+      offlinePut: async (store, row) => (store === "outbox" ? outbox : drafts).set(row.id, row),
+      offlineDelete: async (store, id) => (store === "outbox" ? outbox : drafts).delete(id),
+      offlineGet: async (store, id) => (store === "drafts" ? drafts : outbox).get(id) || null,
+      notifyClients: async event => events.push(event),
+      fetch: serverFetch,
+      Date,
+    };
+  }
+  const firstWorker = vm.runInNewContext("(" + extractTopLevelFunction("async function replayOfflineOutbox") + ")", makeWorkerContext());
+  await firstWorker("Bearer learner-token", 11);
+  assert.equal(outbox.size, 1, "a lost acknowledgement must leave the durable submission queued");
+  const pending = outbox.get("restart-op");
+  pending.nextAttemptAt = 0; // reconnect after the retry backoff has elapsed
+  outbox.set("restart-op", pending);
+
+  // A new VM context represents a restarted service worker; only IndexedDB-like
+  // storage survives, not the worker's in-memory state.
+  const restartedWorker = vm.runInNewContext("(" + extractTopLevelFunction("async function replayOfflineOutbox") + ")", makeWorkerContext());
+  await restartedWorker("Bearer learner-token", 11);
+  await restartedWorker("Bearer learner-token", 11);
+  assert.equal(requestAttempts, 2, "one lost acknowledgement and one idempotent retry are expected");
+  assert.equal(acceptedOperations, 1, "the server must accept the logical submission exactly once");
+  assert.equal(outbox.size, 0, "the acknowledged durable submission must be removed after reconnect");
+  assert.equal(drafts.size, 0, "the matching unchanged draft may clear only after server acknowledgement");
+  assert.ok(events.some(event => event.type === "DALLYLETTER_OFFLINE_SUBMISSION_RESULT" && event.requestId === "req-restart-123"));
+}
+await runOutboxAcrossWorkerRestart();
+
 async function runEmptyOutbox() {
   const events = [];
   const context = {
