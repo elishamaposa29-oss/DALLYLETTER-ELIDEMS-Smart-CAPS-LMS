@@ -144,14 +144,14 @@ router.get("/chat/groups/:groupId/polls", requireAuth, async(req,res)=>{
       await managerHasPermission(actor, "groups.manage") &&
       Boolean(groupCreator && canModerateUser(actor, groupCreator));
     const canDelete = Number(poll.creatorId) === Number(actor.id) || isGroupOwner || isOwnerRole(actor.role) || managerAuthorized;
-    const mayReadCorrectionNotes = Number(poll.creatorId) === Number(actor.id) || hasVoted;
+    const isPollCreator = Number(poll.creatorId) === Number(actor.id);
     const safePoll = { ...poll, canDelete, correctOptionId: poll.autoMark && (poll.creatorId === actor.id || hasVoted) ? poll.correctOptionId : null };
     const myMark = poll.autoMark && hasVoted && poll.correctOptionId != null ? {
       isCorrect: votes.some(vote => Number(vote.userId) === Number(actor.id) && Number(vote.optionId) === Number(poll.correctOptionId)), 
       correctLabel: options.find(option => option.id === poll.correctOptionId)?.label ?? null,
       correctionNote: options.find(option => option.id === votes.find(vote => Number(vote.userId) === Number(actor.id))?.optionId)?.correctionNote ?? null,
     } : null;
-    return { poll: safePoll, options: options.map(option => ({ ...option, correctionNote: mayReadCorrectionNotes ? (option.correctionNote ?? null) : null, voteCount: votes.filter(vote => vote.optionId === option.id).length, selected: votes.some(vote => Number(vote.optionId) === Number(option.id) && Number(vote.userId) === Number(actor.id)) })), totalVotes: new Set(votes.map(vote => vote.userId)).size, myMark };
+    return { poll: safePoll, options: options.map(option => ({ ...option, correctionNote: (isPollCreator || (hasVoted && votes.some(vote => Number(vote.userId) === Number(actor.id) && Number(vote.optionId) === Number(option.id)))) ? (option.correctionNote ?? null) : null, voteCount: votes.filter(vote => vote.optionId === option.id).length, selected: votes.some(vote => Number(vote.optionId) === Number(option.id) && Number(vote.userId) === Number(actor.id)) })), totalVotes: new Set(votes.map(vote => vote.userId)).size, myMark };
   }));
  res.json(out);
 });
