@@ -114,4 +114,12 @@ assert.ok(panel.includes("Selected answers") && panel.includes("entry.answers.ma
 assert.ok(mobilePanel.includes("Optional correction note for each answer") && mobilePanel.includes("Show correction note"), "mobile poll creation and results must support optional correction notes");
 assert.ok(mobilePanel.includes("SELECTED ANSWERS") && mobilePanel.includes("entry.answers.map"), "mobile leaderboard must display selected answers below each ranked learner");
 assert.ok(api.includes("isPollCreator") && api.includes("correctionNote:autoMark") && api.includes("correctionNote: valid.find"), "API must persist notes and restrict their visibility until a learner has submitted an answer");
-console.log("STUDY_GROUP_POLLS_STATIC: PASS (polls, one-shot auto-marking, bulk poll clearing, compact individual deletion, owner actions, normalized authorization, profile links, privacy, haptics, AI diagnostics)");
+
+assert.ok(pollSchema.includes('correctionNote: text("correction_note")'), "poll answer schema must store optional per-answer correction notes");
+assert.ok(pollSchemaGuard.includes("ALTER TABLE poll_options ADD COLUMN IF NOT EXISTS correction_note TEXT"), "existing installations must receive an additive correction-note column");
+assert.ok(pollsApi.includes("correctionNote: selected.correctionNote") && pollsApi.includes("correctionNote: selected?.correctionNote"), "instant and submitted poll results must return only the learner-selected answer note");
+assert.ok(pollsApi.includes("correctionNote: undefined"), "student poll detail must not leak correction notes before selection");
+assert.ok(teacherPolls.includes("correctionNotes") && teacherPolls.includes("<Textarea") && adminPolls.includes("correctionNotes") && adminPolls.includes("<Textarea"), "teacher and admin poll creators must be able to add optional notes to every answer");
+assert.ok(studentPolls.includes("visibleInstantNotes") && studentPolls.includes("visibleResultNotes") && studentPolls.includes("Show correction note"), "web learners must reveal instant and submitted correction notes only on demand");
+assert.ok(mobileFeatureHub.includes("pollCorrectionNotes") && mobileFeatureHub.includes("pollInstantFeedback") && mobileFeatureHub.includes("pollResult.feedback") && mobileFeatureHub.includes("correctionNote"), "mobile poll creation, instant marking and submitted results must support correction notes");
+\nconsole.log("STUDY_GROUP_POLLS_STATIC: PASS (polls, one-shot auto-marking, bulk poll clearing, compact individual deletion, owner actions, normalized authorization, profile links, privacy, haptics, AI diagnostics)");
