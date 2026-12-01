@@ -35,5 +35,6 @@ assert.match(enhancer,/loadPublicMedia\(\)\.finally\(\(\)=>enableOwnerTools\(\)\
 assert.match(enhancer,/process\.env\.VERCEL \? "https:\/\/dallyletter-elidems-smart-caps-lms-4\.onrender\.com" : ""/,"CI without a configured API must not generate failing external network requests");
 assert.match(enhancer,/if\(!cards\.length\|\|!API\)return;/,"public pages must not make relative API requests when no API base is configured");
 assert.match(visuals,/\.dl-section-head \.dl-kicker\{color:#805900\}/,"small gold section labels must meet readable contrast on pale backgrounds");
+assert.match(visuals,/file === homepage \? css \+ interactionCss \+ futureDeckCss : sharedNavigationCss/,"homepage-only visual styles must not be shipped to every public page");
 assert.ok(packageJson.scripts.build.includes("add-owner-card-media.mjs"),"the public build must inject the owner media editor");
 console.log("Owner landing-card media static contract: PASS");
