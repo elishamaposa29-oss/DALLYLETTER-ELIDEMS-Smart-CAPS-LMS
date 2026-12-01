@@ -20,7 +20,9 @@ export function StudyGroupPollPanel({ groupId, token, colors, allowPolls, curren
   const [question,setQuestion]=useState("");
   const [optionsText,setOptionsText]=useState("Yes\nNo");
   const [autoMark,setAutoMark]=useState(false);
-  const [correctOptionIndex,setCorrectOptionIndex]=useState(0);\n  const [correctionNotes,setCorrectionNotes]=useState<string[]>([]);\n  const [visibleCorrectionNoteIds,setVisibleCorrectionNoteIds]=useState<Record<number,number|null>>({});
+  const [correctOptionIndex,setCorrectOptionIndex]=useState(0);
+  const [correctionNotes,setCorrectionNotes]=useState<string[]>([]);
+  const [visibleCorrectionNoteIds,setVisibleCorrectionNoteIds]=useState<Record<number,number|null>>({});
   const [marks,setMarks]=useState<Record<number,Mark>>({});
   const [selectedAnswers,setSelectedAnswers]=useState<Record<number,number>>({});
   const [votingIds,setVotingIds]=useState<Record<number,boolean>>({});
