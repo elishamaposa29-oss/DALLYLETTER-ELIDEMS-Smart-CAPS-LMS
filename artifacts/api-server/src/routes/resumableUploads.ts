@@ -11,7 +11,8 @@ import { contiguousUploadOffset, uploadIsComplete, validateUploadChunk } from ".
 const router = Router();
 const CHUNK_BYTES = 256 * 1024;
 const MAX_UPLOAD_BYTES = isObjectStorageConfigured() ? 250 * 1024 * 1024 : 20 * 1024 * 1024;
-const SESSION_TTL_DAYS = 7;
+// Retain interrupted server-side upload sessions for the same 60-day offline window as lesson content.
+const SESSION_TTL_DAYS = 60;
 const MAX_ACTIVE_SESSIONS_PER_USER = 5;
 const MAX_ACTIVE_UPLOAD_BYTES_PER_USER = 100 * 1024 * 1024;
 
@@ -109,7 +110,7 @@ router.put("/sessions/:id/chunks/:index", requireAuth, async (req, res): Promise
   if (!row || Number(row.byte_offset) !== offset || row.sha256 !== sha256 || Number(row.size_bytes) !== data.length) {
     res.status(409).json({ error: "A different chunk is already stored at this offset." }); return;
   }
-  await pool.query("UPDATE resumable_upload_sessions SET expires_at=now()+interval '7 days' WHERE id=$1 AND user_id=$2", [id, req.currentUser!.id]);
+  await pool.query("UPDATE resumable_upload_sessions SET expires_at=now()+interval '60 days' WHERE id=$1 AND user_id=$2", [id, req.currentUser!.id]);
   res.status(200).json({ accepted: true, index, offset, size: data.length, sha256, nextOffset: offset + data.length });
 });
 
