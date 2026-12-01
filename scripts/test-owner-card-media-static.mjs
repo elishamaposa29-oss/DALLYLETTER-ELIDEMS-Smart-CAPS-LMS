@@ -34,7 +34,7 @@ assert.ok(enhancer.includes("image/jpeg,image/png,image/webp"),"owner must be ab
 assert.match(enhancer,/Upload an image or add an embed link to this card/,"owner control must be a discreet accessible upload icon, not an owner dashboard area");
 assert.ok(enhancer.includes("Embed / destination link (YouTube or HTTPS)"),"card editor must expose an embed-link field");
 assert.ok(enhancer.includes("Image URL (HTTPS image hosted online)"),"owner must be able to set an externally hosted image URL");
-assert.ok(enhancer.includes(String.raw\`body.append(\"imageUrl\"\`),"external image URLs must be submitted independently of destination links");
+assert.ok(enhancer.includes('body.append(\\"imageUrl\\"'),"external image URLs must be submitted independently of destination links");
 assert.match(route,/const imageUrl = normalizeLink\(req.body\?\.imageUrl\)/,"the API must validate image URLs server-side");
 assert.match(route,/Boolean\(req.file\) \|\| imageUrl !== undefined/,"external image URLs must persist through the same owner-only media record");
 assert.match(enhancer,/\.dl-cta-card,\.hero-art/,"the landing hero preview must also expose an owner media control");
