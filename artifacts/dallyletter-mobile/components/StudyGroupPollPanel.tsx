@@ -59,7 +59,7 @@ export function StudyGroupPollPanel({ groupId, token, colors, allowPolls, curren
       });
       const data=await r.json().catch(()=>null);
       if(!r.ok)throw new Error(data?.error||"Poll could not be created.");
-      setQuestion("");setOptionsText("Yes\nNo");setAutoMark(false);setCorrectOptionIndex(0);setComposer(false);await load();
+      setQuestion("");setOptionsText("Yes\nNo");setAutoMark(false);setCorrectOptionIndex(0);setCorrectionNotes([]);setComposer(false);await load();
     }catch(e){setError(e instanceof Error?e.message:"Poll could not be created.");}
   };
 
