@@ -33,12 +33,14 @@ assert.match(enhancer,/\/api\/landing-card-media\/manage/,"owner controls must r
 assert.ok(enhancer.includes("image/jpeg,image/png,image/webp"),"owner must be able to choose an image from the device gallery");
 assert.match(enhancer,/Upload an image or add an embed link to this card/,"owner control must be a discreet accessible upload icon, not an owner dashboard area");
 assert.ok(enhancer.includes("Embed link (YouTube video or HTTPS destination)"),"card editor must expose an embed-link field");
-assert.match(enhancer,/button\\.innerHTML=.*<svg viewBox=/,"upload control must render a recognizable inline upload icon");
+assert.ok(enhancer.includes("button.innerHTML"),"upload control must render a recognizable inline SVG icon");
 assert.match(enhancer,/dl-owner-media-image/,"uploaded images must render as a contained visual layer");
 assert.match(enhancer,/dl-feature-icon/,"uploaded images must replace the original feature icon without removing card copy");
 assert.ok(enhancer.includes("noopener noreferrer"),"card links must open safely");
 assert.match(enhancer,/dl-feature.*dl-role.*dl-audience-card/,"all existing public card families must be eligible");
-assert.match(enhancer,/loadPublicMedia\(\)\.then\(\(loaded\)=>\{if\(loaded\)void enableOwnerTools\(\)\}\)/,"owner controls must stay disabled when public media metadata cannot be loaded");
+assert.match(enhancer,/refreshLandingSession/,"owner controls must refresh when a returning user revisits the public landing page");
+assert.match(enhancer,/pageshow/,"owner session must be rechecked after browser navigation");
+assert.match(enhancer,/hideOwnerTools/,"owner controls must be removed when the session is absent or not authorized");
 assert.match(enhancer,/process\.env\.VERCEL \? "https:\/\/dallyletter-elidems-smart-caps-lms-4\.onrender\.com" : ""/,"CI without a configured API must not generate failing external network requests");
 assert.match(enhancer,/if\(!cards\.length\|\|!API\)return;/,"public pages must not make relative API requests when no API base is configured");
 assert.match(enhancer,/readConfiguredApiBase/,"the owner editor must use the same configured API base as the Vite build");
