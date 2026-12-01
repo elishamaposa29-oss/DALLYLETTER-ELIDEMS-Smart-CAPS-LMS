@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { unlink } from "node:fs/promises";
+import { open, unlink } from "node:fs/promises";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import multer from "multer";
 import { pool } from "@workspace/db";
@@ -58,6 +58,20 @@ function parseImageUpload(req: Request, res: Response, next: NextFunction): void
 
 function validCardKey(value: string): boolean {
   return CARD_KEY_PATTERN.test(value);
+}
+
+async function hasValidImageSignature(filePath: string, mimeType: string): Promise<boolean> {
+  const handle = await open(filePath, "r");
+  try {
+    const header = Buffer.alloc(12);
+    const { bytesRead } = await handle.read(header, 0, header.length, 0);
+    if (mimeType === "image/jpeg") return bytesRead >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+    if (mimeType === "image/png") return bytesRead >= 8 && header.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    if (mimeType === "image/webp") return bytesRead >= 12 && header.toString("ascii", 0, 4) === "RIFF" && header.toString("ascii", 8, 12) === "WEBP";
+    return false;
+  } finally {
+    await handle.close();
+  }
 }
 
 function normalizeLink(value: unknown): string | null | undefined | false {
@@ -139,8 +153,8 @@ router.put("/landing-card-media/:cardKey", requireAuth, requireOwner, parseImage
   let newStorageKey: string | null = null;
   if (req.file) {
     const mime = req.file.mimetype.split(";", 1)[0].trim().toLowerCase();
-    if (!IMAGE_TYPES.has(mime)) {
-      res.status(400).json({ error: "Only JPG, PNG or WebP images are accepted." });
+    if (!IMAGE_TYPES.has(mime) || !(await hasValidImageSignature(req.file.path, mime))) {
+      res.status(400).json({ error: "The uploaded file is not a valid JPG, PNG or WebP image." });
       return;
     }
     newStorageKey = randomUUID();
