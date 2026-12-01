@@ -34,6 +34,21 @@ export default function StudentLearningWork() {
  const request=useCallback(async(path:string,init:RequestInit={})=>{const response=await fetch(getApiUrl(path),{...init,headers:{...headers,...init.headers}});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body?.error||("Request failed (HTTP "+response.status+")"));return body;},[headers]);
  const refresh=useCallback(async()=>{if(!token){setLoading(false);return;}setLoading(true);try{const [a]=await Promise.all([request("/api/assignments"),Promise.resolve(null)]);setAssignments(Array.isArray(a)?a:[]);const lessonRows=Array.isArray(lessons)?lessons:[];const exerciseLists=await Promise.all(lessonRows.map(async (lesson:any)=>{try{const rows=await request("/api/exercises/lessons/"+lesson.id+"/exercises");return Array.isArray(rows)?rows:[];}catch{return [];}}));setExercises(exerciseLists.flat());}catch(e){setNotice(e instanceof Error?e.message:"Could not load learning work.");}finally{setLoading(false);}},[token,request,lessons]);
  const refreshQueue=useCallback(async()=>{if(!user?.id)return;const rows=await listQueuedSubmissions(user.id);setQueuedRows(rows);setQueueCount(rows.length);},[user?.id]);
+ // Recover persisted work after process restart and retry automatically when the
+ // app returns to foreground or connectivity comes back. Backoff remains enforced
+ // by each queue record's nextAttemptAt timestamp.
+ useEffect(()=>{
+  if(!user?.id)return;
+  let active=true;
+  const recover=async()=>{
+   await refreshQueue();
+   if(active&&token)await syncQueue();
+  };
+  void recover();
+  const appState=AppState.addEventListener("change",state=>{if(state==="active")void recover();});
+  const retry=setInterval(()=>{if(AppState.currentState==="active"&&token)void syncQueue();},15000);
+  return()=>{active=false;appState.remove();clearInterval(retry);};
+ },[user?.id,token,refreshQueue,syncQueue]);
  const syncQueue=useCallback(async()=>{
   if(!user?.id||!token||syncLock.current)return;
   syncLock.current=true;setConnectionState("syncing");
