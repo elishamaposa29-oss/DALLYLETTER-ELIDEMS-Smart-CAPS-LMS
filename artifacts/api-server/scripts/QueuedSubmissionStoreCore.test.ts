@@ -272,6 +272,60 @@ test("duplicate delivery replays the stored acknowledgement without executing th
   assert.equal(executions, 1);
 });
 
+test("Android process restart then reconnect delivers a queued submission exactly once", async () => {
+  // The backing map models AsyncStorage's durable on-device database. A new
+  // adapter instance represents a fresh app process after the OS killed it.
+  const durable = new Map<string, string>();
+  const processOne: QueueStorage = {
+    async getItem(key) { return durable.get(key) ?? null; },
+    async setItem(key, value) { durable.set(key, value); },
+  };
+  await enqueueSubmission(processOne, item(11, JSON.stringify({ content: "saved before restart" })));
+  const savedBeforeCrash = (await listQueuedSubmissions(processOne, 11))[0];
+  const stableKey = savedBeforeCrash.idempotencyKey;
+
+  // The server commits the operation, but the app dies before removing its
+  // local outbox row. A retry after restart must replay the server response.
+  const serverRecords = new Map<string, { hash: string; response: { id: number } }>();
+  let businessExecutions = 0;
+  const deliver = (queued: { idempotencyKey: string; path: string; body: string }) => {
+    const hash = hashIdempotentRequest("POST", queued.path, JSON.parse(queued.body));
+    const prior = serverRecords.get(queued.idempotencyKey);
+    if (prior) {
+      const decision = classifyIdempotencyRecord({
+        requestHash: prior.hash, state: "complete" as const,
+        responseStatus: 201, responseBody: prior.response,
+      }, hash);
+      assert.equal(decision.kind, "replay");
+      return decision;
+    }
+    businessExecutions += 1;
+    const response = { id: 7001 };
+    serverRecords.set(queued.idempotencyKey, { hash, response });
+    return { kind: "created" as const, status: 201, body: response };
+  };
+
+  const firstDelivery = deliver(savedBeforeCrash);
+  assert.equal(firstDelivery.kind, "created");
+  assert.equal(businessExecutions, 1);
+  // Simulated abrupt process termination: deliberately do not acknowledge
+  // or delete the local queue item.
+
+  const processAfterRestart: QueueStorage = {
+    async getItem(key) { return durable.get(key) ?? null; },
+    async setItem(key, value) { durable.set(key, value); },
+  };
+  const recovered = (await listQueuedSubmissions(processAfterRestart, 11))[0];
+  assert.ok(recovered, "the queued answer must survive process restart");
+  assert.equal(recovered.idempotencyKey, stableKey, "the original idempotency key must survive restart");
+  const replayed = deliver(recovered);
+  assert.equal(replayed.kind, "replay");
+  assert.deepEqual(replayed.body, { id: 7001 });
+  assert.equal(businessExecutions, 1, "server-side business operation must execute exactly once");
+  await removeQueuedSubmission(processAfterRestart, 11, recovered.id);
+  assert.equal((await listQueuedSubmissions(processAfterRestart, 11)).length, 0);
+});
+
 test("a concurrent duplicate remains pending and a changed payload conflicts", () => {
   const hash = hashIdempotentRequest("POST", "/api/messages", { content: "hello" });
   const pending = classifyIdempotencyRecord({ requestHash: hash, state: "pending", responseStatus: null, responseBody: null }, hash);
