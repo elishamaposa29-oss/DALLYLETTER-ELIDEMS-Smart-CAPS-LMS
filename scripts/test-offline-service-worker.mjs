@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import vm from "node:vm";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const workerPath = path.join(root, "artifacts/dallyletter/public/sw.js");
@@ -243,5 +243,67 @@ assert.equal(afterExpiry.status, 503, "saved learning content must not be served
 assert.equal((await afterExpiry.json()).code, "OFFLINE_CACHE_MISS");
 const futureDated = await runOfflineCacheAtAge(-1);
 assert.equal(futureDated.status, 503, "future-dated cache entries must not bypass the offline retention boundary");
+
+// Exercise the Android queue's real TypeScript core with durable file-backed
+// storage, creating a new storage adapter after the simulated process restart.
+const androidTestDir = await mkdtemp(path.join(process.cwd(), ".offline-android-restart-"));
+try {
+  const compiledCore = path.join(androidTestDir, "QueuedSubmissionStoreCore.mjs");
+  const compile = spawnSync("pnpm", [
+    "--dir", "artifacts/api-server", "exec", "esbuild",
+    "../dallyletter-mobile/components/QueuedSubmissionStoreCore.ts",
+    "--bundle", "--platform=node", "--format=esm", "--outfile=" + compiledCore,
+  ], { cwd: root, encoding: "utf8" });
+  assert.equal(compile.status, 0, compile.stderr || compile.stdout || "Could not compile Android queue core.");
+  const androidQueue = await import(pathToFileURL(compiledCore).href);
+  const storeFile = path.join(androidTestDir, "async-storage.json");
+  class DurableAndroidStorage {
+    async getItem(key) {
+      try { return JSON.parse(await readFile(storeFile, "utf8"))[key] ?? null; }
+      catch (error) { if (error?.code === "ENOENT") return null; throw error; }
+    }
+    async setItem(key, value) {
+      let data = {};
+      try { data = JSON.parse(await readFile(storeFile, "utf8")); }
+      catch (error) { if (error?.code !== "ENOENT") throw error; }
+      data[key] = value;
+      await writeFile(storeFile, JSON.stringify(data), "utf8");
+    }
+  }
+  const firstProcessStorage = new DurableAndroidStorage();
+  await androidQueue.enqueueSubmission(firstProcessStorage, {
+    userId: 11, kind: "assignment", targetId: 91,
+    path: "/api/assignments/91/submit",
+    body: JSON.stringify({ content: "saved before Android restart" }),
+  });
+  const queuedBeforeReconnect = (await androidQueue.listQueuedSubmissions(firstProcessStorage, 11))[0];
+  assert.ok(queuedBeforeReconnect?.idempotencyKey, "Android must persist a stable idempotency key with the queued work");
+
+  // Server commits the first request, but the client loses its acknowledgement.
+  const acceptedKeys = new Set();
+  let acceptedOperations = 0;
+  let requestAttempts = 0;
+  async function simulatedServerAccept(item) {
+    requestAttempts += 1;
+    if (!acceptedKeys.has(item.idempotencyKey)) {
+      acceptedKeys.add(item.idempotencyKey);
+      acceptedOperations += 1;
+    }
+    if (requestAttempts === 1) throw new Error("connection lost after server acceptance");
+  }
+  await assert.rejects(() => simulatedServerAccept(queuedBeforeReconnect), /connection lost/);
+
+  // A fresh adapter instance models process death/relaunch; only durable storage survives.
+  const restartedProcessStorage = new DurableAndroidStorage();
+  const restored = await androidQueue.listQueuedSubmissions(restartedProcessStorage, 11);
+  assert.equal(restored.length, 1, "queued learner work must survive Android process restart");
+  assert.equal(restored[0].idempotencyKey, queuedBeforeReconnect.idempotencyKey, "the same idempotency key must survive restart");
+  await simulatedServerAccept(restored[0]);
+  assert.equal(acceptedOperations, 1, "retry after Android restart must be accepted exactly once by the idempotency contract");
+  await androidQueue.removeQueuedSubmission(restartedProcessStorage, 11, restored[0].id);
+  assert.equal((await androidQueue.listQueuedSubmissions(new DurableAndroidStorage(), 11)).length, 0, "acknowledged work must leave the durable queue");
+} finally {
+  await rm(androidTestDir, { recursive: true, force: true });
+}
 
 console.log("OFFLINE_SERVICE_WORKER: PASS — syntax, account scoping, bounded outbox, drafts and idempotent replay.");
