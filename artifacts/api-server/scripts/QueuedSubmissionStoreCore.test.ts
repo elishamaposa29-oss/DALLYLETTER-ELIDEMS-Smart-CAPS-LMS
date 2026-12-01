@@ -65,6 +65,7 @@ test("automatic queued retries stop at 90 days without deleting learner work", (
   const now = 1_800_000_000_000;
   assert.equal(MAX_QUEUED_SUBMISSION_AGE_MS, 90 * 24 * 60 * 60 * 1000);
   assert.equal(isQueuedSubmissionExpired({ createdAt: new Date(now - 89 * 24 * 60 * 60 * 1000).toISOString() }, now), false);
+  assert.equal(isQueuedSubmissionExpired({ createdAt: new Date(now - 90 * 24 * 60 * 60 * 1000).toISOString() }, now), false, "the queue remains retryable at the inclusive 90-day boundary");
   assert.equal(isQueuedSubmissionExpired({ createdAt: new Date(now - 91 * 24 * 60 * 60 * 1000).toISOString() }, now), true);
   assert.equal(isQueuedSubmissionExpired({ createdAt: "invalid" }, now), true);
 });
