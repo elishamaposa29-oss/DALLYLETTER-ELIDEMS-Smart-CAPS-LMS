@@ -114,7 +114,7 @@ router.put("/landing-card-media/:cardKey", requireAuth, requireOwner, parseImage
   }
 
   const linkUrl = normalizeLink(req.body?.linkUrl);
-  if (linkUrl === undefined) {
+  if (linkUrl === false) {
     res.status(400).json({ error: "Use a valid HTTPS link (YouTube links are supported)." });
     return;
   }
