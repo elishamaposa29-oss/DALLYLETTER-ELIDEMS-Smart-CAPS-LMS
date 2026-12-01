@@ -32,7 +32,7 @@ assert.ok(enhancer.includes("dallyletter_token"),"owner editor must use the auth
 assert.match(enhancer,/\/api\/landing-card-media\/manage/,"owner controls must require server confirmation");
 assert.ok(enhancer.includes("image/jpeg,image/png,image/webp"),"owner must be able to choose an image from the device gallery");
 assert.match(enhancer,/Upload an image or add an embed link to this card/,"owner control must be a discreet accessible upload icon, not an owner dashboard area");
-assert.match(enhancer,/Embed link \\(YouTube video or HTTPS destination\\)/,"card editor must expose an embed-link field");
+assert.ok(enhancer.includes("Embed link (YouTube video or HTTPS destination)"),"card editor must expose an embed-link field");
 assert.match(enhancer,/button\\.innerHTML=.*<svg viewBox=/,"upload control must render a recognizable inline upload icon");
 assert.match(enhancer,/dl-owner-media-image/,"uploaded images must render as a contained visual layer");
 assert.match(enhancer,/dl-feature-icon/,"uploaded images must replace the original feature icon without removing card copy");
