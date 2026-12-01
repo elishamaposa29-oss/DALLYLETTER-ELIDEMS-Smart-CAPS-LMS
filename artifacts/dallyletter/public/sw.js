@@ -165,6 +165,8 @@ async function replayOfflineOutbox(a,userId){
   const scope=await offlineScope(a,userId),fallbackScope=await offlineTokenScope(a);
   const rows=(await offlineStoreAll(OUTBOX_STORE)).filter(x=>x.scope===scope||x.scope===fallbackScope).sort((x,y)=>x.createdAt-y.createdAt);
   let synced=0,failed=0,pending=rows.length;
+  // An empty outbox is the normal steady state; do not broadcast noisy status events.
+  if(rows.length===0)return {synced:0,failed:0,pending:0,total:0,completed:0};
   await notifyClients({type:"DALLYLETTER_OFFLINE_SYNC_STARTED",total:rows.length,pending});
   for(let index=0;index<rows.length;index++){
     const x=rows[index];
