@@ -179,13 +179,13 @@ router.put("/landing-card-media/:cardKey", requireAuth, requireOwner, parseImage
       );
       previousImageUrl = current.rows[0]?.image_url ?? null;
       const saved = await client.query(
-        `INSERT INTO landing_card_media(card_key, image_url, link_url, updated_by, updated_at)
+        \`INSERT INTO landing_card_media(card_key, image_url, link_url, updated_by, updated_at)
          VALUES($1, CASE WHEN $2 THEN $3 ELSE NULL END, CASE WHEN $4 THEN $5 ELSE NULL END, $6, NOW())
          ON CONFLICT(card_key) DO UPDATE SET
            image_url = CASE WHEN $2 THEN EXCLUDED.image_url ELSE landing_card_media.image_url END,
            link_url = CASE WHEN $4 THEN EXCLUDED.link_url ELSE landing_card_media.link_url END,
            updated_by = EXCLUDED.updated_by, updated_at = NOW()
-         RETURNING card_key, image_url, link_url, updated_at`,
+         RETURNING card_key, image_url, link_url, updated_at\`,
         [cardKey, hasImageUpdate, nextImageUrl, hasLinkUpdate, nextLinkUrl, req.currentUser!.id],
       );
       savedRow = saved.rows[0];
@@ -196,22 +196,26 @@ router.put("/landing-card-media/:cardKey", requireAuth, requireOwner, parseImage
     } finally {
       client.release();
     }
+  } catch (error) {
+    if (newStorageKey) await removeStoredMedia(newStorageKey).catch(() => undefined);
+    throw error;
+  }
 
-    const savedImageUrl = typeof savedRow?.image_url === "string" ? savedRow.image_url : null;
-    const oldKey = hasImageUpdate ? previousImageUrl?.match(/^\/api\/landing-card-media\/([a-f0-9-]{36})$/i)?.[1] : undefined;
-    if (oldKey && oldKey !== newStorageKey && previousImageUrl !== savedImageUrl) {
+  const savedImageUrl = typeof savedRow?.image_url === "string" ? savedRow.image_url : null;
+  const oldKey = hasImageUpdate ? previousImageUrl?.match(/^\/api\/landing-card-media\/([a-f0-9-]{36})$/i)?.[1] : undefined;
+  if (oldKey && oldKey !== newStorageKey && previousImageUrl !== savedImageUrl) {
+    try {
       const stillReferenced = await pool.query(
         "SELECT 1 FROM landing_card_media WHERE image_url = $1 LIMIT 1",
         [previousImageUrl],
       );
       if (!stillReferenced.rows.length) await removeStoredMedia(oldKey).catch(() => undefined);
+    } catch {
+      // Preserve the newly published object if old-object cleanup cannot be verified.
     }
-    res.setHeader("Cache-Control", "no-store");
-    res.json(saved.rows[0]);
-  } catch (error) {
-    if (newStorageKey) await removeStoredMedia(newStorageKey).catch(() => undefined);
-    throw error;
   }
+  res.setHeader("Cache-Control", "no-store");
+  res.json(savedRow);
 });
 
 export default router;
