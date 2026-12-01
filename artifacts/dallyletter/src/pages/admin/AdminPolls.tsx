@@ -291,10 +291,12 @@ export default function AdminPolls() {
                     {q.imageUrl && (q.imageUrl.startsWith("/api/") ? <AuthenticatedMedia url={q.imageUrl} type="image" title={q.question} /> : <img src={q.imageUrl} alt={q.question} className="max-h-40 w-full rounded-md object-contain bg-background" />)}
                     <div className="space-y-1.5">
                       {q.options.map((opt, oi) => (
-                        <div key={oi} className="flex gap-2 items-center">
-                          <input type="radio" name={`correct-${qi}`} checked={q.correct === oi} onChange={() => setNewQuestions(qs => qs.map((x, i) => i === qi ? { ...x, correct: oi } : x))} className="accent-emerald-600 mt-0.5" />
-                          <Input placeholder={`Option ${String.fromCharCode(65 + oi)}`} value={opt} className="text-sm h-8"
-                            onChange={e => setNewQuestions(qs => qs.map((x, i) => i === qi ? { ...x, options: x.options.map((o, j) => j === oi ? e.target.value : o) } : x))} />
+                        <div key={oi} className="rounded-lg border bg-background/70 p-2 space-y-2">
+                          <div className="flex gap-2 items-center">
+                            <input type="radio" name={`correct-${qi}`} checked={q.correct === oi} onChange={() => setNewQuestions(qs => qs.map((x, i) => i === qi ? { ...x, correct: oi } : x))} className="accent-emerald-600" />
+                            <Input placeholder={`Option ${String.fromCharCode(65 + oi)}`} value={opt} className="text-sm h-8" onChange={e => setNewQuestions(qs => qs.map((x, i) => i === qi ? { ...x, options: x.options.map((o, j) => j === oi ? e.target.value : o) } : x))} />
+                          </div>
+                          <Textarea rows={2} value={q.correctionNotes?.[oi] ?? ""} onChange={e => setNewQuestions(qs => qs.map((x,i) => i===qi ? {...x,correctionNotes:(x.correctionNotes ?? ["","","",""]).map((note,j)=>j===oi?e.target.value:note)} : x))} placeholder={q.correct===oi?"Optional note for a correct answer":"Optional correction note for this answer"} className="min-h-[56px] resize-y text-xs" />
                         </div>
                       ))}
                       <p className="text-xs text-muted-foreground">Select the radio button next to the correct answer.</p>
