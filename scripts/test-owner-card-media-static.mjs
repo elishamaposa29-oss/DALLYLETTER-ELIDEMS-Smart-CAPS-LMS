@@ -36,6 +36,8 @@ assert.match(enhancer,/dl-feature.*dl-role.*dl-audience-card/,"all existing publ
 assert.match(enhancer,/loadPublicMedia\(\)\.finally\(\(\)=>enableOwnerTools\(\)\)/,"owner controls must wait until saved card media has loaded");
 assert.match(enhancer,/process\.env\.VERCEL \? "https:\/\/dallyletter-elidems-smart-caps-lms-4\.onrender\.com" : ""/,"CI without a configured API must not generate failing external network requests");
 assert.match(enhancer,/if\(!cards\.length\|\|!API\)return;/,"public pages must not make relative API requests when no API base is configured");
+assert.match(enhancer,/readConfiguredApiBase/,"the owner editor must use the same configured API base as the Vite build");
+assert.match(enhancer,/\.env\.production/,"the owner editor must read production Vite environment files");
 assert.match(visuals,/\.dl-section-head \.dl-kicker\{color:#805900\}/,"small gold section labels must meet readable contrast on pale backgrounds");
 assert.match(visuals,/file === homepage \? css \+ interactionCss \+ futureDeckCss : sharedNavigationCss/,"homepage-only visual styles must not be shipped to every public page");
 assert.ok(packageJson.scripts.build.includes("add-owner-card-media.mjs"),"the public build must inject the owner media editor");
