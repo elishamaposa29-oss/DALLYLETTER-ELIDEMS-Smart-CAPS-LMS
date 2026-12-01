@@ -30,5 +30,6 @@ assert.match(enhancer,/dl-owner-media-image/,"uploaded images must render as a c
 assert.match(enhancer,/dl-feature-icon/,"uploaded images must replace the original feature icon without removing card copy");
 assert.ok(enhancer.includes("noopener noreferrer"),"card links must open safely");
 assert.match(enhancer,/dl-feature.*dl-role.*dl-audience-card/,"all existing public card families must be eligible");
+assert.match(enhancer,/loadPublicMedia\(\)\.finally\(\(\)=>enableOwnerTools\(\)\)/,"owner controls must wait until saved card media has loaded");
 assert.ok(packageJson.scripts.build.includes("add-owner-card-media.mjs"),"the public build must inject the owner media editor");
 console.log("Owner landing-card media static contract: PASS");
