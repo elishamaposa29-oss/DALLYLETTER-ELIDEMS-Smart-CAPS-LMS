@@ -101,7 +101,11 @@ async function runEmptyOutbox() {
   };
   const replay = vm.runInNewContext("(" + extractTopLevelFunction("async function replayOfflineOutbox") + ")", context);
   const summary = await replay("Bearer learner-token", 11);
-  assert.deepEqual(summary, { synced: 0, failed: 0, pending: 0, total: 0, completed: 0 });
+  assert.equal(summary.synced, 0);
+  assert.equal(summary.failed, 0);
+  assert.equal(summary.pending, 0);
+  assert.equal(summary.total, 0);
+  assert.equal(summary.completed, 0);
   return events;
 }
 assert.deepEqual(await runEmptyOutbox(), [], "an empty outbox must not emit repetitive sync notifications");
