@@ -70,9 +70,8 @@ export async function uploadFileResumably(options: {
   try { const raw=await AsyncStorage.getItem(key); session=raw?JSON.parse(raw) as UploadSession:null; } catch { session=null; }
   if (session && !session.clientSessionId) { session={...session,clientSessionId:createClientUploadId()}; await AsyncStorage.setItem(key,JSON.stringify(session)); }
   if (session && (session.fileName!==fileName || session.totalBytes!==totalBytes || session.mimeType!==mimeType)) {
-    if(session.sessionId)await requestJson("/api/uploads/sessions/"+session.sessionId,token,{method:"DELETE"}).catch(()=>undefined);
-    if(session.durableUri) await FileSystem.deleteAsync(session.durableUri,{idempotent:true}).catch(()=>undefined);
-    session=null;
+    // A truncated/colliding local key must not destroy another interrupted upload.
+    throw new Error("A different interrupted upload already occupies this local upload key. Cancel it explicitly before starting another file.");
   }
   if (session && session.durableUri) {
     let sourceMismatch=false;
