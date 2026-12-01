@@ -796,6 +796,33 @@ for (const [cardClass, variants] of Object.entries(visualCardVariants)) {
  if (cardIndex !== variants.length) throw new Error("Expected " + variants.length + " existing " + cardClass + " cards, found " + cardIndex + "; refusing to add visuals to an unexpected card set.");
 }
 
+const sharedNavigationCss = `
+/* Dallyletter public visual system */
+html{scroll-padding-top:88px}
+.top{position:sticky;top:0;z-index:60;background:rgba(7,20,43,.96);backdrop-filter:blur(18px);border-bottom:1px solid rgba(230,198,108,.22);box-shadow:0 10px 32px rgba(3,13,31,.16)}
+.nav{position:relative;max-width:1240px;min-height:78px;padding:.8rem clamp(1rem,3vw,2rem)}
+.brand{display:inline-flex;align-items:center;gap:.2rem;letter-spacing:.045em;font-size:.9rem}
+.brand img{filter:drop-shadow(0 4px 12px rgba(230,198,108,.2));transition:transform .3s}
+.brand:hover img{transform:rotate(-7deg) scale(1.05)}
+.navlinks{align-items:center;gap:clamp(.65rem,1.6vw,1.35rem)}
+.navlinks a{font-weight:600;transition:color .2s,background .2s}
+.navlinks a:hover,.navlinks a:focus-visible{color:#e6c66c}
+.dl-menu-toggle{display:none;align-items:center;gap:.6rem;border:1px solid rgba(230,198,108,.4);border-radius:12px;padding:.65rem .85rem;background:rgba(255,255,255,.07);color:#fff;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer}
+.dl-menu-bars,.dl-menu-bars:before,.dl-menu-bars:after{display:block;width:17px;height:2px;background:#e6c66c;border-radius:4px;transition:transform .2s}
+.dl-menu-bars{position:relative}.dl-menu-bars:before,.dl-menu-bars:after{content:"";position:absolute;left:0}
+.dl-menu-bars:before{top:-5px}.dl-menu-bars:after{top:5px}
+.dl-menu-toggle[aria-expanded="true"] .dl-menu-bars{background:transparent}
+.dl-menu-toggle[aria-expanded="true"] .dl-menu-bars:before{top:0;transform:rotate(45deg)}
+.dl-menu-toggle[aria-expanded="true"] .dl-menu-bars:after{top:0;transform:rotate(-45deg)}
+@media(max-width:760px){
+ .nav{min-height:70px;flex-wrap:nowrap}.dl-menu-toggle{display:inline-flex;flex-shrink:0}
+ .navlinks{display:none;position:absolute;left:1rem;right:1rem;top:calc(100% + 8px);z-index:70;flex-direction:column;align-items:stretch;gap:.2rem;padding:.65rem;border:1px solid rgba(230,198,108,.25);border-radius:16px;background:rgba(7,20,43,.985);box-shadow:0 20px 45px rgba(0,0,0,.3)}
+ .navlinks.is-open{display:flex}.navlinks a{padding:.8rem .9rem;border-radius:10px}
+ .navlinks a:hover,.navlinks a:focus-visible{background:rgba(230,198,108,.1)}
+}
+@media(prefers-reduced-motion:reduce){.brand img{transition:none!important}}
+`;
+
 const htmlFiles = [];
 function walk(dir) {
  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -811,7 +838,7 @@ for (const file of htmlFiles) {
   html = html.replace('<div class="navlinks">', '<button class="dl-menu-toggle" type="button" aria-expanded="false" aria-controls="dl-navlinks"><span class="dl-menu-bars" aria-hidden="true"></span><span>Menu</span></button><div class="navlinks" id="dl-navlinks">');
   html = html.replace("</body>", '<script id="dl-mobile-nav-script">(()=>{const button=document.querySelector(".dl-menu-toggle");const menu=document.getElementById("dl-navlinks");if(!button||!menu)return;const close=()=>{button.setAttribute("aria-expanded","false");menu.classList.remove("is-open")};button.addEventListener("click",()=>{const open=button.getAttribute("aria-expanded")!=="true";button.setAttribute("aria-expanded",String(open));menu.classList.toggle("is-open",open)});menu.querySelectorAll("a").forEach(link=>link.addEventListener("click",close));document.addEventListener("keydown",event=>{if(event.key==="Escape")close()});window.addEventListener("resize",()=>{if(window.innerWidth>760)close()})})();</script></body>');
  }
- if (!html.includes("Dallyletter public visual system")) html = html.replace("</style>", css + interactionCss + futureDeckCss + "</style>");
+ const pageEnhancementCss = file === homepage ? css + interactionCss + futureDeckCss : sharedNavigationCss;\n if (!html.includes("Dallyletter public visual system")) html = html.replace("</style>", pageEnhancementCss + "</style>");
  if (file === homepage && !html.includes('class="dl-role-section"')) {
   const heroEndMarker = '</div></div></div><div class="content">';
   if (!html.includes('<div class="wrap"><div class="eyebrow">') || !html.includes('<div class="actions">') || !html.includes(heroEndMarker)) {
