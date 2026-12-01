@@ -143,13 +143,7 @@ router.put("/landing-card-media/:cardKey", requireAuth, requireOwner, parseImage
   }
 
   await ensureSchema();
-  const current = await pool.query(
-    "SELECT image_url, link_url FROM landing_card_media WHERE card_key = $1",
-    [cardKey],
-  );
-  const currentRow = current.rows[0] as { image_url: string | null; link_url: string | null } | undefined;
-
-  let nextImageUrl = currentRow?.image_url ?? null;
+  let nextImageUrl: string | null = null;
   let newStorageKey: string | null = null;
   if (req.file) {
     const mime = req.file.mimetype.split(";", 1)[0].trim().toLowerCase();
@@ -172,23 +166,43 @@ router.put("/landing-card-media/:cardKey", requireAuth, requireOwner, parseImage
   const hasImageUpdate = Boolean(req.file) || String(req.body?.removeImage || "").toLowerCase() === "true";
   const hasLinkUpdate = linkUrl !== undefined;
   const nextLinkUrl = linkUrl === undefined ? null : linkUrl;
+  let previousImageUrl: string | null = null;
+  let savedRow: Record<string, unknown> | undefined;
   try {
-    const saved = await pool.query(
-      `INSERT INTO landing_card_media(card_key, image_url, link_url, updated_by, updated_at)
-       VALUES($1, CASE WHEN $2 THEN $3 ELSE NULL END, CASE WHEN $4 THEN $5 ELSE NULL END, $6, NOW())
-       ON CONFLICT(card_key) DO UPDATE SET
-         image_url = CASE WHEN $2 THEN EXCLUDED.image_url ELSE landing_card_media.image_url END,
-         link_url = CASE WHEN $4 THEN EXCLUDED.link_url ELSE landing_card_media.link_url END,
-         updated_by = EXCLUDED.updated_by, updated_at = NOW()
-       RETURNING card_key, image_url, link_url, updated_at`,
-      [cardKey, hasImageUpdate, nextImageUrl, hasLinkUpdate, nextLinkUrl, req.currentUser!.id],
-    );
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1)::bigint)", [cardKey]);
+      const current = await client.query(
+        "SELECT image_url FROM landing_card_media WHERE card_key = $1 FOR UPDATE",
+        [cardKey],
+      );
+      previousImageUrl = current.rows[0]?.image_url ?? null;
+      const saved = await client.query(
+        \`INSERT INTO landing_card_media(card_key, image_url, link_url, updated_by, updated_at)
+         VALUES($1, CASE WHEN $2 THEN $3 ELSE NULL END, CASE WHEN $4 THEN $5 ELSE NULL END, $6, NOW())
+         ON CONFLICT(card_key) DO UPDATE SET
+           image_url = CASE WHEN $2 THEN EXCLUDED.image_url ELSE landing_card_media.image_url END,
+           link_url = CASE WHEN $4 THEN EXCLUDED.link_url ELSE landing_card_media.link_url END,
+           updated_by = EXCLUDED.updated_by, updated_at = NOW()
+         RETURNING card_key, image_url, link_url, updated_at\`,
+        [cardKey, hasImageUpdate, nextImageUrl, hasLinkUpdate, nextLinkUrl, req.currentUser!.id],
+      );
+      savedRow = saved.rows[0];
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
 
-    const oldKey = hasImageUpdate ? currentRow?.image_url?.match(/^\/api\/landing-card-media\/([a-f0-9-]{36})$/i)?.[1] : undefined;
-    if (oldKey && oldKey !== newStorageKey && currentRow?.image_url !== saved.rows[0]?.image_url) {
+    const savedImageUrl = typeof savedRow?.image_url === "string" ? savedRow.image_url : null;
+    const oldKey = hasImageUpdate ? previousImageUrl?.match(/^\/api\/landing-card-media\/([a-f0-9-]{36})$/i)?.[1] : undefined;
+    if (oldKey && oldKey !== newStorageKey && previousImageUrl !== savedImageUrl) {
       const stillReferenced = await pool.query(
         "SELECT 1 FROM landing_card_media WHERE image_url = $1 LIMIT 1",
-        [currentRow?.image_url],
+        [previousImageUrl],
       );
       if (!stillReferenced.rows.length) await removeStoredMedia(oldKey).catch(() => undefined);
     }
