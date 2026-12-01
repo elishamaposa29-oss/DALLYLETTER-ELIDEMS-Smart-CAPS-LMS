@@ -8,6 +8,19 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const workerPath = path.join(root, "artifacts/dallyletter/public/sw.js");
 const source = await readFile(workerPath, "utf8");
+const mobileWorkPath = path.join(root, "artifacts/dallyletter-mobile/app/(student)/work.tsx");
+const mobileUploadPath = path.join(root, "artifacts/dallyletter-mobile/components/ResumableUpload.ts");
+const uploadRoutePath = path.join(root, "artifacts/api-server/src/routes/resumableUploads.ts");
+const mobileWorkSource = await readFile(mobileWorkPath, "utf8");
+const mobileUploadSource = await readFile(mobileUploadPath, "utf8");
+const uploadRouteSource = await readFile(uploadRoutePath, "utf8");
+assert.ok(mobileWorkSource.includes('AppState.addEventListener("change"'), "Android must recover pending submissions when the app returns to foreground after restart or reconnect.");
+assert.ok(mobileWorkSource.includes("const retry=queueCount>0?setInterval("), "Android must retry pending work while the app is active and connected.");
+assert.ok(mobileWorkSource.includes('"Idempotency-Key":item.idempotencyKey||item.id'), "Android retries must preserve the original idempotency key.");
+assert.ok(uploadRouteSource.includes("const SESSION_TTL_DAYS = 60;"), "Server resumable upload sessions must use the aligned 60-day recovery window.");
+assert.ok(mobileUploadSource.includes("if(sourceMismatch)throw new Error("), "Android must stop on a local upload identity collision without replacing saved work.");
+assert.ok(!/if\(incomingFingerprint!==storedFingerprint\)\s*\{[^}]*FileSystem\.deleteAsync/s.test(mobileUploadSource), "A different newly selected file must never silently delete an interrupted upload source.");
+
 const syntax = spawnSync(process.execPath, ["--check", workerPath], { encoding: "utf8" });
 assert.equal(syntax.status, 0, syntax.stderr || syntax.stdout || "Service worker syntax check failed.");
 
