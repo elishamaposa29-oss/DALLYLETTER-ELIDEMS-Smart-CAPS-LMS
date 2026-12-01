@@ -174,13 +174,13 @@ router.put("/landing-card-media/:cardKey", requireAuth, requireOwner, parseImage
   const nextLinkUrl = linkUrl === undefined ? null : linkUrl;
   try {
     const saved = await pool.query(
-      \`INSERT INTO landing_card_media(card_key, image_url, link_url, updated_by, updated_at)
+      `INSERT INTO landing_card_media(card_key, image_url, link_url, updated_by, updated_at)
        VALUES($1, CASE WHEN $2 THEN $3 ELSE NULL END, CASE WHEN $4 THEN $5 ELSE NULL END, $6, NOW())
        ON CONFLICT(card_key) DO UPDATE SET
          image_url = CASE WHEN $2 THEN EXCLUDED.image_url ELSE landing_card_media.image_url END,
          link_url = CASE WHEN $4 THEN EXCLUDED.link_url ELSE landing_card_media.link_url END,
          updated_by = EXCLUDED.updated_by, updated_at = NOW()
-       RETURNING card_key, image_url, link_url, updated_at\`,
+       RETURNING card_key, image_url, link_url, updated_at`,
       [cardKey, hasImageUpdate, nextImageUrl, hasLinkUpdate, nextLinkUrl, req.currentUser!.id],
     );
 
