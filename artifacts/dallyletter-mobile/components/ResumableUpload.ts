@@ -5,7 +5,8 @@ import { canReserveOfflineUpload } from "@/components/OfflineLearningStoreCore";
 
 type UploadSession = { sessionId: string | null; clientSessionId: string; durableUri: string; fileName: string; totalBytes: number; mimeType: string; fingerprint: string; updatedAt: number };
 type UploadProgress = { sentBytes: number; totalBytes: number; percent: number };
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// Keep the durable source and resumable metadata for the full 60-day offline window.
+const SESSION_TTL_MS = 60 * 24 * 60 * 60 * 1000;
 const MAX_LOCAL_UPLOAD_SESSIONS = 5;
 const MAX_LOCAL_UPLOAD_BYTES = 100 * 1024 * 1024;
 const createClientUploadId = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16); });
@@ -25,22 +26,8 @@ async function ensureLocalUploadCapacity(userId:number,incomingBytes:number,curr
   }
 }
 
-async function pruneExpiredUploadSessions(userId:number,token:string):Promise<void> {
-  const prefix="dallyletter_resumable_upload_v1_user_"+userId+"_";
-  const keys=(await AsyncStorage.getAllKeys()).filter(key=>key.startsWith(prefix));
-  if(!keys.length)return;
-  const rows=await AsyncStorage.multiGet(keys);
-  for(const [key,raw] of rows) {
-    if(!raw)continue;
-    try {
-      const session=JSON.parse(raw) as UploadSession;
-      if(Date.now()-Number(session.updatedAt||0)<=SESSION_TTL_MS)continue;
-      if(session.sessionId)await requestJson("/api/uploads/sessions/"+session.sessionId,token,{method:"DELETE"}).catch(()=>undefined);
-      if(session.durableUri)await FileSystem.deleteAsync(session.durableUri,{idempotent:true}).catch(()=>undefined);
-      await AsyncStorage.removeItem(key);
-    } catch { await AsyncStorage.removeItem(key).catch(()=>undefined); }
-  }
-}
+// Expired server sessions are recreated with the same clientSessionId on reconnect.
+// Never delete the local durable source automatically; it is learner work.
 
 async function requestJson(url: string, token: string, init: RequestInit = {}) {
   const response = await fetch(getApiUrl(url), { ...init, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", ...(init.headers || {}) } });
@@ -81,7 +68,6 @@ export async function uploadFileResumably(options: {
   const { userId, token, uri, fileName, mimeType, totalBytes, onProgress } = options;
   if (!Number.isSafeInteger(userId) || userId < 1 || !uri || !token || !fileName || !mimeType || !Number.isSafeInteger(totalBytes) || totalBytes < 1) throw new Error("Invalid resumable upload details.");
   const key = sessionKey(userId,fileName,totalBytes,mimeType);
-  await pruneExpiredUploadSessions(userId,token);
   let session: UploadSession | null = null;
   try { const raw=await AsyncStorage.getItem(key); session=raw?JSON.parse(raw) as UploadSession:null; } catch { session=null; }
   if (session && !session.clientSessionId) { session={...session,clientSessionId:createClientUploadId()}; await AsyncStorage.setItem(key,JSON.stringify(session)); }
