@@ -39,10 +39,15 @@ export async function ensureConnectSchema(): Promise<void> {
       response_status integer,
       response_body jsonb,
       created_at timestamptz NOT NULL DEFAULT now(),
-      expires_at timestamptz NOT NULL DEFAULT (now() + interval '60 days'),
+      expires_at timestamptz NOT NULL DEFAULT (now() + interval '90 days'),
       PRIMARY KEY (user_id,idempotency_key)
     )`);
     await client.query("CREATE INDEX IF NOT EXISTS api_idempotency_expiry_idx ON api_idempotency_records(expires_at)");
+    // Keep server replay protection at least as long as web and Android queued submissions.
+    // Extend existing 60-day records before pruning so startup cannot erase a valid 90-day key.
+    await client.query("ALTER TABLE api_idempotency_records ALTER COLUMN expires_at SET DEFAULT (now() + interval '90 days')");
+    await client.query("UPDATE api_idempotency_records SET expires_at=created_at+interval '90 days' WHERE expires_at < created_at+interval '90 days' AND created_at > now()-interval '90 days'");
+    await client.query("DELETE FROM api_idempotency_records WHERE expires_at < now()");
     await client.query(`CREATE TABLE IF NOT EXISTS resumable_upload_sessions (
       id uuid PRIMARY KEY,
       user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
