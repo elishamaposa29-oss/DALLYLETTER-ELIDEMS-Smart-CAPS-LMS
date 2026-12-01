@@ -22,6 +22,12 @@ const [api, panel, mobilePanel, groups, studyGroupsApi, studentChat, teacherChat
   read("../artifacts/api-server/src/routes/ownerCommandCenter.ts"),
   read("../artifacts/dallyletter/src/App.tsx"),
   read("../artifacts/dallyletter/src/components/DashboardLayout.tsx"),
+  read("../lib/db/src/schema/polls.ts"),
+  read("../artifacts/api-server/src/lib/ensurePollCorrectionSchema.ts"),
+  read("../artifacts/api-server/src/routes/polls.ts"),
+  read("../artifacts/dallyletter/src/pages/teacher/TeacherPolls.tsx"),
+  read("../artifacts/dallyletter/src/pages/admin/AdminPolls.tsx"),
+  read("../artifacts/dallyletter-mobile/components/FeatureHub.tsx"),
 ]);
 
 assert.ok(api.includes('router.get("/chat/polls/:pollId/leaderboard"'), "group polls must expose a leaderboard endpoint");
