@@ -89,6 +89,23 @@ async function runOutboxWithStatus(status, createdAt = Date.now()) {
   return { outbox, drafts, events, fetchCalls };
 }
 
+async function runEmptyOutbox() {
+  const events = [];
+  const context = {
+    OUTBOX_STORE: "outbox",
+    offlineScope: async () => "user:11",
+    offlineTokenScope: async () => "token:learner",
+    offlineStoreAll: async () => [],
+    notifyClients: async event => events.push(event),
+    Date,
+  };
+  const replay = vm.runInNewContext("(" + extractTopLevelFunction("async function replayOfflineOutbox") + ")", context);
+  const summary = await replay("Bearer learner-token", 11);
+  assert.deepEqual(summary, { synced: 0, failed: 0, pending: 0, total: 0, completed: 0 });
+  return events;
+}
+assert.deepEqual(await runEmptyOutbox(), [], "an empty outbox must not emit repetitive sync notifications");
+
 const unauthorizedReplay = await runOutboxWithStatus(401);
 assert.equal(unauthorizedReplay.outbox.size, 1, "expired authentication must never delete a queued submission");
 assert.equal(unauthorizedReplay.drafts.size, 1, "learner draft must survive authentication failure");
