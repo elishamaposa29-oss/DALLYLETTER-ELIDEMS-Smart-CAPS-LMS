@@ -40,7 +40,8 @@ const imageUpload = multer({
   limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
   fileFilter: (_req, file, callback) => {
     const mime = file.mimetype.split(";", 1)[0].trim().toLowerCase();
-    callback(IMAGE_TYPES.has(mime) ? null : new Error("Only JPG, PNG or WebP images are accepted."), IMAGE_TYPES.has(mime));
+    if (IMAGE_TYPES.has(mime)) callback(null, true);
+    else callback(new Error("Only JPG, PNG or WebP images are accepted."));
   },
 });
 
