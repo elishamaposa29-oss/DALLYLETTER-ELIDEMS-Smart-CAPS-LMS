@@ -5,6 +5,8 @@ import path from "node:path";
 const root=path.resolve("..","..");
 const route=fs.readFileSync(path.join(root,"artifacts/api-server/src/routes/landingCardMedia.ts"),"utf8");
 const routes=fs.readFileSync(path.join(root,"artifacts/api-server/src/routes/index.ts"),"utf8");
+const schema=fs.readFileSync(path.join(root,"lib/db/src/schema/landingCardMedia.ts"),"utf8");
+const schemaIndex=fs.readFileSync(path.join(root,"lib/db/src/schema/index.ts"),"utf8");
 const enhancer=fs.readFileSync(path.join(root,"scripts/add-owner-card-media.mjs"),"utf8");
 const packageJson=JSON.parse(fs.readFileSync(path.join(root,"artifacts/dallyletter/package.json"),"utf8"));
 
@@ -17,6 +19,8 @@ assert.match(route,/parsed\.protocol !== "https:"/,"links must reject non-HTTPS 
 assert.match(route,/persistUploadedMedia/,"images must use the existing durable media provider/fallback");
 assert.match(route,/streamStoredMedia/,"public images must be served through stored-media handling");
 assert.match(routes,/landingCardMediaRouter/,"landing card media routes must be registered");
+assert.match(schema,/pgTable\("landing_card_media"/,"landing card media must be part of the canonical Drizzle schema");
+assert.match(schemaIndex,/landingCardMedia/,"landing card media schema must be exported");
 assert.ok(enhancer.includes("dallyletter_token"),"owner editor must use the authenticated Dallyletter session");
 assert.match(enhancer,/\/api\/landing-card-media\/manage/,"owner controls must require server confirmation");
 assert.ok(enhancer.includes("image/jpeg,image/png,image/webp"),"owner must be able to choose an image from the device gallery");
