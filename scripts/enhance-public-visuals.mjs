@@ -838,7 +838,8 @@ for (const file of htmlFiles) {
   html = html.replace('<div class="navlinks">', '<button class="dl-menu-toggle" type="button" aria-expanded="false" aria-controls="dl-navlinks"><span class="dl-menu-bars" aria-hidden="true"></span><span>Menu</span></button><div class="navlinks" id="dl-navlinks">');
   html = html.replace("</body>", '<script id="dl-mobile-nav-script">(()=>{const button=document.querySelector(".dl-menu-toggle");const menu=document.getElementById("dl-navlinks");if(!button||!menu)return;const close=()=>{button.setAttribute("aria-expanded","false");menu.classList.remove("is-open")};button.addEventListener("click",()=>{const open=button.getAttribute("aria-expanded")!=="true";button.setAttribute("aria-expanded",String(open));menu.classList.toggle("is-open",open)});menu.querySelectorAll("a").forEach(link=>link.addEventListener("click",close));document.addEventListener("keydown",event=>{if(event.key==="Escape")close()});window.addEventListener("resize",()=>{if(window.innerWidth>760)close()})})();</script></body>');
  }
- const pageEnhancementCss = file === homepage ? css + interactionCss + futureDeckCss : sharedNavigationCss;\n if (!html.includes("Dallyletter public visual system")) html = html.replace("</style>", pageEnhancementCss + "</style>");
+ const pageEnhancementCss = file === homepage ? css + interactionCss + futureDeckCss : sharedNavigationCss;
+ if (!html.includes("Dallyletter public visual system")) html = html.replace("</style>", pageEnhancementCss + "</style>");
  if (file === homepage && !html.includes('class="dl-role-section"')) {
   const heroEndMarker = '</div></div></div><div class="content">';
   if (!html.includes('<div class="wrap"><div class="eyebrow">') || !html.includes('<div class="actions">') || !html.includes(heroEndMarker)) {
