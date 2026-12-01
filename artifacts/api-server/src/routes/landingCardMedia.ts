@@ -66,7 +66,7 @@ function normalizeLink(value: unknown): string | null | undefined | false {
     if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) return false;
     return parsed.toString();
   } catch {
-    return undefined;
+    return false;
   }
 }
 
