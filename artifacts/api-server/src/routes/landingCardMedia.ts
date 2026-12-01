@@ -1,0 +1,172 @@
+import { randomUUID } from "node:crypto";
+import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
+import multer from "multer";
+import { pool } from "@workspace/db";
+import { requireAuth, requireOwner } from "../lib/auth-middleware";
+import { ensureMediaDirectory, getMediaDirectory, persistUploadedMedia, removeStoredMedia, streamStoredMedia } from "../lib/media-storage";
+
+const router: IRouter = Router();
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const CARD_KEY_PATTERN = /^[a-z0-9][a-z0-9:_-]{0,159}$/;
+
+let schemaReady: Promise<void> | null = null;
+function ensureSchema(): Promise<void> {
+  if (!schemaReady) {
+    schemaReady = pool.query(`
+      CREATE TABLE IF NOT EXISTS landing_card_media (
+        card_key TEXT PRIMARY KEY,
+        image_url TEXT,
+        link_url TEXT,
+        updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `).then(() => pool.query("CREATE INDEX IF NOT EXISTS landing_card_media_updated_at_idx ON landing_card_media(updated_at DESC)")).then(() => undefined).catch((error) => {
+      schemaReady = null;
+      throw error;
+    });
+  }
+  return schemaReady;
+}
+
+const imageUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, callback) => {
+      void ensureMediaDirectory().then(() => callback(null, getMediaDirectory())).catch((error: Error) => callback(error, ""));
+    },
+    filename: (_req, _file, callback) => callback(null, `landing-${randomUUID()}`),
+  }),
+  limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
+  fileFilter: (_req, file, callback) => {
+    const mime = file.mimetype.split(";", 1)[0].trim().toLowerCase();
+    callback(null, IMAGE_TYPES.has(mime));
+  },
+});
+
+function parseImageUpload(req: Request, res: Response, next: NextFunction): void {
+  imageUpload.single("image")(req, res, (error) => {
+    if (error) {
+      res.status(400).json({ error: error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE" ? "Choose an image smaller than 10 MB." : "Only JPG, PNG or WebP images are accepted." });
+      return;
+    }
+    next();
+  });
+}
+
+function validCardKey(value: string): boolean {
+  return CARD_KEY_PATTERN.test(value);
+}
+
+function normalizeLink(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === "") return null;
+  if (typeof value !== "string" || value.length > 2048) return undefined;
+  try {
+    const parsed = new URL(value.trim());
+    if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) return undefined;
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+router.get("/landing-card-media", async (_req, res): Promise<void> => {
+  await ensureSchema();
+  const result = await pool.query(
+    "SELECT card_key, image_url, link_url, updated_at FROM landing_card_media ORDER BY card_key",
+  );
+  res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
+  res.json({ items: result.rows });
+});
+
+// This endpoint is intentionally separate from the public read endpoint.
+// The UI uses it only to decide whether to show owner editing controls.
+router.get("/landing-card-media/manage", requireAuth, requireOwner, (_req, res): void => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ allowed: true });
+});
+
+router.get("/landing-card-media/:storageKey", async (req, res): Promise<void> => {
+  const storageKey = String(req.params.storageKey || "");
+  if (!/^[a-f0-9-]{36}$/i.test(storageKey)) {
+    res.status(400).json({ error: "Invalid image key." });
+    return;
+  }
+  const stored = await streamStoredMedia(storageKey, typeof req.headers.range === "string" ? req.headers.range : undefined);
+  if (!stored) {
+    res.status(404).json({ error: "Image not found." });
+    return;
+  }
+  stored.headers.forEach((value, key) => {
+    if (key.toLowerCase() !== "cache-control") res.setHeader(key, value);
+  });
+  res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Disposition", "inline");
+  res.status(stored.status).send(Buffer.from(await stored.arrayBuffer()));
+});
+
+router.put("/landing-card-media/:cardKey", requireAuth, requireOwner, parseImageUpload, async (req, res): Promise<void> => {
+  const cardKey = String(req.params.cardKey || "");
+  if (!validCardKey(cardKey)) {
+    res.status(400).json({ error: "Invalid landing card identifier." });
+    return;
+  }
+
+  const linkUrl = normalizeLink(req.body?.linkUrl);
+  if (linkUrl === undefined) {
+    res.status(400).json({ error: "Use a valid HTTPS link (YouTube links are supported)." });
+    return;
+  }
+
+  await ensureSchema();
+  const current = await pool.query(
+    "SELECT image_url, link_url FROM landing_card_media WHERE card_key = $1",
+    [cardKey],
+  );
+  const currentRow = current.rows[0] as { image_url: string | null; link_url: string | null } | undefined;
+
+  let nextImageUrl = currentRow?.image_url ?? null;
+  let newStorageKey: string | null = null;
+  if (req.file) {
+    const mime = req.file.mimetype.split(";", 1)[0].trim().toLowerCase();
+    if (!IMAGE_TYPES.has(mime)) {
+      res.status(400).json({ error: "Only JPG, PNG or WebP images are accepted." });
+      return;
+    }
+    newStorageKey = randomUUID();
+    try {
+      await persistUploadedMedia(newStorageKey, mime, req.file.path);
+      nextImageUrl = `/api/landing-card-media/${newStorageKey}`;
+    } catch (error) {
+      res.status(503).json({ error: error instanceof Error ? error.message : "Image storage is temporarily unavailable." });
+      return;
+    }
+  } else if (String(req.body?.removeImage || "").toLowerCase() === "true") {
+    nextImageUrl = null;
+  }
+
+  const nextLinkUrl = linkUrl === undefined ? currentRow?.link_url ?? null : linkUrl;
+  try {
+    const saved = await pool.query(
+      `INSERT INTO landing_card_media(card_key, image_url, link_url, updated_by, updated_at)
+       VALUES($1, $2, $3, $4, NOW())
+       ON CONFLICT(card_key) DO UPDATE SET image_url = EXCLUDED.image_url, link_url = EXCLUDED.link_url,
+         updated_by = EXCLUDED.updated_by, updated_at = NOW()
+       RETURNING card_key, image_url, link_url, updated_at`,
+      [cardKey, nextImageUrl, nextLinkUrl, req.currentUser!.id],
+    );
+
+    const oldKey = currentRow?.image_url?.match(/^\/api\/landing-card-media\/([a-f0-9-]{36})$/i)?.[1];
+    if (oldKey && oldKey !== newStorageKey && oldKey !== nextImageUrl?.split("/").pop()) {
+      await removeStoredMedia(oldKey).catch(() => undefined);
+    }
+    res.setHeader("Cache-Control", "no-store");
+    res.json(saved.rows[0]);
+  } catch (error) {
+    if (newStorageKey) await removeStoredMedia(newStorageKey).catch(() => undefined);
+    throw error;
+  }
+});
+
+export default router;
