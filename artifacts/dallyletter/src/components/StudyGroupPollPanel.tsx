@@ -139,7 +139,7 @@ export function StudyGroupPollPanel({ groupId, allowPolls = true, inline = false
     setCreating(true);
     try {
       await apiJson(`/api/chat/groups/${groupId}/polls`, { method: "POST", body: JSON.stringify({ question: question.trim(), options, correctionNotes: options.map((_, index) => correctionNotes[index]?.trim() ?? ""), autoMark, correctOption: options[correctOptionIndex], allowMultiple: false }) });
-      setQuestion(""); setOptionsText("Yes\nNo"); setComposerOpen(false); await load();
+      setQuestion(""); setOptionsText("Yes\nNo"); setCorrectionNotes([]); setComposerOpen(false); await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Poll could not be created."); }
     finally { setCreating(false); }
   };
