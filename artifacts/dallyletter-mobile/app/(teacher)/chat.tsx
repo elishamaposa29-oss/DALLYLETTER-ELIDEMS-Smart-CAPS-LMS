@@ -161,7 +161,7 @@ export default function TeacherChat() {
         />
       )}
 
-      <StudyGroupPollPanel groupId={selectedGroupId} token={token} colors={colors} allowPolls={selectedGroup?.canCreatePolls ?? selectedGroup?.settings?.allowPolls !== false} />
+      <StudyGroupPollPanel groupId={selectedGroupId} token={token} colors={colors} allowPolls={selectedGroup?.canCreatePolls ?? selectedGroup?.settings?.allowPolls !== false} currentUserId={user?.id ?? null} />
       <Modal visible={groupHubOpen && Boolean(selectedGroup)} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setGroupHubOpen(false)}>
         <View style={{flex:1,backgroundColor:colors.background,paddingTop:insets.top+12}}>
           <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",paddingHorizontal:20,paddingBottom:16,borderBottomWidth:1,borderBottomColor:colors.border}}>
