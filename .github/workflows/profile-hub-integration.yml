@@ -136,6 +136,9 @@ jobs:
           API_BASE_URL: http://127.0.0.1:4000
         run: node artifacts/api-server/scripts/smoke-post-merge-routes.mjs
 
+      - name: Test owner-only landing-card media upload, public isolation and concurrent updates
+        run: node .github/scripts/test-owner-card-media-integration.mjs
+
       - name: Diagnose deployed Render API route surface (read-only, no credentials)
         # Production uptime is observed, but must not suppress isolated PostgreSQL/API integration tests.
         continue-on-error: true
