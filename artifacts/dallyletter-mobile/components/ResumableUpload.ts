@@ -19,7 +19,7 @@ async function ensureLocalUploadCapacity(userId:number,incomingBytes:number,curr
   const rows=await Promise.all(keys.map(async key=>{
     try{return JSON.parse((await AsyncStorage.getItem(key))||"null") as UploadSession|null;}catch{return null;}
   }));
-  const active=rows.filter((row):row is UploadSession=>Boolean(row?.durableUri&&Number.isSafeInteger(row.totalBytes)&&row.totalBytes>0&&Number.isFinite(row.updatedAt)&&Date.now()-row.updatedAt<=SESSION_TTL_MS));
+  const active=rows.filter((row):row is UploadSession=>Boolean(row?.durableUri&&Number.isSafeInteger(row.totalBytes)&&row.totalBytes>0&&Number.isFinite(row.updatedAt)));
   const activeBytes=active.reduce((sum,row)=>sum+row.totalBytes,0);
   if(!canReserveOfflineUpload(active.length,activeBytes,incomingBytes,MAX_LOCAL_UPLOAD_SESSIONS,MAX_LOCAL_UPLOAD_BYTES)){
     throw new Error("Device upload storage limit reached. Finish or cancel an existing upload before starting another; existing drafts and interrupted files were preserved.");
