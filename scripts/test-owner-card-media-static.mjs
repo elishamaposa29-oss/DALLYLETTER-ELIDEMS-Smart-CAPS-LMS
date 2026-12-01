@@ -33,7 +33,7 @@ assert.match(enhancer,/dl-owner-media-image/,"uploaded images must render as a c
 assert.match(enhancer,/dl-feature-icon/,"uploaded images must replace the original feature icon without removing card copy");
 assert.ok(enhancer.includes("noopener noreferrer"),"card links must open safely");
 assert.match(enhancer,/dl-feature.*dl-role.*dl-audience-card/,"all existing public card families must be eligible");
-assert.match(enhancer,/loadPublicMedia\(\)\.finally\(\(\)=>enableOwnerTools\(\)\)/,"owner controls must wait until saved card media has loaded");
+assert.match(enhancer,/loadPublicMedia\(\)\.then\(\(loaded\)=>\{if\(loaded\)void enableOwnerTools\(\)\}\)/,"owner controls must stay disabled when public media metadata cannot be loaded");
 assert.match(enhancer,/process\.env\.VERCEL \? "https:\/\/dallyletter-elidems-smart-caps-lms-4\.onrender\.com" : ""/,"CI without a configured API must not generate failing external network requests");
 assert.match(enhancer,/if\(!cards\.length\|\|!API\)return;/,"public pages must not make relative API requests when no API base is configured");
 assert.match(enhancer,/readConfiguredApiBase/,"the owner editor must use the same configured API base as the Vite build");
