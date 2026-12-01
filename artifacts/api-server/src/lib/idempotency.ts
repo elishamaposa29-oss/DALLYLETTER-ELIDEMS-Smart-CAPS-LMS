@@ -43,7 +43,7 @@ export async function idempotencyMiddleware(req: Request, res: Response, next: N
     );
     if (!inserted.rowCount) {
       const existing = await pool.query(
-        "SELECT request_hash,state,response_status,response_body FROM api_idempotency_records WHERE user_id=$1 AND idempotency_key=$2 AND expires_at>now()",
+        "SELECT request_hash,state,response_status,response_body FROM api_idempotency_records WHERE user_id=$1 AND idempotency_key=$2 AND expires_at>=now()",
         [userId, key],
       );
       const record = existing.rows[0];
