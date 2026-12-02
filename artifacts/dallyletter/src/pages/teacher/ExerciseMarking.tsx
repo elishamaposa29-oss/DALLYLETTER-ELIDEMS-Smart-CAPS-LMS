@@ -414,10 +414,11 @@ export default function ExerciseMarking() {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Could not load submission.");
       const loadedAnswers = (d.answers ?? []) as Answer[];
+      const loadedMarkingData=Object.fromEntries(loadedAnswers.map(a=>[a.id,a.markingData??{ticks:[]}])) as Record<number,Record<string,any>>;
       setAnswers(loadedAnswers);
-      setMarks(Object.fromEntries(loadedAnswers.map((a) => [a.id, String(a.awardedMarks ?? "0")])));
+      setMarks(Object.fromEntries(loadedAnswers.map(a=>{const question=questions.find(q=>q.id===a.questionId);const proposal=loadedMarkingData[a.id]?.aiProposal;const deterministicPoll=question?.type==="poll"&&d.submission?.status!=="marked"&&proposal?.method==="deterministic-poll";return [a.id,String(deterministicPoll?proposal.awardedMarks:a.awardedMarks??"0")]})));
       setNotes(Object.fromEntries(loadedAnswers.map((a) => [a.id, String(a.correctionNotes ?? "")])));
-      setMarkingData(Object.fromEntries(loadedAnswers.map((a) => [a.id, a.markingData ?? { ticks: [] }])))
+      setMarkingData(loadedMarkingData)
       setOverallComment(d.submission?.overallComment ?? "");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not load submission.");
