@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getApiUrl, useListLessons } from "@workspace/api-client-react";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
-import { AppState, Modal, Platform, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { AppState, Image, Modal, Platform, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import AuthenticatedMediaPreview from "@/components/AuthenticatedMediaPreview";
@@ -378,7 +378,7 @@ export default function StudentLessons() {
               </View>
               <TouchableOpacity accessibilityRole="button" onPress={() => openLesson(lesson)} style={{ marginBottom: 10 }}>
                 <Text style={{ color: colors.primary, fontSize: 19, lineHeight: 25, fontFamily: "Inter_700Bold" }}>{lesson.title}</Text>
-                <Text style={s.meta}>{lesson.teacherName ? "by " + lesson.teacherName + " · " : ""}{lesson.grade ? "Grade " + lesson.grade : ""}{lesson.createdAt ? " · " + new Date(lesson.createdAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : ""}</Text>
+                <View style={{flexDirection:"row",alignItems:"center",gap:7,marginTop:4}}>{lesson.teacherAvatarUrl ? <Image source={{uri:/^https?:\/\//i.test(String(lesson.teacherAvatarUrl))?String(lesson.teacherAvatarUrl):getApiUrl(String(lesson.teacherAvatarUrl)),headers:token?{Authorization:"Bearer "+token}:undefined}} style={{width:26,height:26,borderRadius:13,backgroundColor:colors.border}}/> : null}<Text style={s.meta}>{lesson.teacherName ? "by " + lesson.teacherName + " · " : ""}{lesson.grade ? "Grade " + lesson.grade : ""}{lesson.createdAt ? " · " + new Date(lesson.createdAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : ""}</Text></View>
               </TouchableOpacity>
               {hasMedia ? <View style={{ marginBottom: 12 }}><AuthenticatedMediaPreview url={String(lesson.mediaUrl)} height={210} accessibilityLabel={String(lesson.title || "Lesson media")} /></View> : null}
               {lesson.content ? <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background, padding: 13, marginBottom: 10 }}>
