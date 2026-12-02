@@ -588,13 +588,14 @@ export default function ExerciseMarking() {
                 const answered=isAnswered(a);
                 const reviewed=markingData[a.id]?.teacherReviewed===true;
                 const aiProposal=(markingData[a.id]?.aiProposal??null) as Record<string,unknown>|null;
+                const questionAttachment=q?.config?.attachment as {url?:string;fileName?:string;mimeType?:string}|undefined;
                 return (
                   <div key={a.id} className="relative space-y-3 rounded-xl border p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg">{selectedSubmission.status === "marked" ? <Badge className="absolute right-3 top-3 gap-1 bg-emerald-600 text-white"><CheckCircle2 className="h-3.5 w-3.5" />Mark submitted</Badge> : (canEdit?<FloatingMark value={marks[a.id] ?? "0"} max={q?.marksAllocated} onChange={value=>setMarks(m=>({...m,[a.id]:value}))}/>:null)}
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <div className="font-medium">Question {q?.position != null ? q.position + 1 : i + 1}</div><div className="mt-1 flex flex-wrap gap-1.5"><Badge variant={answered?"secondary":"destructive"}>{answered?"Answered":"Unanswered"}</Badge><Badge variant={reviewed?"default":"outline"}>{reviewed?"Reviewed":"Unmarked / needs review"}</Badge>{aiProposal&&<Badge className="bg-violet-500/10 text-violet-700">AI suggestion · {Math.round(Number(aiProposal.confidence??0)*100)}% confidence</Badge>}</div>
                         {q?.prompt && <div className="prose prose-sm dark:prose-invert mt-1 max-w-none break-words" dangerouslySetInnerHTML={{ __html: sanitizeRichText(q.prompt) }} />}
-                        {(q?.config?.attachment as {url?:string;fileName?:string;mimeType?:string}|undefined)?.url && <div className="mt-3 rounded-lg border border-white/30 bg-white/20 p-2 backdrop-blur-xl"><p className="mb-2 text-xs font-medium text-muted-foreground">Question attachment · reference material</p><AuthenticatedMedia url={((q?.config?.attachment as {url?:string}|undefined)?.url) ?? ""} type={mediaTypeFor((q.config.attachment as {url:string}).url)} title={(q?.config?.attachment as {fileName?:string}|undefined)?.fileName ?? `Question ${i+1} attachment`} /></div>}
+                        {questionAttachment?.url && <div className="mt-3 rounded-lg border border-white/30 bg-white/20 p-2 backdrop-blur-xl"><p className="mb-2 text-xs font-medium text-muted-foreground">Question attachment · reference material</p><AuthenticatedMedia url={questionAttachment.url} type={mediaTypeFor(questionAttachment.url)} title={questionAttachment.fileName ?? `Question ${i+1} attachment`} /></div>}
                       </div>
                       <Badge variant="secondary">{q?.marksAllocated ?? "—"} marks</Badge>
                     </div>
