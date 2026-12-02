@@ -128,7 +128,7 @@ function MediaMarkOverlay({ data, onChange }: { data: Record<string, unknown> | 
   const [eraseTarget, setEraseTarget] = useState<"all" | "pen" | "ticks" | "pointers" | "labels">("all");
   const [zoom, setZoom] = useState(1);
   const [magnifierOpen, setMagnifierOpen] = useState(false);
-  const actionZoomLimit = tool === "eraser" ? 3 : tool === "pointer" ? 3.5 : tool === "text" ? 2.5 : 5;
+  const actionZoomLimit = tool === "pointer" ? 6 : tool === "text" ? 4 : 8;
   const [toolbarPosition,setToolbarPosition]=useState({x:12,y:12});
   const toolbarDrag=useRef<{x:number;y:number;left:number;top:number}|null>(null);
   const panStart=useRef<{x:number;y:number;left:number;top:number}|null>(null);
