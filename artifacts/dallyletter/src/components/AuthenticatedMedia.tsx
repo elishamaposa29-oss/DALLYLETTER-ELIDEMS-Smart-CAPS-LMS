@@ -151,7 +151,7 @@ export function AuthenticatedMedia({ url, type, title, brandedShare = false, sha
         {brandedShare && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 grid place-items-center overflow-hidden"><span className="rotate-[-24deg] rounded-lg bg-black/20 px-4 py-2 text-center text-lg font-black tracking-[0.2em] text-black/50">DALLYLETTER ELIDEMS</span></div>}
         <iframe className="h-[70vh] min-h-96 w-full rounded-lg border-0 bg-transparent" src={isPdf ? `${safeObjectUrl}#page=1&view=FitH` : safeObjectUrl} title={title} />
       </div>
-      <p className="text-xs text-muted-foreground">{isPdf ? "PDF preview · first page" : "If the embedded viewer is unavailable, use Open uploaded material or Download."} If the embedded viewer is unavailable, use Open uploaded material or Download.</p>
+      <p className="text-xs text-muted-foreground">{isPdf ? "PDF preview · first page" : "If the embedded viewer is unavailable, use Open uploaded material or Download."}</p>
     </div>
   );
 }
