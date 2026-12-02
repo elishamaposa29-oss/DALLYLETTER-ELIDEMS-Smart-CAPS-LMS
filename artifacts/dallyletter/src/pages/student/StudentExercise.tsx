@@ -429,7 +429,7 @@ function DrawBox({
           ref={canvasRef}
           width={1200}
           height={700}
-          style={{ width: `${magnify * 100}%`, height: `${magnify * 320}px`, maxWidth: "none" }}
+          style={{ width: `${magnify * 100}%`, height: "auto", maxWidth: "none", aspectRatio: "12 / 7" }}
           className={`min-w-full ${magnify > 1 && tool === "select" ? "touch-pan-x touch-pan-y" : "touch-none"}`}
           onPointerDown={handleDown}
           onPointerMove={handleMove}
