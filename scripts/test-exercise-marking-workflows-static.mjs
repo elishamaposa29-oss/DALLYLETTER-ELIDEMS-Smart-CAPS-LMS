@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
-const [api, marking, builder, student, mobile, mobileStudent, mobileTeacher, integration] = await Promise.all([
+const [api, marking, builder, student, mobile, mobileStudent, mobileTeacher, integration, featureHub] = await Promise.all([
   read("../artifacts/api-server/src/routes/exercises.ts"),
   read("../artifacts/dallyletter/src/pages/teacher/ExerciseMarking.tsx"),
   read("../artifacts/dallyletter/src/components/exercises/ExerciseBuilderPanel.tsx"),
@@ -11,6 +11,7 @@ const [api, marking, builder, student, mobile, mobileStudent, mobileTeacher, int
   read("../artifacts/dallyletter-mobile/app/(student)/work.tsx"),
   read("../artifacts/dallyletter-mobile/app/(teacher)/work.tsx"),
   read("../lib/db/scripts/test-profile-hub-integration.mjs"),
+  read("../artifacts/dallyletter-mobile/components/FeatureHub.tsx"),
 ]);
 
 assert.ok(api.includes("learnerName:usersTable.name") && api.includes("learnerRole:usersTable.role") && api.includes("learnerAvatarUrl:usersTable.avatarUrl"), "teacher submission list must return learner identity, role and avatar");
@@ -18,7 +19,7 @@ assert.ok(api.includes("const pollProposals=questions.filter(question=>question.
 assert.ok(api.includes("const finalizedMarks=await Promise.all(marks.map(async item=>") && api.includes("objectivePoll:{isCorrect") && api.includes("correctOption?.id") && api.includes("finalizedMarks.reduce"), "server must independently enforce the teacher-selected correct answer when saving poll marks");
 assert.ok(api.includes('proposal.method==="deterministic-poll"?{feedbackNotRequired:true}:{}'), "deterministic poll answers must not be blocked by an unnecessary feedback requirement");
 assert.ok(api.includes("const aiReady=Boolean(aiQuestions.length&&aiConfig?.enabled&&aiConfig?.approved)") && api.includes("deterministic-poll+teacher-review") && api.includes("Poll questions have already been scored deterministically"), "poll-only exercises must not require AI and mixed exercises must preserve deterministic poll scores when AI is unavailable");
-assert.ok(api.includes("canManageAcademicContent(user)?allOptionRows:allOptionRows.map(({isCorrect:_isCorrect,...option})=>option)"), "correct poll answer keys must be visible to teachers but hidden from learners");
+assert.ok(api.includes('const canSeeAnswerKey=isOwnerRole(user.role)||await canManageExerciseForUser(user,exercise.createdBy,"recordbook.view",exercise.id,"edit")') && api.includes("canSeeAnswerKey?allOptionRows:allOptionRows.map(({isCorrect:_isCorrect,...option})=>option)"), "correct poll answer keys must be visible to teachers but hidden from learners");
 assert.ok(marking.includes("selectedOptionFor(q.id,a.selectedValue)?.isCorrect") && marking.includes("serverPoll.isCorrect") && marking.includes("setMarks((m)=>({...m,[a.id]:q?.marksAllocated??\"0\"}))"), "teacher poll correctness display must prefer the server-authoritative result, retain normalized option fallback and allow manual mark override");
 assert.ok(marking.includes("Question attachment · reference material") && marking.includes("q?.config?.attachment") && marking.includes("<AuthenticatedMedia url="), "teacher marking must preserve and display uploaded question attachments alongside the learner answer");
 assert.ok(marking.includes("s.learnerAvatarUrl") && marking.includes("s.learnerName") && marking.includes("Attempt {s.attemptNumber}"), "awaiting-marking cards must show clickable learner identity and attempt");
@@ -81,6 +82,7 @@ assert.ok(teacherLessons.includes('title="First page of uploaded PDF"') && teach
 assert.ok(authenticatedMedia.includes("PdfFirstPagePreview") && authenticatedMedia.includes("pdf.min.mjs") && authenticatedMedia.includes("page.render") && authenticatedMedia.includes("PDF preview · rendered first page"), "authenticated PDF preview must render page one with PDF.js instead of relying on a native iframe viewer");
 assert.ok(learnerLessons.includes('expandedLessonIds.includes(lesson.id)') && learnerLessons.includes('"Read more"') && learnerLessons.includes('"Show less"') && learnerLessons.includes('line-clamp-4'), "learner web lesson cards must clamp long notes and descriptions with an expansion control");
 assert.ok(mobileLearnerLessons.includes('numberOfLines={expandedLessonIds[String(lesson.id)] ? undefined : 5}') && mobileLearnerLessons.includes('"Read more"') && mobileLearnerLessons.includes('"Show less"'), "learner mobile lesson cards must clamp and expand long notes and descriptions");
-assert.ok(studentExercises.includes("UserProfileLink") && studentExercises.includes("(lesson as any).teacherAvatarUrl") && mobileStudent.includes("UserProfileLink") && mobileStudent.includes("(lesson as any).teacherAvatarUrl"), "web and Android exercise cards must show the uploaded teacher avatar");
+assert.ok(studentExercises.includes("UserProfileLink") && studentExercises.includes("avatarUrl={lesson.teacherAvatarUrl}") && mobileStudent.includes("UserProfileLink") && mobileStudent.includes("avatarUrl={lesson.teacherAvatarUrl}"), "web and Android exercise cards must show the uploaded teacher avatar");
+assert.ok(featureHub.includes("ELIDEMS AI suggestion") && featureHub.includes("Apply suggestion to marking fields") && featureHub.includes("feedbackNotRequired") && featureHub.includes("Correct answer:"), "FeatureHub must expose AI proposals, explicit no-feedback choice and server-scored poll correctness");
 assert.ok(authenticatedMedia.includes('Open uploaded material') && authenticatedMedia.includes('href={safeObjectUrl}') && authenticatedMedia.includes('target="_blank" rel="noopener noreferrer"') && !authenticatedMedia.includes('viewerOpen') && authenticatedMedia.includes('backdrop-blur-xl'), "authenticated uploaded media must preserve its file-open action with glass styling");
 console.log("Exercise marking, drawing, identity, layout and Android parity static regression checks passed.");
