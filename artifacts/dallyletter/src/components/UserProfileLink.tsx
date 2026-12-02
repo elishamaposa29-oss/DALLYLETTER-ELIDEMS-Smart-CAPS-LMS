@@ -35,17 +35,22 @@ export default function UserProfileLink({ userId, name, avatarUrl, className = "
     let active = true;
     let objectUrl: string | undefined;
     const token = typeof localStorage !== "undefined" ? localStorage.getItem("dallyletter_token") ?? "" : "";
-    void fetch(getApiUrl(requestPath), { headers: token ? { Authorization: "Bearer " + token } : {} })
+    void fetch(getApiUrl(requestPath), { headers: token ? { Authorization: "Bearer " + token } : {}, cache: "no-store" })
       .then(response => { if (!response.ok) throw new Error("Avatar unavailable"); return response.blob(); })
-      .then(blob => { objectUrl = URL.createObjectURL(blob); if (active) setImage(objectUrl); })
+      .then(blob => {
+        const nextUrl = URL.createObjectURL(blob);
+        if (active) { objectUrl = nextUrl; setImage(nextUrl); }
+        else URL.revokeObjectURL(nextUrl);
+      })
       .catch(() => { if (active) setImage(null); });
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [avatarUrl]);
-  if (!userId || !Number.isSafeInteger(Number(userId)) || Number(userId) <= 0) {
-    return <span className={className}>{name}</span>;
-  }
-  return <Link href={"/profile/" + Number(userId)} aria-label={"View " + name + "'s profile"} title={"View " + name + "'s profile"} className={"inline-flex min-w-0 items-center gap-2 rounded-md hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " + className}>
-    {showAvatar && <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-xs font-bold text-primary ring-1 ring-border">{image ? <img src={image} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" /> : name.slice(0, 1).toUpperCase()}</span>}
+  const validProfileId = Number.isSafeInteger(Number(userId)) && Number(userId) > 0;
+  const content = <>
+    {showAvatar && <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-xs font-bold text-primary ring-1 ring-border">{image ? <img src={image} alt="" className="h-full w-full object-cover" loading="eager" decoding="async" onError={() => setImage(null)} /> : name.slice(0, 1).toUpperCase()}</span>}
     <span className="min-w-0 truncate">{name}</span>
-  </Link>;
+  </>;
+  const classNames = "inline-flex min-w-0 items-center gap-2 rounded-md " + (validProfileId ? "hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " : "") + className;
+  if (!validProfileId) return <span className={classNames}>{content}</span>;
+  return <Link href={"/profile/" + Number(userId)} aria-label={"View " + name + "'s profile"} title={"View " + name + "'s profile"} className={classNames}>{content}</Link>;
 }
