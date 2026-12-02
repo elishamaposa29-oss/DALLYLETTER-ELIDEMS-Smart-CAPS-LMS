@@ -1249,10 +1249,10 @@ export default function FeatureHub() {
       const answer = answerRows.find((item: any) => Number(item.id) === Number(mark.answerId));
       const maximum = answer ? questionMarks.get(Number(answer.questionId)) : undefined;
       return !Number.isFinite(mark.awardedMarks) || mark.awardedMarks < 0 ||
-        Math.round(mark.awardedMarks * 2) !== mark.awardedMarks * 2 ||
+        Math.abs(mark.awardedMarks * 100 - Math.round(mark.awardedMarks * 100)) > 0.000001 ||
         maximum === undefined || !Number.isFinite(maximum) || mark.awardedMarks > maximum;
     });
-    if (invalidMark) { Alert.alert("Check marks", "Each mark must be in 0.5 increments and between zero and that question allocated marks."); return; }
+    if (invalidMark) { Alert.alert("Check marks", "Each mark must have up to two decimal places and be between zero and that question allocated marks."); return; }
     setBusy(true);
     try {
       await request(`/api/exercises/${selected.id}/submissions/${selectedSubmission.id}/mark`, { method: "POST", body: JSON.stringify({ marks, overallComment }) });
