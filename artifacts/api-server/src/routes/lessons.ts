@@ -302,7 +302,12 @@ router.get("/lessons", requireAuth, requireManagerPermissionIfManager("recordboo
     const bPreferred = preferred.has(String(b.subject || "").trim().toLowerCase());
     return Number(bPreferred) - Number(aPreferred) || b.createdAt.getTime() - a.createdAt.getTime();
   });
-  res.json(ordered.map(l => ({ ...l, createdAt: l.createdAt.toISOString() })));
+  const lessonTeacherIds = [...new Set(ordered.map(lesson => lesson.teacherId).filter((id): id is number => Number.isSafeInteger(Number(id)) && Number(id) > 0))];
+  const teacherProfiles = lessonTeacherIds.length
+    ? await db.select({ id: usersTable.id, avatarUrl: usersTable.avatarUrl }).from(usersTable).where(inArray(usersTable.id, lessonTeacherIds))
+    : [];
+  const teacherAvatarById = new Map(teacherProfiles.map(profile => [profile.id, profile.avatarUrl]));
+  res.json(ordered.map(l => ({ ...l, teacherAvatarUrl: teacherAvatarById.get(l.teacherId) ?? null, createdAt: l.createdAt.toISOString() })));
 });
 
 // POST /lessons — Create lesson (teacher, prefect student, or owner)
