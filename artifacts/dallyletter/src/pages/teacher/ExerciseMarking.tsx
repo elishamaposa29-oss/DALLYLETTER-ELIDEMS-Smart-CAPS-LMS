@@ -175,7 +175,7 @@ function MediaMarkOverlay({ data, onChange }: { data: Record<string, unknown> | 
   };
   const openFullscreen=async(e:React.MouseEvent<HTMLButtonElement>)=>{const surface=e.currentTarget.closest("[data-marking-surface]") as HTMLElement|null;if(!surface)return;try{if(document.fullscreenElement)await document.exitFullscreen();else await surface.requestFullscreen();}catch{window.alert("Full-screen mode is not available in this browser.");}};
   return <div className="absolute inset-0 z-20 pointer-events-none">
-    <div className="pointer-events-auto fixed left-1/2 top-20 z-[100] flex w-[calc(100vw-1rem)] max-w-5xl -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-xl border border-white/20 bg-[#0A1931]/95 p-2 shadow-2xl backdrop-blur-md">
+    <div className="pointer-events-auto fixed left-1/2 top-20 z-[100] flex w-[calc(100vw-1rem)] max-w-5xl -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-xl border border-white/20 bg-[#0A1931]/55 p-2 shadow-2xl backdrop-blur-sm">
       {(["pen","tick","eraser","pointer","text"] as const).map(item=><Button key={item} type="button" size="icon" variant={tool===item?"default":"ghost"} className="h-8 w-8 text-white" aria-label={item==="tick"?"Place tick":item==="eraser"?"Erase marks":item==="pointer"?"Add directional pointer":item==="text"?"Add correction label":"Draw correction"} title={item} onClick={()=>{setTool(item);setActive(true)}}>{item==="pen"?"✎":item==="tick"?"✓":item==="eraser"?"⌫":item==="pointer"?"➤":"T"}</Button>)}
       <input aria-label="Correction ink colour" type="color" value={color} onChange={e=>setColor(e.target.value)} className="h-7 w-8" />
       <input aria-label="Correction ink size" type="range" min="1" max="12" value={width} onChange={e=>setWidth(Number(e.target.value))} className="w-14" />{tool==="eraser"&&<select aria-label="Choose marks to erase" value={eraseTarget} onChange={e=>setEraseTarget(e.target.value as typeof eraseTarget)} className="h-8 max-w-28 rounded border bg-white/95 px-1 text-xs text-slate-900"><option value="all">Erase all</option><option value="pen">Pen only</option><option value="ticks">Ticks only</option><option value="pointers">Pointers only</option><option value="labels">Labels only</option></select>}
@@ -289,7 +289,7 @@ function FloatingMark({ value, max, onChange }: { value: string; max?: string; o
           type="number"
           min="0"
           max={max}
-          step="0.5"
+          step="any"
           value={value}
           onChange={(event) => onChange(event.target.value)}
           className="h-8 w-20 border-0 bg-transparent text-center font-bold focus-visible:ring-0"
@@ -439,8 +439,8 @@ export default function ExerciseMarking() {
 
   const save = async () => {
     if (!canEdit || !id || selected === null || selectedSubmission?.status==="marked") return;
-    const invalidMark=answers.some(answer=>{const max=Number(selectedQuestion(answer)?.marksAllocated??0);const value=Number(marks[answer.id]??0);return !Number.isFinite(value)||value<0||value>max||Math.round(value*2)!==value*2;});
-    if(invalidMark){setMessage("Enter marks in 0.5 increments, from zero up to each question's allocation.");return;}
+    const invalidMark=answers.some(answer=>{const max=Number(selectedQuestion(answer)?.marksAllocated??0);const value=Number(marks[answer.id]??0);return !Number.isFinite(value)||value<0||value>max||false;});
+    if(invalidMark){setMessage("Enter a valid decimal mark from zero up to each question's allocation.");return;}
     setMessage("");
     const r = await fetch(getApiUrl(`/api/exercises/${id}/submissions/${selected}/mark`), {
       method: "POST",
@@ -553,7 +553,7 @@ export default function ExerciseMarking() {
                           disabled={!canEdit || selectedSubmission.status==="marked"}
                           min="0"
                           max={selectedQuestion(a)?.marksAllocated}
-                          step="0.5"
+                          step="any"
                           value={marks[a.id] ?? "0"}
                           onChange={(e) => { const raw=Number(e.target.value); setMarks((m) => ({ ...m, [a.id]: Number.isFinite(raw)?String(Math.max(0,raw)):"0" })); }}
                           className="w-28"
