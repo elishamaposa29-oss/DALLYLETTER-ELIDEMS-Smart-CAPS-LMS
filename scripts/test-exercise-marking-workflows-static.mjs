@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
-const [api, marking, builder, student, mobile] = await Promise.all([
+const [api, marking, builder, student, mobile, mobileStudent, mobileTeacher] = await Promise.all([
   read("../artifacts/api-server/src/routes/exercises.ts"),
   read("../artifacts/dallyletter/src/pages/teacher/ExerciseMarking.tsx"),
   read("../artifacts/dallyletter/src/components/exercises/ExerciseBuilderPanel.tsx"),
   read("../artifacts/dallyletter/src/pages/student/StudentExercise.tsx"),
   read("../artifacts/dallyletter-mobile/components/MobileDrawAnswer.tsx"),
+  read("../artifacts/dallyletter-mobile/app/(student)/work.tsx"),
+  read("../artifacts/dallyletter-mobile/app/(teacher)/work.tsx"),
 ]);
 
 assert.ok(api.includes("learnerName:usersTable.name") && api.includes("learnerRole:usersTable.role") && api.includes("learnerAvatarUrl:usersTable.avatarUrl"), "teacher submission list must return learner identity, role and avatar");
@@ -26,6 +28,10 @@ assert.ok(mobile.includes("const steps = Math.max(1,Math.min(48"), "Android draw
 assert.ok(mobile.includes("panStart.current") && mobile.includes("gestureState.dx"), "Android zoomed canvas must support hand panning");
 assert.ok(mobile.includes("actionZoomLimit") && mobile.includes("magnifierOpen"), "Android magnifier must be action-aware and compact");
 assert.ok(student.includes("h-11 w-11") && builder.includes("h-11 w-11") && mobile.includes("width:42,height:42"), "magnifier must expand from a tiny trigger to a bottle-cap-sized round control");
+assert.ok(builder.includes("teacherDrawing:q.type===\"drawbox\"?q.drawData:undefined"), "teacher diagram must be retained even when preview is disabled so it remains available for marking and returned work");
+assert.ok(student.includes("isLocked || question.config?.drawPermissions?.preview"), "web learners must see teacher drawing after submission while preserving pre-submit preview permissions");
+assert.ok(mobileStudent.includes("!exerciseLocked && !q.config?.drawPermissions?.preview") && mobileStudent.includes("teacherDrawing:question?.config?.teacherDrawing"), "Android learners must see teacher drawing after submission and in returned results");
+assert.ok(mobileTeacher.includes("teacherDrawing:q?.config?.teacherDrawing") && !mobileTeacher.includes("if(unreviewed){"), "Android marking must show teacher drawing and must not require the optional review acknowledgement");
 assert.ok(!api.includes('markingData?.teacherReviewed!==true'), "returning a result must not require the optional review acknowledgement checkbox");
 
 console.log("Exercise marking, drawing, identity, layout and Android parity static regression checks passed.");
