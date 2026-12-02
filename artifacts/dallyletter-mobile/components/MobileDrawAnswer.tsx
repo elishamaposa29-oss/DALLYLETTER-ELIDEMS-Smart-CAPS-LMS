@@ -39,7 +39,7 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
   const [eraseTarget, setEraseTarget] = useState<"pen" | "paint" | "both">("both");
   const [tool, setTool] = useState<Tool>("pen");
   const [labelText, setLabelText] = useState("");
-  const actionZoomLimit = tool === "eraser" ? 3 : tool === "pointer" ? 3.5 : tool === "text" ? 2.5 : 5;
+  const actionZoomLimit = tool === "pointer" ? 6 : tool === "text" ? 4 : 8;
   useEffect(() => setMagnify(current => Math.min(current, actionZoomLimit)), [actionZoomLimit]);
   valueRef.current = value ?? {};
   onChangeRef.current = onChange;
