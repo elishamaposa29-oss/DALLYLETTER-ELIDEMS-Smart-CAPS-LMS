@@ -14,6 +14,7 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
+  Image,
   Text,
   TextInput,
   TouchableOpacity,
@@ -56,6 +57,7 @@ export default function TeacherLessons() {
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [editingLessonId, setEditingLessonId] = useState<number | null>(null);
   const [notifyingLessonId, setNotifyingLessonId] = useState<number | null>(null);
+  const [expandedLessonIds, setExpandedLessonIds] = useState<Record<string, boolean>>({});
 
   const resetLessonForm = () => {
     setShowModal(false); setEditingLessonId(null);
@@ -246,10 +248,11 @@ export default function TeacherLessons() {
                 <Feather name={typeIcon[lesson.type] ?? "file"} size={20} color={col} />
               </View>
               <View style={s.info}>
-                <Text style={s.lessonTitle} numberOfLines={2}>{lesson.title}</Text>
+                <View style={{flexDirection:"row",alignItems:"center",gap:8}}>{user?.avatarUrl ? <Image source={{uri:/^https?:\/\//i.test(String(user.avatarUrl))?String(user.avatarUrl):getApiUrl(String(user.avatarUrl)),headers:token?{Authorization:"Bearer "+token}:undefined}} style={{width:32,height:32,borderRadius:16,backgroundColor:"#e2e8f0"}}/> : <View style={{width:32,height:32,borderRadius:16,backgroundColor:colors.border,alignItems:"center",justifyContent:"center"}}><Text style={{color:colors.foreground,fontWeight:"800"}}>{String(user?.name||"T").slice(0,1).toUpperCase()}</Text></View>}<Text style={[s.lessonTitle,{flex:1}]} numberOfLines={2}>{lesson.title}</Text></View>
                 <Text style={s.meta}>{lesson.subject}{lesson.grade ? ` · ${lesson.grade}` : ""}</Text>
                 {lesson.mediaUrl && lesson.type === "image" ? <AuthenticatedMediaPreview url={String(lesson.mediaUrl)} height={140} accessibilityLabel={String(lesson.title || "Lesson image")} /> : null}
-                {lesson.content ? <Text style={s.meta} numberOfLines={3}>{String(lesson.content).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()}</Text> : null}
+                {lesson.content ? <Text style={s.meta} numberOfLines={expandedLessonIds[String(lesson.id)]?undefined:3}>{String(lesson.content).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()}</Text> : null}
+                {String(lesson.content||"").replace(/<[^>]*>/g," ").trim().length>150 ? <TouchableOpacity accessibilityRole="button" accessibilityState={{expanded:Boolean(expandedLessonIds[String(lesson.id)])}} onPress={()=>setExpandedLessonIds(current=>({...current,[String(lesson.id)]:!current[String(lesson.id)]}))} style={{alignSelf:"flex-start",paddingVertical:5}}><Text style={{color:colors.primary,fontWeight:"700",fontSize:12}}>{expandedLessonIds[String(lesson.id)]?"Show less":"Read more"}</Text></TouchableOpacity> : null}
                 {extractLessonLinks(lesson.content).map((url,index) => <View key={url} style={{marginTop:6}}>
                   {isMediaReference(url) ? <AuthenticatedMediaPreview url={url} height={120} accessibilityLabel={"Embedded lesson media "+(index+1)} /> : url.startsWith("/api/") ? <OfflineMediaDownload url={url} fileName={"Lesson attachment "+(index+1)} accessibilityLabel={"Download lesson attachment "+(index+1)+" for offline use"} /> : null}
                   {url.startsWith("/api/") ? <Text style={s.meta}>Protected attachment · download above to save offline</Text> : <TouchableOpacity onPress={() => void Linking.openURL(url)}><Text style={[s.meta,{color:colors.primary}]}>Open embedded link {index+1}: {url}</Text></TouchableOpacity>}
