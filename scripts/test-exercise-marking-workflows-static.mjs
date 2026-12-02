@@ -11,6 +11,8 @@ const [api, marking, builder, student, mobile] = await Promise.all([
 ]);
 
 assert.ok(api.includes("learnerName:usersTable.name") && api.includes("learnerRole:usersTable.role") && api.includes("learnerAvatarUrl:usersTable.avatarUrl"), "teacher submission list must return learner identity, role and avatar");
+assert.ok(api.includes("canManageAcademicContent(user)?allOptionRows:allOptionRows.map(({isCorrect:_isCorrect,...option})=>option)"), "correct poll answer keys must be visible to teachers but hidden from learners");
+assert.ok(marking.includes("optionsFor(q.id).find(o=>o.value===a.selectedValue)?.isCorrect") && marking.includes("setMarks((m)=>({...m,[a.id]:q?.marksAllocated??\"0\"}))"), "teacher poll auto-mark classification must use the correct key and allow manual mark override");
 assert.ok(marking.includes("s.learnerAvatarUrl") && marking.includes("s.learnerName") && marking.includes("Attempt {s.attemptNumber}"), "awaiting-marking cards must show clickable learner identity and attempt");
 assert.ok(marking.includes("teacherDrawing={q?.config?.teacherDrawing}"), "marking view must combine teacher question artwork with learner work");
 assert.ok(marking.includes("for (const s of teacherStrokes)"), "teacher drawing layer must render after learner erasing so it remains visible");
