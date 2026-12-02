@@ -37,7 +37,7 @@ assert.ok(mobile.includes('drawing.coordinateSpace === "web-1200x700"') && mobil
 assert.ok(mobile.includes("panStart.current") && mobile.includes("gestureState.dx"), "Android zoomed canvas must support hand panning");
 assert.ok(mobile.includes("actionZoomLimit") && mobile.includes("magnifierOpen"), "Android magnifier must be action-aware and compact");
 assert.ok(student.includes("h-11 w-11") && builder.includes("h-11 w-11") && mobile.includes("width:42,height:42"), "magnifier must expand from a tiny trigger to a bottle-cap-sized round control");
-assert.ok(builder.includes("teacherDrawing:q.type===\"drawbox\"?q.drawData:undefined"), "teacher diagram must be retained even when preview is disabled so it remains available for marking and returned work");
+assert.ok(builder.includes('teacherDrawing:q.type==="drawbox"?{...q.drawData,coordinateSpace:"web-1200x700"}:undefined'), "teacher diagram must be retained even when preview is disabled so it remains available for marking and returned work");
 assert.ok(api.includes("hasSubmittedAttempt") && api.includes("teacherDrawing:_hiddenTeacherDrawing") && api.includes("permissions.preview===true"), "teacher templates must remain hidden from learners before submission unless preview is explicitly enabled");
 assert.ok(student.includes("isLocked || (question.config?.drawPermissions as"), "web learners must see teacher drawing after submission while preserving pre-submit preview permissions");
 assert.ok(mobileStudent.includes("!exerciseLocked && !q.config?.drawPermissions?.preview") && mobileStudent.includes("teacherDrawing:question?.config?.teacherDrawing"), "Android learners must see teacher drawing after submission and in returned results");
