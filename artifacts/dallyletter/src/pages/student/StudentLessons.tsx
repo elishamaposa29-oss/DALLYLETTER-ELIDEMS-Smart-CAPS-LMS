@@ -173,7 +173,7 @@ export default function StudentLessons() {
                           {lesson.title}
                         </h3>
                       )}
-                      <div className="mt-1 flex items-center gap-2"><span className="text-xs text-muted-foreground">by</span><UserProfileLink userId={lesson.teacherId} name={lesson.teacherName} className="text-xs" showAvatar={false} />{lesson.teacherId && <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={e=>{e.stopPropagation();void toggleFollow("teacher",lesson.teacherId,undefined,lesson.teacherName)}}>{follows.some(f=>f.targetType==="teacher"&&f.targetUserId===lesson.teacherId)?"Following":"Follow teacher"}</Button>}</div>
+                      <div className="mt-1 flex items-center gap-2"><span className="text-xs text-muted-foreground">by</span><UserProfileLink userId={lesson.teacherId} name={lesson.teacherName} avatarUrl={(lesson as any).teacherAvatarUrl} className="text-xs" showAvatar />{lesson.teacherId && <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={e=>{e.stopPropagation();void toggleFollow("teacher",lesson.teacherId,undefined,lesson.teacherName)}}>{follows.some(f=>f.targetType==="teacher"&&f.targetUserId===lesson.teacherId)?"Following":"Follow teacher"}</Button>}</div>
                     </div>
                   </CardHeader>
 
