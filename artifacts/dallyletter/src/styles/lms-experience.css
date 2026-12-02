@@ -205,3 +205,98 @@ canvas.bg-white { background-color: #fff !important; }
   outline-color: #ffdf83;
   box-shadow: 0 0 0 3px rgba(231,198,108,.18);
 }
+
+
+/* Shared component treatment: scope to the authenticated LMS shell so public pages,
+   paper canvases, embedded media and third-party content keep their own semantics. */
+.dl-shell [data-slot="button"] {
+  border-radius: .72rem;
+  transition: transform var(--dl-motion-fast) cubic-bezier(.2,.75,.25,1),
+    box-shadow var(--dl-motion-base) ease, border-color var(--dl-motion-base) ease,
+    background-color var(--dl-motion-base) ease;
+}
+.dl-shell [data-slot="button"]:not(:disabled):active { transform: translateY(1px) scale(.985); }
+.dl-shell [data-slot="button"]:focus-visible {
+  outline: 2px solid var(--dl-gold-bright);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(231,198,108,.14);
+}
+.dl-shell [data-slot="card"] {
+  border-color: rgba(201,212,226,.15);
+  background-image: linear-gradient(145deg, rgba(20,45,76,.18), rgba(7,20,38,.08));
+}
+.dl-shell [data-slot="card"]:hover {
+  border-color: rgba(231,198,108,.34);
+  box-shadow: 0 16px 38px rgba(2,9,20,.24), 0 0 20px rgba(231,198,108,.06);
+}
+.dl-shell :is([data-slot="dialog-content"],[data-slot="sheet-content"],
+  [data-slot="popover-content"],[data-slot="dropdown-menu-content"],
+  [data-slot="select-content"],[data-slot="command"]) {
+  border: 1px solid rgba(201,212,226,.2);
+  border-radius: 1rem;
+  background: linear-gradient(145deg,#142d4c,#0b1d34);
+  color: #e8eef7;
+  box-shadow: 0 24px 70px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.035);
+}
+.dl-shell :is(input,textarea,select,[role="combobox"]) {
+  border-color: rgba(174,194,218,.24);
+  border-radius: .68rem;
+}
+.dl-shell :is(input,textarea,select,[role="combobox"]):focus-visible {
+  border-color: rgba(231,198,108,.72);
+  outline: 2px solid rgba(255,223,131,.52);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(231,198,108,.12);
+}
+.dl-shell [data-slot="tabs-list"] {
+  border: 1px solid rgba(201,212,226,.13);
+  border-radius: .85rem;
+  background: rgba(5,17,32,.56);
+  padding: .25rem;
+}
+.dl-shell [data-slot="tabs-trigger"][data-state="active"] {
+  border: 1px solid rgba(231,198,108,.28);
+  border-radius: .65rem;
+  background: linear-gradient(120deg,rgba(231,198,108,.2),rgba(231,198,108,.07));
+  color: #fff1c9;
+  box-shadow: 0 4px 14px rgba(0,0,0,.16);
+}
+.dl-shell [role="progressbar"] {
+  border: 1px solid rgba(201,212,226,.12);
+  background: rgba(201,212,226,.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.dl-shell :is([data-slot="badge"],.dl-status-pill) {
+  border: 1px solid rgba(201,212,226,.2);
+  border-radius: 999px;
+  letter-spacing: .015em;
+}
+.dl-shell :is([data-slot="table"],table) thead {
+  color: #f1e5c2;
+  background: rgba(231,198,108,.055);
+}
+.dl-shell :is([data-slot="table"],table) tbody tr {
+  border-color: rgba(201,212,226,.1);
+  transition: background-color var(--dl-motion-fast) ease;
+}
+.dl-shell :is([data-slot="table"],table) tbody tr:hover { background: rgba(231,198,108,.045); }
+.dl-shell [role="alert"],.dl-shell [data-sonner-toast] {
+  border-color: rgba(201,212,226,.2);
+  background: linear-gradient(145deg,#142d4c,#0b1d34);
+  color: #e8eef7;
+  box-shadow: 0 14px 36px rgba(0,0,0,.3);
+}
+.dl-shell :is([data-slot="skeleton"],.dl-skeleton) {
+  background: linear-gradient(100deg,rgba(201,212,226,.06) 20%,rgba(201,212,226,.13) 38%,rgba(201,212,226,.06) 56%);
+  background-size: 220% 100%;
+  animation: dl-skeleton-shift 1.8s ease-in-out infinite;
+}
+@keyframes dl-skeleton-shift { to { background-position-x: -220%; } }
+@media (prefers-reduced-motion: reduce) {
+  .dl-shell :is([data-slot="skeleton"],.dl-skeleton) { animation: none !important; }
+}
+@media (max-width: 640px) {
+  .dl-shell [data-slot="button"] { min-height: 2.5rem; }
+  .dl-shell :is([data-slot="dialog-content"],[data-slot="sheet-content"]) { max-width: calc(100vw - 1rem); }
+}
