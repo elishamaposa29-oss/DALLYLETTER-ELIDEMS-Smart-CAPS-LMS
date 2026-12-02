@@ -37,6 +37,7 @@ export default function TeacherLessons() {
   const { data: lessons, isLoading } = useListLessons();
   const { user } = useAuth();
   const [showAllTeachers, setShowAllTeachers] = useState(false);
+  const [expandedLessonIds, setExpandedLessonIds] = useState<number[]>([]);
   const [sortMode, setSortMode] = useState<"newest"|"oldest"|"subject">("newest");
   const visibleLessons = [...(lessons ?? [])]
     .filter((lesson) => user?.role !== "teacher" || showAllTeachers || lesson.teacherId === user.id)
@@ -388,7 +389,10 @@ export default function TeacherLessons() {
                         {uploadedFile && selectedLessonType === "video" && <video className="mt-2 max-h-48 w-full rounded-md bg-black" src={uploadedFile.previewUrl} controls />}
                         {uploadedFile && selectedLessonType === "audio" && <audio className="mt-2 w-full" src={uploadedFile.previewUrl} controls />}
                         {uploadedFile && selectedLessonType === "image" && <img className="mt-2 max-h-48 w-full rounded-md object-contain" src={uploadedFile.previewUrl} alt="Lesson preview" />}
-                        {uploadedFile && selectedLessonType === "notes" && uploadedFile.mimeType === "application/pdf" && <iframe className="mt-2 h-48 w-full rounded-md border" src={uploadedFile.previewUrl} title="Document preview" />}
+                        {uploadedFile && selectedLessonType === "notes" && uploadedFile.mimeType === "application/pdf" && <div className="mt-2 space-y-2">
+                          <iframe className="h-56 w-full rounded-md border bg-transparent" src={uploadedFile.previewUrl} title="First page of uploaded PDF" />
+                          <a className="inline-flex items-center rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted" href={uploadedFile.previewUrl} target="_blank" rel="noopener noreferrer">Open uploaded PDF</a>
+                        </div>}
                         <p className="text-xs text-muted-foreground">Paste a URL for an external lesson, or upload media to keep playback inside Elidems.</p>
                         <FormMessage />
                       </FormItem>
@@ -487,9 +491,16 @@ export default function TeacherLessons() {
                     <CardTitle className="text-lg mt-2 line-clamp-2">{lesson.title}</CardTitle>
                   </CardHeader>
                   <CardContent className="mt-auto flex-1">
-                    <p className="text-sm text-muted-foreground line-clamp-3 mb-4">
-                      {lesson.description ? <span dangerouslySetInnerHTML={{ __html: sanitizeRichText(lesson.description) }} /> : "No description provided."}
-                    </p>
+                    <div className="mb-4">
+                      <p className={`text-sm text-muted-foreground ${expandedLessonIds.includes(lesson.id) ? "whitespace-pre-wrap" : "line-clamp-3"}`}>
+                        {lesson.description ? <span dangerouslySetInnerHTML={{ __html: sanitizeRichText(lesson.description) }} /> : "No description provided."}
+                      </p>
+                      {Boolean(lesson.description && lesson.description.replace(/<[^>]*>/g, " ").length > 180) && (
+                        <Button type="button" variant="link" size="sm" className="mt-1 h-auto px-0 py-1 text-xs" aria-expanded={expandedLessonIds.includes(lesson.id)} onClick={() => setExpandedLessonIds(ids => ids.includes(lesson.id) ? ids.filter(id => id !== lesson.id) : [...ids, lesson.id])}>
+                          {expandedLessonIds.includes(lesson.id) ? "Show less" : "Read more"}
+                        </Button>
+                      )}
+                    </div>
                     <div className="text-xs text-muted-foreground">
                       Added on {new Date(lesson.createdAt).toLocaleDateString()}
                     </div>
