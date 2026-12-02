@@ -57,4 +57,12 @@ assert.ok(!api.includes("const missingReview=marks.find") && api.includes("feedb
 assert.ok(integration.includes("teacherReviewed: false") && !integration.includes("const unreviewedAttempt"), "end-to-end marking regression must prove results can be returned without review acknowledgements");
 assert.ok(!marking.includes("const missingReview=") && marking.includes("Review acknowledgements are optional"), "web marking UI must track review progress without blocking result return");
 
+assert.ok(mobile.includes("backgroundTeacherSegments.map") && mobile.includes("backgroundSegments.map") && mobile.includes("backgroundTeacherPointers.map") && mobile.includes("backgroundLabels.map"), "Android drawing renderer must compose teacher and learner artwork layers together");
+assert.ok(mobile.includes("Decrease magnification") && mobile.includes("Increase magnification") && mobile.includes("setMagnify(v=>Math.min(actionZoomLimit") && mobile.includes("setMagnify(v=>Math.max(1"), "Android magnifier must expose working bounded zoom controls, not only an inert trigger");
+assert.ok(mobileStudent.includes("answer.drawData") && mobileStudent.includes("answer.markingData") && mobileStudent.includes("teacherDrawing:question?.config?.teacherDrawing"), "Android returned-result view must display learner artwork, teacher artwork and saved teacher annotations together");
+assert.ok(student.includes("teacherDrawing={(isLocked ||") && student.includes("readOnly={isLocked}") && student.includes("value={answers[question.id]?.drawData}"), "web learner submission and returned-result views must retain the learner drawing and reveal the teacher drawing when locked");
+assert.ok(marking.includes("DrawAnswer data={a.drawData} teacherDrawing={q?.config?.teacherDrawing}") && marking.includes("<MediaMarkOverlay data={markingData[a.id]}"), "web marking must layer the teacher drawing, learner drawing and editable teacher annotations in one answer surface");
+assert.ok(builder.includes("left:q.width<0?") && builder.includes("top:q.height<0?q.y-Math.abs(q.height):q.y") && builder.includes("width:`${Math.abs(q.width)}%`") && builder.includes("height:Math.abs(q.height)"), "negative builder dimensions must reverse origin while retaining positive rendered size");
+assert.ok(builder.includes("position:\"fixed\",inset:12,zIndex:80") && builder.includes("fullscreenQuestion===q.id"), "fullscreen must be scoped to the selected question card and cover the viewport");
+
 console.log("Exercise marking, drawing, identity, layout and Android parity static regression checks passed.");
