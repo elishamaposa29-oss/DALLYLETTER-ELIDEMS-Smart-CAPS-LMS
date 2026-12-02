@@ -22,6 +22,7 @@ assert.ok(builder.includes("fullscreenQuestion===q.id") && builder.includes("Exi
 assert.ok(builder.includes("min={-100}") && builder.includes("min={-3000}") && builder.includes("left:q.width<0?") && builder.includes("top:q.height<0?"), "negative dimensions must extend left/up and negative positions must remain valid");
 assert.ok(builder.includes("actionZoomLimit") && builder.includes("magnifierOpen"), "teacher drawbox magnifier must be action-aware and compact");
 assert.ok(student.includes("getCoalescedEvents") && student.includes("const steps = Math.max"), "web drawing must interpolate coalesced pointer samples");
+assert.ok(builder.includes("getCoalescedEvents") && builder.includes("Math.ceil(distance/2.5)"), "teacher drawing must interpolate coalesced pointer samples to prevent dotted strokes");
 assert.ok(student.includes("actionZoomLimit") && student.includes("magnifierOpen"), "learner drawbox magnifier must be action-aware and compact");
 assert.ok(student.includes("touch-pan-x touch-pan-y"), "zoomed learner canvas must support hand panning in selection mode");
 assert.ok(mobile.includes("const steps = Math.max(1,Math.min(48"), "Android drawing must interpolate touch samples");
