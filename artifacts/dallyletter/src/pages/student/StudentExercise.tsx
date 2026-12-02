@@ -193,14 +193,15 @@ function DrawBox({
       ctx.restore();
     };
 
-    for (const stroke of teacherPaintStrokes()) drawStroke(stroke, 0.72);
-    for (const stroke of teacherStrokes()) drawStroke(stroke, 0.72);
     for (const stroke of paintStrokes()) drawStroke(stroke, 0.3);
     for (const stroke of strokes()) drawStroke(stroke, 1);
+    // Keep the educator reference layer above learner ink so it remains visible in review and returned results.
+    for (const stroke of teacherPaintStrokes()) drawStroke(stroke, 0.72);
+    for (const stroke of teacherStrokes()) drawStroke(stroke, 0.72);
     const teacherMediaStrokes = Array.isArray(teacherDrawing?.mediaStrokes) ? teacherDrawing.mediaStrokes as Stroke[] : [];
     for (const stroke of teacherMediaStrokes) drawStroke(stroke, 0.98);
 
-    for (const pointer of [...teacherPointers(), ...pointers()]) {
+    for (const pointer of [...pointers(), ...teacherPointers()]) {
       const x = Number(pointer.x);
       const y = Number(pointer.y);
       const length = Number(pointer.length ?? 90);
@@ -227,7 +228,7 @@ function DrawBox({
       ctx.restore();
     }
 
-    for (const label of [...teacherLabels(), ...labels()]) {
+    for (const label of [...labels(), ...teacherLabels()]) {
       ctx.save();
       ctx.globalAlpha = Number(label.opacity ?? 1);
       ctx.fillStyle = label.color ?? "#111827";
