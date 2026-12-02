@@ -27,6 +27,7 @@ assert.ok(builder.includes("const configuredTotal=questionTotal") && builder.inc
 assert.ok(builder.includes("min={-100}") && builder.includes("min={-3000}") && builder.includes("left:q.width<0?") && builder.includes("top:q.height<0?"), "negative dimensions must extend left/up and negative positions must remain valid");
 assert.ok(builder.includes("height:Math.abs(q.height)") && builder.includes("overflowY:\"auto\""), "question height control must set the actual scrollable card height");
 assert.ok(builder.includes("actionZoomLimit") && builder.includes("magnifierOpen"), "teacher drawbox magnifier must be action-aware and compact");
+assert.ok(builder.includes("setMagnify(current=>Math.min(current,actionZoomLimit))") && student.includes("setMagnify(current => Math.min(current, actionZoomLimit))") && mobile.includes("setMagnify(current => Math.min(current, actionZoomLimit))"), "magnification must clamp immediately when the selected drawing action changes");
 assert.ok(student.includes("getCoalescedEvents") && student.includes("const steps = Math.max"), "web drawing must interpolate coalesced pointer samples");
 assert.ok(builder.includes("getCoalescedEvents") && builder.includes("Math.ceil(distance/2.5)"), "teacher drawing must interpolate coalesced pointer samples to prevent dotted strokes");
 assert.ok(student.includes("actionZoomLimit") && student.includes("magnifierOpen"), "learner drawbox magnifier must be action-aware and compact");
