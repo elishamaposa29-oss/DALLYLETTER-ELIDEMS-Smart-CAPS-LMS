@@ -114,13 +114,13 @@ export default function AdminHome() {
         <Text style={s.sectionTitle}>Platform Stats</Text>
         <View style={s.statsGrid}>
           {statsData.map((item) => (
-            <View key={item.label} style={s.statCard}>
+            <ExperienceSurface key={item.label} style={[s.statCard, { width: "47%" }]} variant="standard">
               <View style={[s.statIconWrap, { backgroundColor: item.color + "20" }]}>
                 <Feather name={item.icon} size={18} color={item.color} />
               </View>
               <Text style={s.statNum}>{item.value ?? "—"}</Text>
               <Text style={s.statLabel}>{item.label}</Text>
-            </View>
+            </ExperienceSurface>
           ))}
         </View>
 
@@ -134,7 +134,7 @@ export default function AdminHome() {
             <Text style={[s.payNum, { color: "#ef4444" }]}>{paymentSummary?.overdueCount ?? "—"}</Text>
             <Text style={s.payLabel}>Overdue</Text>
           </View>
-          <View style={[s.payCard, { backgroundColor: "#fffbeb", borderColor: "#fde68a" }]}>
+          <View style={[s.payCard, { backgroundColor: "#17304E", borderColor: "rgba(231,198,108,0.42)" }]}>
             <Text style={[s.payNum, { color: "#f59e0b" }]}>{paymentSummary?.pendingCount ?? "—"}</Text>
             <Text style={s.payLabel}>Pending</Text>
           </View>
