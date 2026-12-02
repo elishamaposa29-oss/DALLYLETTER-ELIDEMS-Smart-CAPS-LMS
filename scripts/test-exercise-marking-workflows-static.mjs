@@ -51,6 +51,7 @@ assert.ok(mobileStudent.includes("!exerciseLocked && !q.config?.drawPermissions?
 assert.ok(mobileTeacher.includes("teacherDrawing:q?.config?.teacherDrawing") && !mobileTeacher.includes("if(unreviewed){"), "Android marking must show teacher drawing and must not require the optional review acknowledgement");
 assert.ok(mobileTeacher.includes('proposal?.method==="deterministic-poll"'), "Android marking must prefill deterministic poll scores while preserving manual override");
 assert.ok(mobileTeacher.includes("UserProfileLink userId={sub.learnerId}") && mobileTeacher.includes("sub.learnerRole"), "Android awaiting-marking submissions must link learner identity and display role");
+assert.ok(mobileTeacher.includes("const learnerAttempts=exerciseSub?submissions.filter") && mobileTeacher.includes("navigateLearnerAttempt(-1)") && mobileTeacher.includes("navigateLearnerAttempt(1)") && mobileTeacher.includes("selectedAttemptIndex+1"), "Android marking view must navigate between attempts belonging to the same learner");
 assert.ok(!api.includes('markingData?.teacherReviewed!==true'), "returning a result must not require the optional review acknowledgement checkbox");
 assert.ok(!marking.includes("Every question must be reviewed before returning the result.") && marking.includes("Review acknowledgements are optional"), "teacher marking UI must clearly state review acknowledgements are optional");
 
