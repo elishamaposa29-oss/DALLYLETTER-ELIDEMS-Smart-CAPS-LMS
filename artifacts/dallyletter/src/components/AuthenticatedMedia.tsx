@@ -3,6 +3,49 @@ import { Button } from "@/components/ui/button";
 import { Download, Expand, Share2, ZoomIn, ZoomOut, RefreshCw } from "lucide-react";
 import { getApiUrl } from "@workspace/api-client-react";
 
+function PdfFirstPagePreview({ blob, fallbackUrl, title }: { blob: Blob | null; fallbackUrl?: string; title: string }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [renderError, setRenderError] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    let loadingTask: { destroy?: () => void } | null = null;
+    const render = async () => {
+      if (!blob || !canvasRef.current) return;
+      try {
+        // Load PDF.js at runtime so the app build does not depend on a browser PDF plug-in.
+        const pdfjsUrl = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs";
+        const pdfjs = await import(/* @vite-ignore */ pdfjsUrl) as any;
+        pdfjs.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+        const bytes = await blob.arrayBuffer();
+        loadingTask = pdfjs.getDocument({ data: bytes });
+        const pdf = await (loadingTask as any).promise;
+        if (cancelled) { await pdf.destroy?.(); return; }
+        const page = await pdf.getPage(1);
+        const canvas = canvasRef.current;
+        if (!canvas || cancelled) return;
+        const hostWidth = Math.max(320, canvas.parentElement?.clientWidth ?? 900);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: Math.min(2, hostWidth / base.width) });
+        const outputScale = Math.min(2, window.devicePixelRatio || 1);
+        canvas.width = Math.floor(viewport.width * outputScale);
+        canvas.height = Math.floor(viewport.height * outputScale);
+        canvas.style.width = Math.floor(viewport.width) + "px";
+        canvas.style.height = Math.floor(viewport.height) + "px";
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("PDF canvas is unavailable");
+        await page.render({ canvasContext: context, viewport, transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined }).promise;
+        await pdf.destroy?.();
+      } catch {
+        if (!cancelled) setRenderError(true);
+      }
+    };
+    void render();
+    return () => { cancelled = true; loadingTask?.destroy?.(); };
+  }, [blob]);
+  if (renderError) return <div className="space-y-2 p-3 text-center text-sm text-muted-foreground"><p>PDF preview could not be rendered in this browser.</p>{fallbackUrl && <a href={fallbackUrl} target="_blank" rel="noopener noreferrer" className="underline">Open PDF in a separate viewer</a>}</div>;
+  return <div className="flex min-h-96 w-full justify-center overflow-auto bg-transparent p-2"><canvas ref={canvasRef} aria-label={title + " — first page preview"} className="max-w-full rounded-sm shadow-md" /></div>;
+}
+
 interface AuthenticatedMediaProps {
   url: string;
   type: "audio" | "video" | "image" | "document";
@@ -149,9 +192,9 @@ export function AuthenticatedMedia({ url, type, title, brandedShare = false, sha
       <div className="flex flex-wrap gap-2"><a className="inline-flex h-9 items-center justify-center gap-1 rounded-md border border-input bg-background px-3 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground" href={safeObjectUrl} target="_blank" rel="noopener noreferrer"><Expand className="h-4 w-4"/>Open uploaded material</a><a className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm" href={safeObjectUrl} download={title}><Download className="h-4 w-4"/>Download</a><Button type="button" size="sm" variant="outline" onClick={() => void shareBrandedLink()}><Share2 className="mr-1 h-4 w-4"/>Share protected link</Button></div>
       <div className="relative isolate overflow-hidden rounded-xl border border-white/40 bg-white/35 p-2 shadow-inner backdrop-blur-xl dark:border-white/10 dark:bg-white/5">
         {brandedShare && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 grid place-items-center overflow-hidden"><span className="rotate-[-24deg] rounded-lg bg-black/20 px-4 py-2 text-center text-lg font-black tracking-[0.2em] text-black/50">DALLYLETTER ELIDEMS</span></div>}
-        <iframe className="h-[70vh] min-h-96 w-full rounded-lg border-0 bg-transparent" src={isPdf ? `${safeObjectUrl}#page=1&view=FitH` : safeObjectUrl} title={title} />
+        {isPdf ? <PdfFirstPagePreview blob={mediaBlob} fallbackUrl={safeObjectUrl} title={title} /> : <iframe className="h-[70vh] min-h-96 w-full rounded-lg border-0 bg-transparent" src={safeObjectUrl} title={title} />}
       </div>
-      <p className="text-xs text-muted-foreground">{isPdf ? "PDF preview · first page" : "If the embedded viewer is unavailable, use Open uploaded material or Download."}</p>
+      <p className="text-xs text-muted-foreground">{isPdf ? "PDF preview · rendered first page" : "If the embedded viewer is unavailable, use Open uploaded material or Download."}</p>
     </div>
   );
 }
