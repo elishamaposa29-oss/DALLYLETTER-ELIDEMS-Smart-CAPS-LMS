@@ -180,3 +180,28 @@ canvas.bg-white { background-color: #fff !important; }
 .p-8 { padding: 1.25rem !important; }
 .gap-8 { gap: 1.25rem !important; }
 .space-y-8 > :not([hidden]) ~ :not([hidden]) { margin-top: 1.25rem !important; }
+
+/* Shared role-shell polish: clearer active location, compact surfaces and layered overlays. */
+.dl-shell aside { border-right: 1px solid rgba(201,212,226,.12); }
+.dl-shell header { border-bottom-color: rgba(231,198,108,.25) !important; box-shadow: 0 8px 24px rgba(0,7,18,.2); }
+.dl-nav-item { position: relative; min-height: 2.5rem; }
+.dl-nav-item-active {
+  background: linear-gradient(100deg, rgba(231,198,108,.2), rgba(231,198,108,.055)) !important;
+  color: #fff4d6 !important;
+  box-shadow: inset 2px 0 0 #e7c66c, 0 5px 18px rgba(0,7,18,.16) !important;
+}
+.dl-nav-item-active svg { color: #f1d88f !important; }
+.dl-shell [role="dialog"], .dl-shell [data-slot="dialog-content"],
+.dl-shell [data-slot="sheet-content"], .dl-shell [data-radix-popper-content-wrapper] > * {
+  border-color: rgba(201,212,226,.18);
+}
+.dl-shell [data-slot="dialog-content"], .dl-shell [data-slot="sheet-content"] {
+  background: linear-gradient(145deg, #142d4c, #0b1d34) !important;
+  color: #e8eef7;
+  box-shadow: 0 24px 70px rgba(0,0,0,.45);
+}
+.dl-shell :where(button, a, [role="button"]) { transition-timing-function: cubic-bezier(.2,.75,.25,1); }
+.dl-shell :where(button, a, [role="button"]):focus-visible {
+  outline-color: #ffdf83;
+  box-shadow: 0 0 0 3px rgba(231,198,108,.18);
+}
