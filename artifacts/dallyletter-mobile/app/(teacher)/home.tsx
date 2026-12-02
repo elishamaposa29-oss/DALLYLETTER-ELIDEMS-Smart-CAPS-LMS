@@ -5,6 +5,7 @@ import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { ExperienceSurface } from "@/components/ExperienceSurface";
 
 export default function TeacherHome() {
   const colors = useColors();
@@ -20,8 +21,8 @@ export default function TeacherHome() {
     header: {
       backgroundColor: colors.primary,
       paddingTop: top + 16,
-      paddingBottom: 28,
-      paddingHorizontal: 20,
+      paddingBottom: 20,
+      paddingHorizontal: 16,
     },
     greeting: { fontSize: 13, color: "rgba(255,255,255,0.7)", fontFamily: "Inter_400Regular" },
     name: { fontSize: 22, color: "#ffffff", fontFamily: "Inter_700Bold", marginTop: 2 },
@@ -35,7 +36,7 @@ export default function TeacherHome() {
     },
     badgeText: { color: colors.accent, fontSize: 12, fontFamily: "Inter_600SemiBold" },
     scroll: { flex: 1 },
-    content: { padding: 16, paddingBottom: 100, width: "100%", maxWidth: 1180, alignSelf: "center" },
+    content: { padding: 14, paddingBottom: 100, width: "100%", maxWidth: 1180, alignSelf: "center" },
     sectionTitle: { fontSize: 16, fontFamily: "Inter_700Bold", color: colors.foreground, marginBottom: 12 },
     statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 24 },
     statCard: {
@@ -112,7 +113,7 @@ export default function TeacherHome() {
           <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
         </TouchableOpacity>
         <Text style={s.sectionTitle}>Recent Activity</Text>
-        <View style={s.activityCard}>
+        <ExperienceSurface style={s.activityCard}>
           {activity && activity.length > 0 ? (
             activity.slice(0, 8).map((a: any) => (
               <View key={a.id} style={s.activityRow}>
@@ -126,7 +127,7 @@ export default function TeacherHome() {
           ) : (
             <Text style={s.emptyText}>No recent activity</Text>
           )}
-        </View>
+        </ExperienceSurface>
       </ScrollView>
     </View>
   );
