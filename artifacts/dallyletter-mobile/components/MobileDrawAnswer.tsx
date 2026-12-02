@@ -17,11 +17,11 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
   const onChangeRef = useRef(onChange);
   const emit = (drawing: Drawing) => {
     const webOrigin = drawing.coordinateSpace === "web-1200x700" || [...(drawing.strokes??[]),...(drawing.paintStrokes??[]),...(drawing.mediaStrokes??[])].some(segment => Number(segment.x)>320 || Number(segment.y)>220 || Number(segment.px)>320 || Number(segment.py)>220);
-    if (!webOrigin) { emit({ ...drawing, coordinateSpace: "mobile-320x220" }); return; }
+    if (!webOrigin) { onChangeRef.current({ ...drawing, coordinateSpace: "mobile-320x220" }); return; }
     const segment = (item: Segment): Segment => ({...item,x:Number(item.x)*320/1200,y:Number(item.y)*220/700,px:Number(item.px??item.x)*320/1200,py:Number(item.py??item.y)*220/700,width:Number(item.width??3)*0.29});
     const pointer = (item: PointerMark): PointerMark => ({...item,x:Number(item.x)*320/1200,y:Number(item.y)*220/700,length:Number(item.length??45)*0.29,thickness:Number(item.thickness??3)*0.29});
     const label = (item: LabelMark): LabelMark => ({...item,x:Number(item.x)*320/1200,y:Number(item.y)*220/700,fontSize:Number(item.fontSize??16)*0.29});
-    emit({...drawing,coordinateSpace:"mobile-320x220",strokes:(drawing.strokes??[]).map(segment),paintStrokes:(drawing.paintStrokes??[]).map(segment),mediaStrokes:(drawing.mediaStrokes??[]).map(segment),pointers:(drawing.pointers??[]).map(pointer),labels:(drawing.labels??[]).map(label),ticks:(drawing.ticks??[]).map(tick=>({...tick,x:Number(tick.x)*320/1200,y:Number(tick.y)*220/700,size:Number(tick.size??28)*0.29}))});
+    onChangeRef.current({...drawing,coordinateSpace:"mobile-320x220",strokes:(drawing.strokes??[]).map(segment),paintStrokes:(drawing.paintStrokes??[]).map(segment),mediaStrokes:(drawing.mediaStrokes??[]).map(segment),pointers:(drawing.pointers??[]).map(pointer),labels:(drawing.labels??[]).map(label),ticks:(drawing.ticks??[]).map(tick=>({...tick,x:Number(tick.x)*320/1200,y:Number(tick.y)*220/700,size:Number(tick.size??28)*0.29}))});
   };
   const pending = useRef<Segment[]>([]);
   const undoStack = useRef<Drawing[]>([]);
