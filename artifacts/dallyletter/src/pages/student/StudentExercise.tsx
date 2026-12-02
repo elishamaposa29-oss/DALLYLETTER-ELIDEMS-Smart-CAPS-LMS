@@ -339,12 +339,12 @@ function DrawBox({
     let nextPaintStrokes = paintStrokes();
     let changed = false;
     for (const position of positions) {
-      const previous = last.current;
+      const previous: { x: number; y: number } | null = last.current;
       if (!previous) break;
       const distance = Math.hypot(position.x - previous.x, position.y - previous.y);
       const steps = Math.max(1, Math.min(64, Math.ceil(distance / Math.max(2, width * 0.65))));
       for (let step = 1; step <= steps; step++) {
-        const sample = {
+        const sample: { x: number; y: number } = {
           x: previous.x + (position.x - previous.x) * step / steps,
           y: previous.y + (position.y - previous.y) * step / steps,
         };
