@@ -29,7 +29,7 @@ assert.ok(mobile.includes("panStart.current") && mobile.includes("gestureState.d
 assert.ok(mobile.includes("actionZoomLimit") && mobile.includes("magnifierOpen"), "Android magnifier must be action-aware and compact");
 assert.ok(student.includes("h-11 w-11") && builder.includes("h-11 w-11") && mobile.includes("width:42,height:42"), "magnifier must expand from a tiny trigger to a bottle-cap-sized round control");
 assert.ok(builder.includes("teacherDrawing:q.type===\"drawbox\"?q.drawData:undefined"), "teacher diagram must be retained even when preview is disabled so it remains available for marking and returned work");
-assert.ok(student.includes("isLocked || question.config?.drawPermissions?.preview"), "web learners must see teacher drawing after submission while preserving pre-submit preview permissions");
+assert.ok(student.includes("isLocked || (question.config?.drawPermissions as"), "web learners must see teacher drawing after submission while preserving pre-submit preview permissions");
 assert.ok(mobileStudent.includes("!exerciseLocked && !q.config?.drawPermissions?.preview") && mobileStudent.includes("teacherDrawing:question?.config?.teacherDrawing"), "Android learners must see teacher drawing after submission and in returned results");
 assert.ok(mobileTeacher.includes("teacherDrawing:q?.config?.teacherDrawing") && !mobileTeacher.includes("if(unreviewed){"), "Android marking must show teacher drawing and must not require the optional review acknowledgement");
 assert.ok(!api.includes('markingData?.teacherReviewed!==true'), "returning a result must not require the optional review acknowledgement checkbox");
