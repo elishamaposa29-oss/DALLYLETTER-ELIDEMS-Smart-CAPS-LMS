@@ -493,9 +493,9 @@ export default function TeacherLessons() {
                   <CardContent className="mt-auto flex-1">
                     <div className="mb-4">
                       <p className={`text-sm text-muted-foreground ${expandedLessonIds.includes(lesson.id) ? "whitespace-pre-wrap" : "line-clamp-3"}`}>
-                        {lesson.description ? <span dangerouslySetInnerHTML={{ __html: sanitizeRichText(lesson.description) }} /> : "No description provided."}
+                        {(lesson.description || lesson.content) ? <span dangerouslySetInnerHTML={{ __html: sanitizeRichText([lesson.description, lesson.content].filter(Boolean).join("<br/><br/>")) }} /> : "No description provided."}
                       </p>
-                      {Boolean(lesson.description && lesson.description.replace(/<[^>]*>/g, " ").length > 180) && (
+                      {Boolean([lesson.description, lesson.content].filter(Boolean).join(" ").replace(/<[^>]*>/g, " ").length > 180) && (
                         <Button type="button" variant="link" size="sm" className="mt-1 h-auto px-0 py-1 text-xs" aria-expanded={expandedLessonIds.includes(lesson.id)} onClick={() => setExpandedLessonIds(ids => ids.includes(lesson.id) ? ids.filter(id => id !== lesson.id) : [...ids, lesson.id])}>
                           {expandedLessonIds.includes(lesson.id) ? "Show less" : "Read more"}
                         </Button>
