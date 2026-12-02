@@ -321,6 +321,7 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
     const correct=selected!==null&&(optionsByQuestion.get(question.id)??[]).some(option=>option.value===selected&&option.isCorrect);
     return {
       answerId:answer.id,
+      method:"deterministic-poll",
       awardedMarks:correct?Number(question.marksAllocated):0,
       needsReview:false,
       confidence:1,
@@ -340,7 +341,7 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
   }));
 
   try{
-    let aiProposals:Array<{answerId?:number;awardedMarks?:number;needsReview?:boolean;confidence?:number;correctionNotes?:string}>=[];
+    let aiProposals:Array<{answerId?:number;method?:string;awardedMarks?:number;needsReview?:boolean;confidence?:number;correctionNotes?:string}>=[];
     let overallNotes=pollProposals.length?"Poll answers were scored deterministically using the teacher-selected correct options.":"";
     if(aiAvailable&&ai){
       try{
@@ -377,7 +378,7 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
         throw new Error(`Automatic marking proposal ${index+1} has an invalid or mismatched answer ID, question allocation, awarded mark, or confidence. No proposals were saved.`);
       }
       seenProposalIds.add(answerId!);
-      return {answer,question,awarded,confidence,needsReview:Boolean(proposal.needsReview)||confidence<0.75,correctionNotes:typeof proposal.correctionNotes==="string"?proposal.correctionNotes:""};
+      return {answer,question,awarded,confidence,needsReview:Boolean(proposal.needsReview)||confidence<0.75,method:proposal.method??"ai",correctionNotes:typeof proposal.correctionNotes==="string"?proposal.correctionNotes:""};
     });
     if(seenProposalIds.size!==answers.length){res.status(502).json({error:"Automatic marking proposals did not cover every submitted answer exactly once. No proposals were saved."});return;}
     const needsReview=validated.some(proposal=>proposal.needsReview);
@@ -386,7 +387,7 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
     await db.transaction(async tx=>{
       for(const proposal of validated){
         const current=proposal.answer.markingData&&typeof proposal.answer.markingData==="object"?proposal.answer.markingData as Record<string,unknown>:{};
-        await tx.update(exerciseAnswersTable).set({markingData:{...current,aiProposal:{awardedMarks:proposal.awarded,confidence:proposal.confidence,needsReview:proposal.needsReview,correctionNotes:proposal.correctionNotes,generatedAt}}}).where(eq(exerciseAnswersTable.id,proposal.answer.id));
+        await tx.update(exerciseAnswersTable).set({markingData:{...current,aiProposal:{awardedMarks:proposal.awarded,confidence:proposal.confidence,needsReview:proposal.needsReview,method:proposal.method,correctionNotes:proposal.correctionNotes,generatedAt}}}).where(eq(exerciseAnswersTable.id,proposal.answer.id));
       }
       await tx.update(exerciseSubmissionsTable).set({status}).where(eq(exerciseSubmissionsTable.id,submissionId));
       await tx.insert(auditLogsTable).values({action:"exercise_ai_marking",category:"exercise",performedBy:user.id,targetType:"exercise",targetId:exercise.id,details:JSON.stringify({submissionId,status,provider:aiAvailable?ai!.name:"deterministic-poll+teacher-review",overallNotes:overallNotes||null})});
