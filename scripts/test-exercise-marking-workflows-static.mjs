@@ -19,6 +19,7 @@ assert.ok(marking.includes("s.learnerAvatarUrl") && marking.includes("s.learnerN
 assert.ok(marking.includes("teacherDrawing={q?.config?.teacherDrawing}"), "marking view must combine teacher question artwork with learner work");
 assert.ok(marking.includes("for (const s of teacherStrokes)"), "teacher drawing layer must render after learner erasing so it remains visible");
 assert.ok(builder.includes("fullscreenQuestion===q.id") && builder.includes("Exit fullscreen"), "each question card must have independent fullscreen state");
+assert.ok(builder.includes("const configuredTotal=questionTotal") && builder.includes("Exercise total · automatic"), "exercise maximum must always equal the sum of question marks");
 assert.ok(builder.includes("min={-100}") && builder.includes("min={-3000}") && builder.includes("left:q.width<0?") && builder.includes("top:q.height<0?"), "negative dimensions must extend left/up and negative positions must remain valid");
 assert.ok(builder.includes("actionZoomLimit") && builder.includes("magnifierOpen"), "teacher drawbox magnifier must be action-aware and compact");
 assert.ok(student.includes("getCoalescedEvents") && student.includes("const steps = Math.max"), "web drawing must interpolate coalesced pointer samples");
