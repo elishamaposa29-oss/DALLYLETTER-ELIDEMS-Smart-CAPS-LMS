@@ -32,7 +32,7 @@ function DrawAnswer({ data, markingData }: { data: unknown; markingData?: Record
 
 
 function FloatingTicks({ data, onChange }: { data: Record<string, unknown> | null | undefined; onChange: (data: Record<string, unknown>) => void }) {
-  const ticks = (data?.ticks ?? []) as Array<{ x: number; y: number; size?: number; color?: string; opacity?: number; mark?: number }>;
+  const ticks = (data?.ticks ?? []) as Array<{ x: number; y: number; size?: number; color?: string; opacity?: number; mark?: number | string }>;
 
   return (
     <>
@@ -79,7 +79,7 @@ function FloatingTicks({ data, onChange }: { data: Record<string, unknown> | nul
               window.addEventListener("pointerup", up);
             }}
           >
-            <span aria-hidden="true">✓</span><input aria-label={`Marks for green tick ${index+1}`} type="number" min="0" step="0.01" value={String(tick.mark??1)} onPointerDown={event=>event.stopPropagation()} onChange={event=>{const mark=Number(event.target.value);if(Number.isFinite(mark)&&mark>=0&&mark<=10000)onChange({...data,ticks:ticks.map((item,itemIndex)=>itemIndex===index?{...item,mark}:item)});}} className="ml-1 w-12 rounded border border-emerald-300 bg-white/95 px-1 py-0.5 text-xs font-semibold text-slate-900" />
+            <span aria-hidden="true">✓</span><input aria-label={`Marks for green tick ${index+1}`} type="number" min="0" step="0.01" value={String(tick.mark??1)} onPointerDown={event=>event.stopPropagation()} onChange={event=>{const raw=event.target.value;const mark=Number(raw);if(raw===""||Number.isFinite(mark)&&mark>=0&&mark<=10000)onChange({...data,ticks:ticks.map((item,itemIndex)=>itemIndex===index?{...item,mark:raw}:item)});}} className="ml-1 w-12 rounded border border-emerald-300 bg-white/95 px-1 py-0.5 text-xs font-semibold text-slate-900" />
           </div>
         );
       })}
