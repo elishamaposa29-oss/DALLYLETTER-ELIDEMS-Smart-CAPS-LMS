@@ -318,7 +318,8 @@ function DrawBox({
   const handleMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drawing.current) return;
     const native = event.nativeEvent;
-    const samples = typeof native.getCoalescedEvents === "function" ? native.getCoalescedEvents() : [native];
+    const coalesced = typeof native.getCoalescedEvents === "function" ? native.getCoalescedEvents() : [];
+    const samples = coalesced.length ? coalesced : [native];
     const positions = samples.map(sample => point({ clientX: sample.clientX, clientY: sample.clientY })).filter((item): item is {x:number;y:number} => Boolean(item));
     if (!positions.length || !last.current) return;
 
