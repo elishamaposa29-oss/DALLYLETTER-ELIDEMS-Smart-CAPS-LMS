@@ -84,7 +84,7 @@ export default function LoginScreen() {
   };
 
   const s = StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.primary },
+    container: { flex: 1, backgroundColor: "#0B1E3A" },
     scroll: { flexGrow: 1 },
     hero: {
       paddingTop: insets.top + (Platform.OS === "web" ? 67 : 40),
