@@ -120,7 +120,9 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
       const steps = Math.max(1,Math.min(48,Math.ceil(distance/2.5)));
       const additions: Segment[] = Array.from({length:steps},(_,index)=>{const t=(index+1)/steps;const px=previous.x+(x-previous.x)*index/steps;const py=previous.y+(y-previous.y)*index/steps;return {x:previous.x+(x-previous.x)*t,y:previous.y+(y-previous.y)*t,px,py,color:previous.color,width:previous.width,opacity:previous.opacity,tool:previous.tool,strokeId:previous.strokeId};});
       pending.current = [...pending.current, ...additions];
-      setLiveSegments([...pending.current]);
+      // Append only the new interpolated points; copying the full stroke on every
+      // touch-move made long handwriting strokes progressively more expensive.
+      setLiveSegments(current => [...current, ...additions]);
     },
     onPanResponderRelease: () => {
       if (tool === "select") { panStart.current = null; return; }
