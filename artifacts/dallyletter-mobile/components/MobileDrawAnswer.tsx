@@ -16,7 +16,8 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
   const valueRef = useRef<Drawing>(value ?? {});
   const onChangeRef = useRef(onChange);
   const emit = (drawing: Drawing) => {
-    const webOrigin = drawing.coordinateSpace === "web-1200x700" || [...(drawing.strokes??[]),...(drawing.paintStrokes??[]),...(drawing.mediaStrokes??[]),...(drawing.pointers??[]),...(drawing.labels??[]),...(drawing.ticks??[])].some(segment => Number(segment.x)>320 || Number(segment.y)>220 || Number(segment.px)>320 || Number(segment.py)>220);
+    const coordinateMarks:Array<{x:number;y:number;px?:number;py?:number}>=[...(drawing.strokes??[]),...(drawing.paintStrokes??[]),...(drawing.mediaStrokes??[]),...(drawing.pointers??[]),...(drawing.labels??[]),...(drawing.ticks??[])];
+    const webOrigin = drawing.coordinateSpace === "web-1200x700" || coordinateMarks.some(segment => Number(segment.x)>320 || Number(segment.y)>220 || Number(segment.px)>320 || Number(segment.py)>220);
     if (!webOrigin) { onChangeRef.current({ ...drawing, coordinateSpace: "mobile-320x220" }); return; }
     const segment = (item: Segment): Segment => ({...item,x:Number(item.x)*320/1200,y:Number(item.y)*220/700,px:Number(item.px??item.x)*320/1200,py:Number(item.py??item.y)*220/700,width:Number(item.width??3)*0.29});
     const pointer = (item: PointerMark): PointerMark => ({...item,x:Number(item.x)*320/1200,y:Number(item.y)*220/700,length:Number(item.length??45)*0.29,thickness:Number(item.thickness??3)*0.29});
