@@ -1,5 +1,5 @@
 import Svg, { Path, Text as SvgText } from "react-native-svg";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 
@@ -19,6 +19,9 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
   const undoStack = useRef<Drawing[]>([]);
   const redoStack = useRef<Drawing[]>([]);
   const pointerStart = useRef<{ x: number; y: number; id: string } | null>(null);
+  const panStart = useRef<{x:number;y:number}|null>(null);
+  const [panOffset,setPanOffset] = useState({x:0,y:0});
+  const [magnifierOpen,setMagnifierOpen] = useState(false);
   const [liveSegments, setLiveSegments] = useState<Segment[]>([]);
   const [canvasWidth, setCanvasWidth] = useState(320);
   const [penColor, setPenColor] = useState(defaultColor??"#111827");
@@ -28,6 +31,8 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
   const [eraseTarget, setEraseTarget] = useState<"pen" | "paint" | "both">("both");
   const [tool, setTool] = useState<Tool>("pen");
   const [labelText, setLabelText] = useState("");
+  const actionZoomLimit = tool === "eraser" ? 3 : tool === "pointer" ? 3.5 : tool === "text" ? 2.5 : 5;
+  useEffect(() => setMagnify(current => Math.min(current, actionZoomLimit)), [actionZoomLimit]);
   valueRef.current = value ?? {};
   onChangeRef.current = onChange;
 
@@ -38,8 +43,8 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
   };
   const viewWidth = 320 / magnify;
   const viewHeight = 220 / magnify;
-  const viewX = (320 - viewWidth) / 2;
-  const viewY = (220 - viewHeight) / 2;
+  const viewX = (320 - viewWidth) / 2 + panOffset.x;
+  const viewY = (220 - viewHeight) / 2 + panOffset.y;
   const point = (event: any) => ({
     x: Math.max(viewX, Math.min(viewX + viewWidth, viewX + event.nativeEvent.locationX * viewWidth / Math.max(1, canvasWidth))),
     y: Math.max(viewY, Math.min(viewY + viewHeight, viewY + event.nativeEvent.locationY * viewHeight / 220)),
@@ -50,9 +55,10 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
     return Math.hypot(p.x-(segment.px+t*dx),p.y-(segment.py+t*dy));
   };
   const responder = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => !disabled && tool !== "select",
-    onMoveShouldSetPanResponder: () => !disabled && tool !== "select",
+    onStartShouldSetPanResponder: () => !disabled && (tool !== "select" || magnify > 1),
+    onMoveShouldSetPanResponder: () => !disabled && (tool !== "select" || magnify > 1),
     onPanResponderGrant: event => {
+      if (tool === "select" && magnify > 1) { panStart.current = panOffset; return; }
       const { x, y } = point(event);
       if (tool === "select") return;
       if (tool === "text") {
@@ -82,7 +88,11 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
       pending.current = [{ x, y, px: x, py: y, color: penColor, width: strokeTool === "eraser" ? 18 : strokeTool === "paint" ? Math.max(penWidth * 2, penWidth + 8) : penWidth, opacity: strokeTool === "eraser" ? 1 : strokeTool === "paint" ? Math.min(penOpacity, 0.45) : penOpacity, tool: strokeTool, strokeId }];
       setLiveSegments([...pending.current]);
     },
-    onPanResponderMove: event => {
+    onPanResponderMove: (event, gestureState) => {
+      if (tool === "select") {
+        if (magnify > 1 && panStart.current) setPanOffset({ x: panStart.current.x - gestureState.dx * viewWidth / Math.max(1, canvasWidth), y: panStart.current.y - gestureState.dy * viewHeight / 220 });
+        return;
+      }
       const { x, y } = point(event);
       if (pointerStart.current) {
         const start = pointerStart.current;
@@ -93,10 +103,14 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
       }
       const previous = pending.current[pending.current.length - 1];
       if (!previous) return;
-      pending.current = [...pending.current, { x, y, px: previous.x, py: previous.y, color: previous.color, width: previous.width, opacity: previous.opacity, tool: previous.tool, strokeId: previous.strokeId }];
+      const distance = Math.hypot(x-previous.x,y-previous.y);
+      const steps = Math.max(1,Math.min(48,Math.ceil(distance/2.5)));
+      const additions: Segment[] = Array.from({length:steps},(_,index)=>{const t=(index+1)/steps;const px=previous.x+(x-previous.x)*index/steps;const py=previous.y+(y-previous.y)*index/steps;return {x:previous.x+(x-previous.x)*t,y:previous.y+(y-previous.y)*t,px,py,color:previous.color,width:previous.width,opacity:previous.opacity,tool:previous.tool,strokeId:previous.strokeId};});
+      pending.current = [...pending.current, ...additions];
       setLiveSegments([...pending.current]);
     },
     onPanResponderRelease: () => {
+      if (tool === "select") { panStart.current = null; return; }
       if (pointerStart.current) {
         pointerStart.current = null;
         return;
@@ -124,8 +138,8 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
       pending.current = [];
       setLiveSegments([]);
     },
-    onPanResponderTerminate: () => { pending.current = []; pointerStart.current = null; setLiveSegments([]); },
-  }), [disabled, canvasWidth, penColor, penWidth, penOpacity, tool, labelText, magnify, eraseTarget]);
+    onPanResponderTerminate: () => { pending.current = []; pointerStart.current = null; panStart.current = null; setLiveSegments([]); },
+  }), [disabled, canvasWidth, penColor, penWidth, penOpacity, tool, labelText, magnify, eraseTarget, panOffset, viewWidth, viewHeight]);
 
   const backgroundAllSegments=backgroundDrawing?.strokes??[];
   const backgroundSegments=backgroundAllSegments.filter(segment=>segment.tool!=="paint");
@@ -189,7 +203,7 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
         {[2, 4, 7].map(width => <TouchableOpacity key={width} onPress={() => setPenWidth(width)} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: penWidth === width ? colors.primary : "#e2e8f0" }}><Text style={{ color: penWidth === width ? "#fff" : "#334155", fontSize: 12 }}>{width}px</Text></TouchableOpacity>)}
         <Text style={{ color: "#64748b", fontSize: 12 }}>Opacity</Text>
         {([{value:0.5,label:"50%"},{value:0.75,label:"75%"},{value:1,label:"100%"}]).map(item => <TouchableOpacity key={item.value} onPress={() => setPenOpacity(item.value)} style={{ paddingHorizontal: 8, paddingVertical: 7, borderRadius: 8, backgroundColor: penOpacity === item.value ? colors.primary : "#e2e8f0" }}><Text style={{ color: penOpacity === item.value ? "#fff" : "#334155", fontSize: 12 }}>{item.label}</Text></TouchableOpacity>)}
-        <Text style={{ color: "#64748b", fontSize: 12 }}>Zoom</Text>{([{value:1,label:"1×"},{value:1.5,label:"1.5×"},{value:2,label:"2×"}]).map(item => <TouchableOpacity key={item.value} onPress={() => setMagnify(item.value)} style={{ paddingHorizontal: 8, paddingVertical: 7, borderRadius: 8, backgroundColor: magnify === item.value ? colors.primary : "#e2e8f0" }}><Text style={{ color: magnify === item.value ? "#fff" : "#334155", fontSize: 12 }}>{item.label}</Text></TouchableOpacity>)}
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open magnifier controls" onPress={()=>setMagnifierOpen(open=>!open)} style={{width:8,height:8,borderRadius:8,backgroundColor:"transparent",borderWidth:1,borderColor:"transparent"}} />{magnifierOpen&&<View style={{flexDirection:"row",alignItems:"center",gap:8,paddingHorizontal:10,paddingVertical:6,borderRadius:22,backgroundColor:"#fff",borderWidth:1,borderColor:"#cbd5e1"}}><Text style={{fontSize:12,color:"#475569"}}>⌕</Text><Text style={{fontSize:11,color:"#64748b"}}>{magnify.toFixed(1)}×</Text><View style={{flexDirection:"row",gap:5}}>{[1,2,3,4,5].filter(v=>v<=actionZoomLimit).map(v=><TouchableOpacity key={v} onPress={()=>setMagnify(v)} style={{paddingHorizontal:8,paddingVertical:6,borderRadius:8,backgroundColor:Math.round(magnify)===v?colors.primary:"#e2e8f0"}}><Text style={{color:Math.round(magnify)===v?"#fff":"#334155",fontSize:11}}>{v}×</Text></TouchableOpacity>)}</View><TouchableOpacity onPress={()=>setMagnify(1)}><Text style={{fontSize:11,color:"#334155"}}>Reset</Text></TouchableOpacity></View>}
         <TouchableOpacity accessibilityRole="button" onPress={undo} disabled={!undoStack.current.length} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: "#e2e8f0", opacity: undoStack.current.length ? 1 : 0.5 }}><Text style={{ color: "#334155", fontSize: 12 }}>Undo</Text></TouchableOpacity>
         <TouchableOpacity accessibilityRole="button" onPress={redo} disabled={!redoStack.current.length} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: "#e2e8f0", opacity: redoStack.current.length ? 1 : 0.5 }}><Text style={{ color: "#334155", fontSize: 12 }}>Redo</Text></TouchableOpacity>
       </View>
