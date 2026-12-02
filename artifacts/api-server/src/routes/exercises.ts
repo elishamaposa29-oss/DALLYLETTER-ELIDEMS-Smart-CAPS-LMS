@@ -169,8 +169,12 @@ router.get("/:id",requireAuth,requireManagerPermissionIfManager("recordbook.view
     if(!(await canManageExerciseForUser(user,exercise.createdBy,"recordbook.view",exercise.id,"edit"))){res.status(404).json({error:"Exercise not found"});return;}
   }
   const questions=await db.select().from(exerciseQuestionsTable).where(eq(exerciseQuestionsTable.exerciseId,exercise.id)).orderBy(asc(exerciseQuestionsTable.position));
+  const learnerView=!canManageAcademicContent(user);
+  let hasSubmittedAttempt=false;
+  if(learnerView){const [latestSubmission]=await db.select({status:exerciseSubmissionsTable.status}).from(exerciseSubmissionsTable).where(and(eq(exerciseSubmissionsTable.exerciseId,exercise.id),eq(exerciseSubmissionsTable.learnerId,user.id))).orderBy(desc(exerciseSubmissionsTable.attemptNumber)).limit(1);hasSubmittedAttempt=Boolean(latestSubmission&&["submitted","ai_partial","ai_marked_pending_return","marked"].includes(latestSubmission.status));}
+  const visibleQuestions=questions.map(question=>{if(!learnerView)return question;const config=question.config&&typeof question.config==="object"&&!Array.isArray(question.config)?question.config as Record<string,unknown>:{};const permissions=config.drawPermissions&&typeof config.drawPermissions==="object"?config.drawPermissions as Record<string,unknown>:{};if(permissions.preview===true||hasSubmittedAttempt)return question;const {teacherDrawing:_hiddenTeacherDrawing,...safeConfig}=config;return {...question,config:safeConfig};});
   const allOptionRows=questions.length?(await Promise.all(questions.map(q=>db.select().from(exerciseOptionsTable).where(eq(exerciseOptionsTable.questionId,q.id))))).flat():[];
-  res.json({exercise,questions,options:canManageAcademicContent(user)?allOptionRows:allOptionRows.map(({isCorrect:_isCorrect,...option})=>option)});
+  res.json({exercise,questions:visibleQuestions,options:canManageAcademicContent(user)?allOptionRows:allOptionRows.map(({isCorrect:_isCorrect,...option})=>option)});
 });
 
 router.post("/lessons/:lessonId/exercises",requireAuth,requireManagerPermissionIfManager("users.override.teacher"),async(req,res):Promise<void>=>{
