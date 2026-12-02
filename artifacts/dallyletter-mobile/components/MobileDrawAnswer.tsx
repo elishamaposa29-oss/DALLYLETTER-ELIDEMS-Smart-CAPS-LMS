@@ -6,8 +6,8 @@ import { useColors } from "@/hooks/useColors";
 type Segment = { x: number; y: number; px: number; py: number; color?: string; width?: number; opacity?: number; tool?: string; strokeId?: string };
 type PointerMark = { id: string; x: number; y: number; length: number; angle: number; color?: string; opacity?: number; thickness?: number };
 type LabelMark = { id: string; text: string; x: number; y: number; color?: string; opacity?: number; fontSize?: number };
-type Drawing = Record<string, any> & { strokes?: Segment[]; paintStrokes?: Segment[]; mediaStrokes?: Segment[]; ticks?: Array<{x:number;y:number;size?:number;color?:string;opacity?:number}>; pointers?: PointerMark[]; labels?: LabelMark[]; teacherDrawing?: { strokes?: Segment[]; paintStrokes?: Segment[]; pointers?: PointerMark[]; labels?: LabelMark[] } };
-type Tool = "pen" | "paint" | "eraser" | "pointer" | "text" | "select";
+type Drawing = Record<string, any> & { strokes?: Segment[]; paintStrokes?: Segment[]; mediaStrokes?: Segment[]; ticks?: Array<{x:number;y:number;size?:number;color?:string;opacity?:number;mark?:number}>; pointers?: PointerMark[]; labels?: LabelMark[]; teacherDrawing?: { strokes?: Segment[]; paintStrokes?: Segment[]; pointers?: PointerMark[]; labels?: LabelMark[] } };
+type Tool = "pen" | "paint" | "eraser" | "pointer" | "text" | "tick" | "select";
 const PALETTE = ["#111827", "#dc2626", "#2563eb", "#15803d", "#9333ea", "#d97706"];
 const cloneDrawing = (drawing: Drawing): Drawing => ({ ...drawing, strokes: [...(drawing.strokes ?? [])], paintStrokes: [...(drawing.paintStrokes ?? [])], mediaStrokes:[...(drawing.mediaStrokes??[])],ticks:[...(drawing.ticks??[])], pointers: [...(drawing.pointers ?? [])], labels: [...(drawing.labels ?? [])] });
 
@@ -60,6 +60,12 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
         remember();
         const current = valueRef.current;
         onChangeRef.current({ ...current, labels: [...(current.labels ?? []), { id: String(Date.now()), text: labelText.trim(), x, y, color: penColor, opacity: penOpacity, fontSize: Math.max(12, penWidth * 5) }] });
+        return;
+      }
+      if (tool === "tick") {
+        remember();
+        const current = valueRef.current;
+        onChangeRef.current({ ...current, ticks: [...(current.ticks ?? []), { x, y, size: Math.max(22, penWidth * 8), color: "#16a34a", opacity: 0.95, mark: 1 }] });
         return;
       }
       if (tool === "pointer") {
@@ -173,7 +179,7 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
         {PALETTE.map(color => <TouchableOpacity key={color} accessibilityRole="button" accessibilityLabel={`Pen color ${color}`} onPress={() => setPenColor(color)} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: color, borderWidth: penColor === color ? 3 : 1, borderColor: penColor === color ? "#0f172a" : "#cbd5e1" }} />)}
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
-        {([{id:"pen",label:"Pen"},{id:"paint",label:"Paint"},{id:"eraser",label:"Eraser"},{id:"pointer",label:"Arrow"},{id:"text",label:"Text"},{id:"select",label:"Stop tool"}] as {id:Tool;label:string}[]).map(item => <TouchableOpacity key={item.id} accessibilityRole="button" accessibilityLabel={item.label+" drawing tool"} onPress={() => chooseTool(item.id)} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: tool === item.id ? colors.primary : "#e2e8f0" }}><Text style={{ color: tool === item.id ? "#fff" : "#334155", fontSize: 12 }}>{item.label}</Text></TouchableOpacity>)}
+        {([{id:"pen",label:"Pen"},{id:"paint",label:"Paint"},{id:"eraser",label:"Eraser"},{id:"pointer",label:"Arrow"},{id:"text",label:"Text"},{id:"tick",label:"✓ +1 mark"},{id:"select",label:"Stop tool"}] as {id:Tool;label:string}[]).map(item => <TouchableOpacity key={item.id} accessibilityRole="button" accessibilityLabel={item.label+" drawing tool"} onPress={() => chooseTool(item.id)} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: tool === item.id ? colors.primary : "#e2e8f0" }}><Text style={{ color: tool === item.id ? "#fff" : "#334155", fontSize: 12 }}>{item.label}</Text></TouchableOpacity>)}
       </View>
       {tool === "eraser" && <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}><Text style={{ color: "#64748b", fontSize: 12 }}>Erase</Text>{([{value:"both",label:"Both"},{value:"pen",label:"Pen only"},{value:"paint",label:"Paint only"}] as const).map(item => <TouchableOpacity key={item.value} onPress={() => setEraseTarget(item.value)} style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: eraseTarget === item.value ? colors.primary : "#e2e8f0" }}><Text style={{ color: eraseTarget === item.value ? "#fff" : "#334155", fontSize: 12 }}>{item.label}</Text></TouchableOpacity>)}</View>}
       {tool === "text" && <TextInput accessibilityLabel="Drawing text label" value={labelText} onChangeText={setLabelText} placeholder="Enter label, then tap the drawing" placeholderTextColor="#64748b" style={{ borderWidth: 1, borderColor: "#cbd5e1", borderRadius: 8, padding: 8, color: "#111827" }} />}
