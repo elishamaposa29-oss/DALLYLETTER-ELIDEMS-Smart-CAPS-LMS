@@ -1,5 +1,6 @@
 import { ACADEMIC_GRADE_OPTIONS } from "@workspace/api-client-react/academic-grades";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import UserProfileLink from "@/components/UserProfileLink";
 import { useAuth } from "@/contexts/AuthContext";
 import { useListLessons, useCreateLesson, useUpdateLesson, useDeleteLesson, getApiUrl } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -488,7 +489,7 @@ export default function TeacherLessons() {
                         {getTypeIcon(lesson.type)}
                       </div>
                     </div>
-                    <CardTitle className="text-lg mt-2 line-clamp-2">{lesson.title}</CardTitle>
+                    <div className="mt-2 flex items-center gap-2"><UserProfileLink userId={user?.id} name={user?.name||"Teacher"} avatarUrl={(user as any)?.avatarUrl} className="text-xs" /></div><CardTitle className="text-lg mt-2 line-clamp-2">{lesson.title}</CardTitle>
                   </CardHeader>
                   <CardContent className="mt-auto flex-1">
                     <div className="mb-4">
