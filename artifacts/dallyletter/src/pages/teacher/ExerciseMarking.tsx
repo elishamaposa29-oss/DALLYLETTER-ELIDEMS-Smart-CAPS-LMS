@@ -446,7 +446,8 @@ export default function ExerciseMarking() {
         const proposal=loadedMarkingData[a.id]?.aiProposal;
         if(question?.type==="poll"){
           const selected=selectedOptionFor(question.id,a.selectedValue);
-          const correct=Boolean(selected?.isCorrect);
+          const serverPoll=(loadedMarkingData[a.id]?.objectivePoll??{}) as Record<string,unknown>;
+          const correct=typeof serverPoll.isCorrect==="boolean"?serverPoll.isCorrect:Boolean(selected?.isCorrect);
           return [a.id,String(d.submission?.status==="marked"?(a.awardedMarks??"0"):(correct?question.marksAllocated:"0"))];
         }
         const deterministicPoll=question?.type==="poll"&&d.submission?.status!=="marked"&&proposal?.method==="deterministic-poll";
@@ -456,8 +457,9 @@ export default function ExerciseMarking() {
         const question=questions.find(q=>q.id===a.questionId);
         if(question?.type!=="poll")return [a.id,loadedMarkingData[a.id]??{}];
         const selected=selectedOptionFor(question.id,a.selectedValue);
-        const correct=Boolean(selected?.isCorrect);
-        return [a.id,{...(loadedMarkingData[a.id]??{}),feedbackNotRequired:true,objectivePoll:{isCorrect:correct,correctOption:optionsFor(question.id).find(option=>option.isCorrect)?.label??null}}];
+        const serverPoll=(loadedMarkingData[a.id]?.objectivePoll??{}) as Record<string,unknown>;
+        const correct=typeof serverPoll.isCorrect==="boolean"?serverPoll.isCorrect:Boolean(selected?.isCorrect);
+        return [a.id,{...(loadedMarkingData[a.id]??{}),feedbackNotRequired:true,objectivePoll:{...serverPoll,isCorrect:correct,selectedOption:serverPoll.selectedOption??selected?.label??null,correctOption:serverPoll.correctOption??optionsFor(question.id).find(option=>option.isCorrect)?.label??null}}];
       })));
       setNotes(Object.fromEntries(loadedAnswers.map((a) => [a.id, String(a.correctionNotes ?? "")])));
       setOverallComment(d.submission?.overallComment ?? "");
@@ -629,7 +631,7 @@ export default function ExerciseMarking() {
 
                     <div className="rounded-lg bg-muted p-3 text-sm">
                       <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Learner answer · teacher annotations are saved with the returned result</div>
-                      {a.drawData ? <div data-marking-surface className="relative overflow-hidden rounded-lg border bg-white"><DrawAnswer data={a.drawData} teacherDrawing={q?.config?.teacherDrawing} />{canEdit&&selectedSubmission.status!=="marked"?<><MediaMarkOverlay data={markingData[a.id]} onChange={d=>updateAnnotations(a.id,d)}/><div className="pointer-events-none absolute inset-0"><FloatingTicks data={markingData[a.id]} onChange={d=>updateAnnotations(a.id,d)}/></div></>:null}</div> : a.mediaReference ? <div data-marking-surface className="relative overflow-hidden rounded-lg border bg-background"><AuthenticatedMedia url={a.mediaReference} type={mediaTypeFor(a.mediaReference)} title={`Question ${i+1} learner media`} />{canEdit&&selectedSubmission.status!=="marked"?<><MediaMarkOverlay data={markingData[a.id]} onChange={d=>updateAnnotations(a.id,d)}/><div className="pointer-events-none absolute inset-0"><FloatingTicks data={markingData[a.id]} onChange={d=>updateAnnotations(a.id,d)}/></div></>:null}</div> : q?.type==="poll" && a.selectedValue ? <div className={`rounded-lg border p-3 font-semibold ${selectedOptionFor(q.id,a.selectedValue)?.isCorrect ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-300 bg-red-50 text-red-800"}`}>Selected: {selectedOptionFor(q.id,a.selectedValue)?.label ?? a.selectedValue} {selectedOptionFor(q.id,a.selectedValue)?.isCorrect ? "✓ Correct" : "✕ Wrong"}</div> : (a.textAnswer || "No answer")}
+                      {a.drawData ? <div data-marking-surface className="relative overflow-hidden rounded-lg border bg-white"><DrawAnswer data={a.drawData} teacherDrawing={q?.config?.teacherDrawing} />{canEdit&&selectedSubmission.status!=="marked"?<><MediaMarkOverlay data={markingData[a.id]} onChange={d=>updateAnnotations(a.id,d)}/><div className="pointer-events-none absolute inset-0"><FloatingTicks data={markingData[a.id]} onChange={d=>updateAnnotations(a.id,d)}/></div></>:null}</div> : a.mediaReference ? <div data-marking-surface className="relative overflow-hidden rounded-lg border bg-background"><AuthenticatedMedia url={a.mediaReference} type={mediaTypeFor(a.mediaReference)} title={`Question ${i+1} learner media`} />{canEdit&&selectedSubmission.status!=="marked"?<><MediaMarkOverlay data={markingData[a.id]} onChange={d=>updateAnnotations(a.id,d)}/><div className="pointer-events-none absolute inset-0"><FloatingTicks data={markingData[a.id]} onChange={d=>updateAnnotations(a.id,d)}/></div></>:null}</div> : q?.type==="poll" && a.selectedValue ? <div className={`rounded-lg border p-3 font-semibold ${(typeof markingData[a.id]?.objectivePoll?.isCorrect==="boolean"?markingData[a.id]?.objectivePoll?.isCorrect:selectedOptionFor(q.id,a.selectedValue)?.isCorrect) ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-300 bg-red-50 text-red-800"}`}>Selected: {String(markingData[a.id]?.objectivePoll?.selectedOption??selectedOptionFor(q.id,a.selectedValue)?.label??a.selectedValue)} {(typeof markingData[a.id]?.objectivePoll?.isCorrect==="boolean"?markingData[a.id]?.objectivePoll?.isCorrect:selectedOptionFor(q.id,a.selectedValue)?.isCorrect) ? "✓ Correct" : "✕ Wrong"}</div> : (a.textAnswer || "No answer")}
                     </div>
 
                     <div className="grid items-start gap-3 pt-1 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)]">
