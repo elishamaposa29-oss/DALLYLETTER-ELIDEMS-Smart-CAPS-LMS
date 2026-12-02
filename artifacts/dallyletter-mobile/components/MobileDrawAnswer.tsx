@@ -15,6 +15,14 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
   const colors = useColors();
   const valueRef = useRef<Drawing>(value ?? {});
   const onChangeRef = useRef(onChange);
+  const emit = (drawing: Drawing) => {
+    const webOrigin = drawing.coordinateSpace === "web-1200x700" || [...(drawing.strokes??[]),...(drawing.paintStrokes??[]),...(drawing.mediaStrokes??[])].some(segment => Number(segment.x)>320 || Number(segment.y)>220 || Number(segment.px)>320 || Number(segment.py)>220);
+    if (!webOrigin) { emit({ ...drawing, coordinateSpace: "mobile-320x220" }); return; }
+    const segment = (item: Segment): Segment => ({...item,x:Number(item.x)*320/1200,y:Number(item.y)*220/700,px:Number(item.px??item.x)*320/1200,py:Number(item.py??item.y)*220/700,width:Number(item.width??3)*0.29});
+    const pointer = (item: PointerMark): PointerMark => ({...item,x:Number(item.x)*320/1200,y:Number(item.y)*220/700,length:Number(item.length??45)*0.29,thickness:Number(item.thickness??3)*0.29});
+    const label = (item: LabelMark): LabelMark => ({...item,x:Number(item.x)*320/1200,y:Number(item.y)*220/700,fontSize:Number(item.fontSize??16)*0.29});
+    emit({...drawing,coordinateSpace:"mobile-320x220",strokes:(drawing.strokes??[]).map(segment),paintStrokes:(drawing.paintStrokes??[]).map(segment),mediaStrokes:(drawing.mediaStrokes??[]).map(segment),pointers:(drawing.pointers??[]).map(pointer),labels:(drawing.labels??[]).map(label),ticks:(drawing.ticks??[]).map(tick=>({...tick,x:Number(tick.x)*320/1200,y:Number(tick.y)*220/700,size:Number(tick.size??28)*0.29}))});
+  };
   const pending = useRef<Segment[]>([]);
   const undoStack = useRef<Drawing[]>([]);
   const redoStack = useRef<Drawing[]>([]);
@@ -69,13 +77,13 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
         if (!labelText.trim()) return;
         remember();
         const current = valueRef.current;
-        onChangeRef.current({ ...current, labels: [...(current.labels ?? []), { id: String(Date.now()), text: labelText.trim(), x, y, color: penColor, opacity: penOpacity, fontSize: Math.max(12, penWidth * 5) }] });
+        emit({ ...current, labels: [...(current.labels ?? []), { id: String(Date.now()), text: labelText.trim(), x, y, color: penColor, opacity: penOpacity, fontSize: Math.max(12, penWidth * 5) }] });
         return;
       }
       if (tool === "tick") {
         remember();
         const current = valueRef.current;
-        onChangeRef.current({ ...current, ticks: [...(current.ticks ?? []), { x, y, size: Math.max(22, penWidth * 8), color: "#16a34a", opacity: 0.95, mark: 1 }] });
+        emit({ ...current, ticks: [...(current.ticks ?? []), { x, y, size: Math.max(22, penWidth * 8), color: "#16a34a", opacity: 0.95, mark: 1 }] });
         return;
       }
       if (tool === "pointer") {
@@ -83,7 +91,7 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
         const id = String(Date.now());
         pointerStart.current = { x, y, id };
         const current = valueRef.current;
-        onChangeRef.current({ ...current, pointers: [...(current.pointers ?? []), { id, x, y, length: 0, angle: 0, color: penColor, opacity: penOpacity, thickness: penWidth }] });
+        emit({ ...current, pointers: [...(current.pointers ?? []), { id, x, y, length: 0, angle: 0, color: penColor, opacity: penOpacity, thickness: penWidth }] });
         return;
       }
       remember();
@@ -102,7 +110,7 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
         const start = pointerStart.current;
         const current = valueRef.current;
         const pointers = (current.pointers ?? []).map(item => item.id === start.id ? { ...item, length: Math.max(1, Math.hypot(x - start.x, y - start.y)), angle: Math.atan2(y - start.y, x - start.x) } : item);
-        onChangeRef.current({ ...current, pointers });
+        emit({ ...current, pointers });
         return;
       }
       const previous = pending.current[pending.current.length - 1];
@@ -130,13 +138,13 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
             return !shouldErase || !near(segment);
           });
           const paintStrokes = eraseTarget === "pen" ? (current.paintStrokes ?? []) : (current.paintStrokes ?? []).filter((segment: Segment) => !near(segment));
-          onChangeRef.current({ ...current, strokes, paintStrokes });
+          emit({ ...current, strokes, paintStrokes });
         } else if (tool === "paint") {
           const paintStrokes = [...(current.paintStrokes ?? []), ...pending.current];
-          onChangeRef.current({ ...current, paintStrokes });
+          emit({ ...current, paintStrokes });
         } else {
           const next = [...(current.strokes ?? []), ...pending.current];
-          onChangeRef.current({ ...current, strokes: next });
+          emit({ ...current, strokes: next });
         }
       }
       pending.current = [];
@@ -208,7 +216,7 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
       </View>
       {tool === "eraser" && <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}><Text style={{ color: "#64748b", fontSize: 12 }}>Erase</Text>{([{value:"both",label:"Both"},{value:"pen",label:"Pen only"},{value:"paint",label:"Paint only"}] as const).map(item => <TouchableOpacity key={item.value} onPress={() => setEraseTarget(item.value)} style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: eraseTarget === item.value ? colors.primary : "#e2e8f0" }}><Text style={{ color: eraseTarget === item.value ? "#fff" : "#334155", fontSize: 12 }}>{item.label}</Text></TouchableOpacity>)}</View>}
       {tool === "text" && <TextInput accessibilityLabel="Drawing text label" value={labelText} onChangeText={setLabelText} placeholder="Enter label, then tap the drawing" placeholderTextColor="#64748b" style={{ borderWidth: 1, borderColor: "#cbd5e1", borderRadius: 8, padding: 8, color: "#111827" }} />}
-      {editableTickMarks && savedTicks.length > 0 && <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, padding: 8, borderRadius: 8, backgroundColor: "#ecfdf5" }}><Text style={{ color: "#166534", fontSize: 12, fontWeight: "700" }}>Green tick marks</Text>{savedTicks.map((tick,index)=><View key={"tick-mark-"+index} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><Text style={{ color: "#16a34a", fontSize: 20, fontWeight: "900" }}>✓</Text><TextInput accessibilityLabel={"Mark value for tick "+(index+1)} editable={!disabled} keyboardType="decimal-pad" value={String(tick.mark??1)} onChangeText={raw=>{const mark=Number(raw);if(raw!==""&&(!Number.isFinite(mark)||mark<0||mark>10000))return;const current=valueRef.current;onChangeRef.current({...current,ticks:(current.ticks??[]).map((item,itemIndex)=>itemIndex===index?{...item,mark:raw}:item)});}} style={{ width: 54, borderWidth: 1, borderColor: "#86efac", borderRadius: 6, padding: 5, color: "#14532d", backgroundColor: "#fff", textAlign: "center" }}/></View>)}</View>}
+      {editableTickMarks && savedTicks.length > 0 && <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, padding: 8, borderRadius: 8, backgroundColor: "#ecfdf5" }}><Text style={{ color: "#166534", fontSize: 12, fontWeight: "700" }}>Green tick marks</Text>{savedTicks.map((tick,index)=><View key={"tick-mark-"+index} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><Text style={{ color: "#16a34a", fontSize: 20, fontWeight: "900" }}>✓</Text><TextInput accessibilityLabel={"Mark value for tick "+(index+1)} editable={!disabled} keyboardType="decimal-pad" value={String(tick.mark??1)} onChangeText={raw=>{const mark=Number(raw);if(raw!==""&&(!Number.isFinite(mark)||mark<0||mark>10000))return;const current=valueRef.current;emit({...current,ticks:(current.ticks??[]).map((item,itemIndex)=>itemIndex===index?{...item,mark:raw}:item)});}} style={{ width: 54, borderWidth: 1, borderColor: "#86efac", borderRadius: 6, padding: 5, color: "#14532d", backgroundColor: "#fff", textAlign: "center" }}/></View>)}</View>}
       <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <Text style={{ color: "#64748b", fontSize: 12 }}>Size</Text>
         {[2, 4, 7].map(width => <TouchableOpacity key={width} onPress={() => setPenWidth(width)} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: penWidth === width ? colors.primary : "#e2e8f0" }}><Text style={{ color: penWidth === width ? "#fff" : "#334155", fontSize: 12 }}>{width}px</Text></TouchableOpacity>)}
