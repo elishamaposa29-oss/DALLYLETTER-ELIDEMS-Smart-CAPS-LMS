@@ -42,7 +42,34 @@ function FloatingTicks({ data, onChange }: { data: Record<string, unknown> | nul
         return (
           <div
             key={index}
-            className="pointer-events-auto absolute z-20 touch-none cursor-grab select-none font-black"
+            role="button"
+            tabIndex={0}
+            aria-label={`Green marking tick ${index + 1}. Use arrow keys to reposition.`}
+            className="pointer-events-auto absolute z-20 touch-none cursor-grab select-none font-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+            onKeyDown={(event) => {
+              const delta = event.shiftKey ? 20 : 5;
+              const offsets: Record<string, { x: number; y: number }> = {
+                ArrowLeft: { x: -delta, y: 0 },
+                ArrowRight: { x: delta, y: 0 },
+                ArrowUp: { x: 0, y: -delta },
+                ArrowDown: { x: 0, y: delta },
+              };
+              const offset = offsets[event.key];
+              if (!offset) return;
+              event.preventDefault();
+              onChange({
+                ...data,
+                ticks: ticks.map((item, itemIndex) =>
+                  itemIndex === index
+                    ? {
+                        ...item,
+                        x: Math.max(0, Math.min(1200, item.x + offset.x)),
+                        y: Math.max(0, Math.min(700, item.y + offset.y)),
+                      }
+                    : item,
+                ),
+              });
+            }}
             style={{
               left: left + "%",
               top: top + "%",
