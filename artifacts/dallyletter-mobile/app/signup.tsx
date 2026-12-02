@@ -72,7 +72,7 @@ export default function SignupScreen() {
   };
 
   const s = StyleSheet.create({
-    page: { flex: 1, backgroundColor: colors.primary },
+    page: { flex: 1, backgroundColor: "#0B1E3A" },
     hero: { paddingTop: insets.top + 30, paddingHorizontal: 24, paddingBottom: 24 },
     title: { color: "#fff", fontSize: 26, fontFamily: "Inter_700Bold" },
     subtitle: { color: "rgba(255,255,255,0.78)", fontSize: 14, marginTop: 8, fontFamily: "Inter_400Regular" },
