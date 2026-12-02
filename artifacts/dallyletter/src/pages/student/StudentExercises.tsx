@@ -94,7 +94,7 @@ export default function StudentExercises() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3">
                     <div className="rounded-lg bg-primary/10 p-2"><BookOpen className="h-5 w-5 text-primary" /></div>
-                    <div className="min-w-0"><CardTitle className="break-words text-base">{exercise.title || "Untitled exercise"}</CardTitle><p className="mt-1 text-xs text-muted-foreground">{lessonTitles[Number(exercise.lessonId)] || "Lesson"}</p>{lesson?.teacherId && <UserProfileLink userId={lesson.teacherId} name={lesson.teacherName || "Teacher"} avatarUrl={lesson.teacherAvatarUrl} className="mt-2 text-xs" />}</div>
+                    <div className="min-w-0"><CardTitle className="break-words text-base">{exercise.title || "Untitled exercise"}</CardTitle><p className="mt-1 text-xs text-muted-foreground">{lessonTitles[Number(exercise.lessonId)] || "Lesson"}</p>{lesson?.teacherId && <UserProfileLink userId={lesson.teacherId} name={lesson.teacherName || "Teacher"} avatarUrl={(lesson as any).teacherAvatarUrl} className="mt-2 text-xs" />}</div>
                   </div>
                   <Badge variant={returned ? "default" : status === "not_started" ? "secondary" : "outline"}>{returned ? "Result returned" : status.replaceAll("_"," ")}</Badge>
                 </div>
