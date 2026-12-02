@@ -330,9 +330,10 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
 
   const aiQuestions=questions.filter(question=>question.type!=="poll");
   const aiConfig=(exercise.layout&&typeof exercise.layout==="object"?(exercise.layout as Record<string,unknown>).aiMarking:null) as {enabled?:boolean;approved?:boolean}|null;
-  if(aiQuestions.length&&(!aiConfig?.enabled||!aiConfig?.approved)){res.status(409).json({error:"AI marking for written and drawing questions is not enabled and approved for this exercise. Poll questions are scored deterministically."});return;}
-  const ai=aiQuestions.length?await getAIProvider():null;
-  if(ai?.name==="mock"){res.status(409).json({error:"AI marking for written and drawing answers is unavailable until a live AI provider is configured. Poll answers are scored deterministically from the teacher's correct-option keys."});return;}
+  const aiReady=Boolean(aiQuestions.length&&aiConfig?.enabled&&aiConfig?.approved);
+  const ai=aiReady?await getAIProvider():null;
+  const aiAvailable=Boolean(ai&&ai.name!=="mock");
+  const aiFallbackReason=!aiReady?"AI marking is not enabled and approved":ai?.name==="mock"?"No live AI provider is configured":"AI marking is unavailable";
   const packet=aiQuestions.map(question=>({
     question:{id:question.id,type:question.type,prompt:question.prompt,marksAllocated:question.marksAllocated,options:[]},
     answer:answerByQuestion.get(question.id)||null,
@@ -341,15 +342,26 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
   try{
     let aiProposals:Array<{answerId?:number;awardedMarks?:number;needsReview?:boolean;confidence?:number;correctionNotes?:string}>=[];
     let overallNotes=pollProposals.length?"Poll answers were scored deterministically using the teacher-selected correct options.":"";
-    if(ai){
-      const raw=await ai.chat([{role:"user",content:`Mark this learner exercise conservatively. Never invent evidence. Use only the question, allocation, rubric/configuration, and learner answer supplied. Poll questions have already been scored deterministically and are excluded. For drawings, if the image/strokes are ambiguous or you cannot reliably interpret them, set needsReview=true and awardedMarks=0 rather than guessing. Return ONLY JSON: {"marks":[{"answerId":1,"awardedMarks":0,"needsReview":false,"confidence":0.99,"correctionNotes":"..."}],"overallNotes":"..."}\\nExercise submission:\\n${JSON.stringify(packet)}`}]);
-      const match=raw.match(/\{[\s\S]*\}/);
-      if(!match)throw new Error("AI marking response was not valid JSON");
-      const result=JSON.parse(match[0]) as {marks?:Array<{answerId?:number;awardedMarks?:number;needsReview?:boolean;confidence?:number;correctionNotes?:string}>;overallNotes?:string};
-      aiProposals=Array.isArray(result.marks)?result.marks:[];
-      overallNotes=[overallNotes,result.overallNotes??""].filter(Boolean).join(" ");
+    if(aiAvailable&&ai){
+      try{
+        const raw=await ai.chat([{role:"user",content:`Mark this learner exercise conservatively. Never invent evidence. Use only the question, allocation, rubric/configuration, and learner answer supplied. Poll questions have already been scored deterministically and are excluded. For drawings, if the image/strokes are ambiguous or you cannot reliably interpret them, set needsReview=true and awardedMarks=0 rather than guessing. Return ONLY JSON: {"marks":[{"answerId":1,"awardedMarks":0,"needsReview":false,"confidence":0.99,"correctionNotes":"..."}],"overallNotes":"..."}\\nExercise submission:\\n${JSON.stringify(packet)}`}]);
+        const match=raw.match(/\{[\s\S]*\}/);
+        if(!match)throw new Error("AI marking response was not valid JSON");
+        const result=JSON.parse(match[0]) as {marks?:Array<{answerId?:number;awardedMarks?:number;needsReview?:boolean;confidence?:number;correctionNotes?:string}>;overallNotes?:string};
+        const received=Array.isArray(result.marks)?result.marks:[];
+        if(received.length!==aiQuestions.length)throw new Error("AI did not return one proposal for each written or drawing answer");
+        const expectedIds=new Set(aiQuestions.map(question=>answerByQuestion.get(question.id)!.id));
+        if(received.some(proposal=>!proposal.answerId||!expectedIds.has(proposal.answerId))||new Set(received.map(proposal=>proposal.answerId)).size!==expectedIds.size)throw new Error("AI returned mismatched answer IDs");
+        aiProposals=received;
+        overallNotes=[overallNotes,result.overallNotes??""].filter(Boolean).join(" ");
+      }catch(error){
+        aiProposals=aiQuestions.map(question=>({answerId:answerByQuestion.get(question.id)!.id,awardedMarks:0,needsReview:true,confidence:0.5,correctionNotes:"Teacher review required; "+(error instanceof Error?error.message:"AI marking failed")}));
+        overallNotes=[overallNotes,"Written and drawing answers were left for teacher review because automatic AI marking could not complete."].filter(Boolean).join(" ");
+      }
+    }else{
+      aiProposals=aiQuestions.map(question=>({answerId:answerByQuestion.get(question.id)!.id,awardedMarks:0,needsReview:true,confidence:0.5,correctionNotes:"Teacher review required; "+aiFallbackReason+"."}));
+      if(aiQuestions.length)overallNotes=[overallNotes,"Written and drawing answers were left for teacher review because "+aiFallbackReason+"."].filter(Boolean).join(" ");
     }
-
     const proposals=[...pollProposals,...aiProposals];
     const answerById=new Map(answers.map(answer=>[answer.id,answer]));
     const questionById=new Map(questions.map(question=>[question.id,question]));
@@ -377,10 +389,10 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
         await tx.update(exerciseAnswersTable).set({markingData:{...current,aiProposal:{awardedMarks:proposal.awarded,confidence:proposal.confidence,needsReview:proposal.needsReview,correctionNotes:proposal.correctionNotes,generatedAt}}}).where(eq(exerciseAnswersTable.id,proposal.answer.id));
       }
       await tx.update(exerciseSubmissionsTable).set({status}).where(eq(exerciseSubmissionsTable.id,submissionId));
-      await tx.insert(auditLogsTable).values({action:"exercise_ai_marking",category:"exercise",performedBy:user.id,targetType:"exercise",targetId:exercise.id,details:JSON.stringify({submissionId,status,provider:ai?.name??"deterministic-poll",overallNotes:overallNotes||null})});
+      await tx.insert(auditLogsTable).values({action:"exercise_ai_marking",category:"exercise",performedBy:user.id,targetType:"exercise",targetId:exercise.id,details:JSON.stringify({submissionId,status,provider:aiAvailable?ai!.name:"deterministic-poll+teacher-review",overallNotes:overallNotes||null})});
     });
     res.json({submissionId,status,needsReview,overallNotes:overallNotes||null,provider:ai?.name??"deterministic-poll",proposals});
-  }catch(err){res.status(502).json({error:err instanceof Error?err.message:"AI marking failed",provider:ai?.name??"deterministic-poll"});}
+  }catch(err){res.status(502).json({error:err instanceof Error?err.message:"AI marking failed",provider:aiAvailable?ai!.name:"deterministic-poll+teacher-review"});}
 });
 
 router.post("/:id/submit",requireAuth,idempotencyMiddleware,async(req,res):Promise<void>=>{
