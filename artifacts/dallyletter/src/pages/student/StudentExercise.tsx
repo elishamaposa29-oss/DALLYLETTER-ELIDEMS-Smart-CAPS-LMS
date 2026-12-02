@@ -93,7 +93,7 @@ function ReturnedMediaAnnotations({ data }: { data: Record<string, unknown> | nu
       ctx.globalAlpha = Number(tick.opacity ?? 0.95);
       ctx.fillStyle = String(tick.color ?? "#16a34a");
       ctx.font = `900 ${Math.max(22, Number(tick.size ?? 34))}px sans-serif`;
-      ctx.fillText("✓", Number(tick.x ?? 0), Number(tick.y ?? 0));
+      ctx.fillText("✓", Number(tick.x ?? 0), Number(tick.y ?? 0));ctx.font="bold 13px sans-serif";ctx.fillText(String(Number(tick.mark??1)),Number(tick.x??0)+28,Number(tick.y??0));
       ctx.restore();
     }
     const pointers = Array.isArray(source.pointers) ? source.pointers as Array<Record<string, unknown>> : [];
