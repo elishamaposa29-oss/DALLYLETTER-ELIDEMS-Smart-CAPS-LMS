@@ -45,19 +45,21 @@ function TeacherDrawboxSetup({value,onChange,permissions,onPermissionsChange}:{v
   }
   let previous=last;let nextStrokes=strokes();let nextPaints=paints();let nextLabels=(value?.labels??[]) as any[];let nextPointers=pointers();
   for(const position of positions){
-   const distance=Math.hypot(position.x-previous.x,position.y-previous.y);
-   const steps=Math.max(1,Math.min(64,Math.ceil(distance/2.5)));
+   const segmentStart=previous;
+   const distance=Math.hypot(position.x-segmentStart.x,position.y-segmentStart.y);
+   const steps=Math.max(1,Math.min(96,Math.ceil(distance/2)));
    for(let step=1;step<=steps;step++){
-    const p={x:previous.x+(position.x-previous.x)*step/steps,y:previous.y+(position.y-previous.y)*step/steps};
+    const from={x:segmentStart.x+(position.x-segmentStart.x)*(step-1)/steps,y:segmentStart.y+(position.y-segmentStart.y)*(step-1)/steps};
+    const p={x:segmentStart.x+(position.x-segmentStart.x)*step/steps,y:segmentStart.y+(position.y-segmentStart.y)*step/steps};
     if(tool==="eraser"){
      const radius=Math.max(12,width*3);const near=(s:any)=>distanceToDrawingSegment(p,s)<radius;
      nextStrokes=nextStrokes.filter(s=>!near(s));nextPaints=nextPaints.filter(s=>!near(s));nextLabels=nextLabels.filter(s=>!near(s));nextPointers=nextPointers.filter(s=>!near(s));
     }else{
-     const stroke={px:previous.x+(position.x-previous.x)*(step-1)/steps,py:previous.y+(position.y-previous.y)*(step-1)/steps,x:p.x,y:p.y,color,width:tool==="paint"?Math.max(12,width*3):width,opacity:tool==="paint"?.3:1};
+     const stroke={px:from.x,py:from.y,x:p.x,y:p.y,color,width:tool==="paint"?Math.max(12,width*3):width,opacity:tool==="paint"?.3:1};
      if(tool==="paint")nextPaints=[...nextPaints,stroke];else nextStrokes=[...nextStrokes,stroke];
     }
-    previous=p;
    }
+   previous=position;
   }
   if(tool==="eraser")onChange({...value,strokes:nextStrokes,paintStrokes:nextPaints,labels:nextLabels,pointers:nextPointers});
   else onChange({...value,[tool==="paint"?"paintStrokes":"strokes"]:tool==="paint"?nextPaints:nextStrokes});
