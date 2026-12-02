@@ -489,7 +489,7 @@ export default function TeacherLessons() {
                         {getTypeIcon(lesson.type)}
                       </div>
                     </div>
-                    <div className="mt-2 flex items-center gap-2"><UserProfileLink userId={user?.id} name={user?.name||"Teacher"} avatarUrl={(user as any)?.avatarUrl} className="text-xs" /></div><CardTitle className="text-lg mt-2 line-clamp-2">{lesson.title}</CardTitle>
+                    <div className="mt-2 flex items-center gap-2"><UserProfileLink userId={lesson.teacherId} name={lesson.teacherName||user?.name||"Teacher"} avatarUrl={(lesson as any).teacherAvatarUrl} className="text-xs" /></div><CardTitle className="text-lg mt-2 line-clamp-2">{lesson.title}</CardTitle>
                   </CardHeader>
                   <CardContent className="mt-auto flex-1">
                     <div className="mb-4">
