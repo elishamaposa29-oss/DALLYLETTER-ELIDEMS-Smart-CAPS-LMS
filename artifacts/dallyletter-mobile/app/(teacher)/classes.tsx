@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { ExperienceSurface } from "@/components/ExperienceSurface";
 import { useCreateClass, useListClasses } from "@workspace/api-client-react";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
@@ -147,7 +148,7 @@ export default function TeacherClasses() {
         renderItem={({ item: cls }) => {
           const col = statusColor[cls.status] ?? "#6b7280";
           return (
-            <View style={s.card}>
+            <ExperienceSurface style={s.card}>
               <View style={s.cardTop}>
                 <Text style={s.classTitle} numberOfLines={2}>{cls.title}</Text>
                 <View style={[s.statusBadge, { backgroundColor: col + "20" }]}>
@@ -162,7 +163,7 @@ export default function TeacherClasses() {
                   <Text style={s.joinBtnText}>Open in Google Meet</Text>
                 </TouchableOpacity>
               )}
-            </View>
+            </ExperienceSurface>
           );
         }}
       />
