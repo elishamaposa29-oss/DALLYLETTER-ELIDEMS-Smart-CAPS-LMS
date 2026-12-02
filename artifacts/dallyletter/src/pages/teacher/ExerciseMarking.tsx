@@ -535,11 +535,13 @@ export default function ExerciseMarking() {
             ) : subs.length ? (
               <div className="flex flex-wrap gap-2">
                 {subs.map((s) => (
-                  <div key={s.id} className="flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3">
-                    <div className="min-w-0 flex-1"><UserProfileLink userId={s.learnerId} name={s.learnerName||`Learner #${s.learnerId}`} avatarUrl={s.learnerAvatarUrl} className="min-w-0 font-semibold" /><span className="ml-11 block text-xs capitalize text-muted-foreground">{s.learnerRole||"Learner"}</span></div>
-                    <Button variant={selected === s.id ? "default" : "outline"} className="h-auto shrink-0 flex-col items-start gap-1 p-3" onClick={() => load(s.id)}>
-                      <span className="text-sm font-semibold">Attempt {s.attemptNumber}</span>
-                      <span className="flex items-center gap-2 text-xs"><SubmissionStatus status={s.status}/>{s.totalScore} marks</span>
+                  <div key={s.id} className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex min-w-0 items-start gap-2">
+                      <UserProfileLink userId={s.learnerId} name={s.learnerName||`Learner #${s.learnerId}`} avatarUrl={s.learnerAvatarUrl} className="min-w-0 max-w-full font-semibold" />
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-[11px] capitalize text-muted-foreground">{s.learnerRole||"Learner"}</span>
+                    </div>
+                    <Button type="button" variant={selected === s.id ? "default" : "outline"} className="h-auto w-full min-w-0 justify-between gap-3 p-3 text-left sm:w-auto sm:min-w-[150px]" onClick={() => load(s.id)}>
+                      <span className="min-w-0"><span className="block text-sm font-semibold">Attempt {s.attemptNumber}</span><span className="mt-1 flex flex-wrap items-center gap-2 text-xs"><SubmissionStatus status={s.status}/>{s.totalScore} marks</span></span>
                     </Button>
                   </div>
                 ))}
