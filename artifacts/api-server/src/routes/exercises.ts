@@ -298,8 +298,6 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
   if(!exerciseId||!submissionId){res.status(400).json({error:"Invalid exercise or submission id"});return;}
   const [exercise]=await db.select().from(exercisesTable).where(eq(exercisesTable.id,exerciseId));
   if(!exercise||!(await canManageExerciseForUser(user,exercise.createdBy,"recordbook.edit",exerciseId,"edit"))){res.status(404).json({error:"Exercise not found"});return;}
-  const aiConfig=(exercise.layout&&typeof exercise.layout==="object"?(exercise.layout as Record<string,unknown>).aiMarking:null) as {enabled?:boolean;approved?:boolean}|null;
-  if(!aiConfig?.enabled||!aiConfig?.approved){res.status(409).json({error:"AI marking is not enabled and approved for this exercise"});return;}
   const [submission]=await db.select().from(exerciseSubmissionsTable).where(and(eq(exerciseSubmissionsTable.id,submissionId),eq(exerciseSubmissionsTable.exerciseId,exerciseId)));
   if(!submission){res.status(404).json({error:"Submission not found"});return;}
   if(submission.status==="marked"){res.status(409).json({error:"This submission has already been returned to the learner"});return;}
@@ -331,6 +329,8 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
   });
 
   const aiQuestions=questions.filter(question=>question.type!=="poll");
+  const aiConfig=(exercise.layout&&typeof exercise.layout==="object"?(exercise.layout as Record<string,unknown>).aiMarking:null) as {enabled?:boolean;approved?:boolean}|null;
+  if(aiQuestions.length&&(!aiConfig?.enabled||!aiConfig?.approved)){res.status(409).json({error:"AI marking for written and drawing questions is not enabled and approved for this exercise. Poll questions are scored deterministically."});return;}
   const ai=aiQuestions.length?await getAIProvider():null;
   if(ai?.name==="mock"){res.status(409).json({error:"AI marking for written and drawing answers is unavailable until a live AI provider is configured. Poll answers are scored deterministically from the teacher's correct-option keys."});return;}
   const packet=aiQuestions.map(question=>({
