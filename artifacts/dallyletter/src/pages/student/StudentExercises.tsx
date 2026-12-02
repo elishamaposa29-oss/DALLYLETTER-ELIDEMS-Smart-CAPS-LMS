@@ -88,13 +88,13 @@ export default function StudentExercises() {
           {exercises.map(exercise => {
             const status = String(exercise.submissionStatus || exercise.submission?.status || "not_started");
             const returned = status === "marked" || Boolean(exercise.submission?.returnedAt);
-            const lesson = (lessons ?? []).find((item:any) => Number(item.id) === Number(exercise.lessonId));
+            const lesson = (lessons ?? []).find((item:any) => Number(item.id) === Number(exercise.lessonId)) as ({ teacherId?: number; teacherName?: string; teacherAvatarUrl?: string | null } | undefined);
             return <Card key={exercise.id} className="flex min-w-0 flex-col">
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3">
                     <div className="rounded-lg bg-primary/10 p-2"><BookOpen className="h-5 w-5 text-primary" /></div>
-                    <div className="min-w-0"><CardTitle className="break-words text-base">{exercise.title || "Untitled exercise"}</CardTitle><p className="mt-1 text-xs text-muted-foreground">{lessonTitles[Number(exercise.lessonId)] || "Lesson"}</p>{lesson?.teacherId && <UserProfileLink userId={lesson.teacherId} name={lesson.teacherName || "Teacher"} avatarUrl={(lesson as any).teacherAvatarUrl} className="mt-2 text-xs" />}</div>
+                    <div className="min-w-0"><CardTitle className="break-words text-base">{exercise.title || "Untitled exercise"}</CardTitle><p className="mt-1 text-xs text-muted-foreground">{lessonTitles[Number(exercise.lessonId)] || "Lesson"}</p>{lesson?.teacherId && <UserProfileLink userId={lesson.teacherId} name={lesson.teacherName || "Teacher"} avatarUrl={lesson.teacherAvatarUrl} className="mt-2 text-xs" />}</div>
                   </div>
                   <Badge variant={returned ? "default" : status === "not_started" ? "secondary" : "outline"}>{returned ? "Result returned" : status.replaceAll("_"," ")}</Badge>
                 </div>
