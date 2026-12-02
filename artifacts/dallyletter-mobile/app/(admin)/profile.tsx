@@ -35,7 +35,7 @@ export default function AdminProfile() {
   const s = StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
-      backgroundColor: colors.primary,
+      backgroundColor: "#0B1E3A",
       paddingTop: top + 16,
       paddingBottom: 32,
       paddingHorizontal: 20,
