@@ -519,12 +519,11 @@ export default function ExerciseMarking() {
               <div className="flex flex-wrap gap-2">
                 {subs.map((s) => (
                   <div key={s.id} className="flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3">
-                    <UserProfileLink userId={s.learnerId} name={s.learnerName||`Learner #${s.learnerId}`} avatarUrl={s.learnerAvatarUrl} className="min-w-0 flex-1 font-semibold" />
+                    <div className="min-w-0 flex-1"><UserProfileLink userId={s.learnerId} name={s.learnerName||`Learner #${s.learnerId}`} avatarUrl={s.learnerAvatarUrl} className="min-w-0 font-semibold" /><span className="ml-11 block text-xs capitalize text-muted-foreground">{s.learnerRole||"Learner"}</span></div>
                     <Button variant={selected === s.id ? "default" : "outline"} className="h-auto shrink-0 flex-col items-start gap-1 p-3" onClick={() => load(s.id)}>
                       <span className="text-sm font-semibold">Attempt {s.attemptNumber}</span>
                       <span className="flex items-center gap-2 text-xs"><SubmissionStatus status={s.status}/>{s.totalScore} marks</span>
                     </Button>
-                    <span className="sr-only">{s.learnerRole||"Learner"}</span>
                   </div>
                 ))}
               </div>
