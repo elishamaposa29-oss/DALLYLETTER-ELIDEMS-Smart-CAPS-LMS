@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { AuthenticatedMedia } from "@/components/AuthenticatedMedia";
 import { sanitizeRichText } from "@/components/RichTextEditor";
+import UserProfileLink from "@/components/UserProfileLink";
 
 function DrawAnswer({ data, markingData, teacherDrawing }: { data: unknown; markingData?: Record<string,unknown>|null; teacherDrawing?: any }) {
   const source = data as { teacherDrawing?: any; learnerDrawing?: any; strokes?: { x:number;y:number;px:number;py:number;color?:string;width?:number;tool?:string;opacity?:number }[]; paintStrokes?: { x:number;y:number;px:number;py:number;color?:string;width?:number;opacity?:number }[]; labels?: { text:string;x:number;y:number;anchorX?:number;anchorY?:number;color?:string;opacity?:number }[]; pointers?: { x:number;y:number;length?:number;thickness?:number;opacity?:number;color?:string;angle?:number }[] };
@@ -517,14 +518,14 @@ export default function ExerciseMarking() {
             ) : subs.length ? (
               <div className="flex flex-wrap gap-2">
                 {subs.map((s) => (
-                  <Button
-                    key={s.id}
-                    variant={selected === s.id ? "default" : "outline"}
-                    className="h-auto justify-start gap-2 p-3"
-                    onClick={() => load(s.id)}
-                  >
-                    <span className="flex min-w-0 items-center gap-3 text-left"><span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted text-sm font-semibold">{s.learnerAvatarUrl?<img src={s.learnerAvatarUrl} alt="" className="h-full w-full object-cover"/>:<span>{(s.learnerName||"L").trim().slice(0,1).toUpperCase()}</span>}</span><span className="min-w-0"><span className="block truncate font-semibold">{s.learnerName||`Learner #${s.learnerId}`}</span><span className="block text-xs capitalize text-muted-foreground">{s.learnerRole||"Learner"} · Attempt {s.attemptNumber}</span><span className="mt-1 flex flex-wrap items-center gap-2 text-xs opacity-90"><SubmissionStatus status={s.status}/><span>{s.totalScore} marks</span></span></span></span>
-                  </Button>
+                  <div key={s.id} className="flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3">
+                    <UserProfileLink userId={s.learnerId} name={s.learnerName||`Learner #${s.learnerId}`} avatarUrl={s.learnerAvatarUrl} className="min-w-0 flex-1 font-semibold" />
+                    <Button variant={selected === s.id ? "default" : "outline"} className="h-auto shrink-0 flex-col items-start gap-1 p-3" onClick={() => load(s.id)}>
+                      <span className="text-sm font-semibold">Attempt {s.attemptNumber}</span>
+                      <span className="flex items-center gap-2 text-xs"><SubmissionStatus status={s.status}/>{s.totalScore} marks</span>
+                    </Button>
+                    <span className="sr-only">{s.learnerRole||"Learner"}</span>
+                  </div>
                 ))}
               </div>
             ) : (
