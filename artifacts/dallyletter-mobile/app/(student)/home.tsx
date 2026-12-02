@@ -31,7 +31,9 @@ export default function StudentHome() {
   const s = StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
-      backgroundColor: colors.primary,
+      backgroundColor: "#0B1E3A",
+      borderBottomWidth: 1,
+      borderBottomColor: "rgba(231,198,108,0.32)",
       paddingTop: top + 16,
       paddingBottom: 20,
       paddingHorizontal: 16,
