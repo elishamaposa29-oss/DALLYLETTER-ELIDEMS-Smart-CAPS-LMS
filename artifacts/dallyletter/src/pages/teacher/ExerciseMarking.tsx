@@ -440,7 +440,7 @@ export default function ExerciseMarking() {
         if(question?.type==="poll"){
           const selected=selectedOptionFor(question.id,a.selectedValue);
           const correct=Boolean(selected?.isCorrect);
-          return [a.id,String(correct?question.marksAllocated:"0")];
+          return [a.id,String(d.submission?.status==="marked"?(a.awardedMarks??"0"):(correct?question.marksAllocated:"0"))];
         }
         const deterministicPoll=question?.type==="poll"&&d.submission?.status!=="marked"&&proposal?.method==="deterministic-poll";
         return [a.id,String(deterministicPoll?proposal.awardedMarks:a.awardedMarks??"0")];
@@ -453,7 +453,6 @@ export default function ExerciseMarking() {
         return [a.id,{...(loadedMarkingData[a.id]??{}),feedbackNotRequired:true,objectivePoll:{isCorrect:correct,correctOption:optionsFor(question.id).find(option=>option.isCorrect)?.label??null}}];
       })));
       setNotes(Object.fromEntries(loadedAnswers.map((a) => [a.id, String(a.correctionNotes ?? "")])));
-      setMarkingData(loadedMarkingData)
       setOverallComment(d.submission?.overallComment ?? "");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not load submission.");
