@@ -249,7 +249,7 @@ function DrawBox({
 
   useEffect(() => redraw(), [value, teacherDrawing]);
 
-  const point = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const point = (event: { clientX: number; clientY: number }) => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
