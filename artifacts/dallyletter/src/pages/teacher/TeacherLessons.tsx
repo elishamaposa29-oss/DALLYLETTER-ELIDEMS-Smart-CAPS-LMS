@@ -389,9 +389,9 @@ export default function TeacherLessons() {
                         {uploadedFile && selectedLessonType === "video" && <video className="mt-2 max-h-48 w-full rounded-md bg-black" src={uploadedFile.previewUrl} controls />}
                         {uploadedFile && selectedLessonType === "audio" && <audio className="mt-2 w-full" src={uploadedFile.previewUrl} controls />}
                         {uploadedFile && selectedLessonType === "image" && <img className="mt-2 max-h-48 w-full rounded-md object-contain" src={uploadedFile.previewUrl} alt="Lesson preview" />}
-                        {uploadedFile && selectedLessonType === "notes" && uploadedFile.mimeType === "application/pdf" && <div className="mt-2 space-y-2">
-                          <iframe className="h-56 w-full rounded-md border bg-transparent" src={uploadedFile.previewUrl} title="First page of uploaded PDF" />
-                          <a className="inline-flex items-center rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted" href={uploadedFile.previewUrl} target="_blank" rel="noopener noreferrer">Open uploaded PDF</a>
+                        {uploadedFile && selectedLessonType === "notes" && uploadedFile.mimeType === "application/pdf" && <div className="mt-3 space-y-2 rounded-2xl border border-white/50 bg-white/35 p-3 shadow-inner backdrop-blur-xl dark:border-white/10 dark:bg-white/5">
+                          <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-muted-foreground">PDF preview · first page</span><Button type="button" size="sm" variant="outline" onClick={() => window.open(uploadedFile.previewUrl, "_blank", "noopener,noreferrer")}>Open uploaded PDF</Button></div>
+                          <div className="overflow-hidden rounded-xl border border-white/40 bg-white/25"><iframe className="h-64 w-full border-0 bg-transparent" src={uploadedFile.previewUrl} title="First page of uploaded PDF" /></div>
                         </div>}
                         <p className="text-xs text-muted-foreground">Paste a URL for an external lesson, or upload media to keep playback inside Elidems.</p>
                         <FormMessage />
