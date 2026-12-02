@@ -33,6 +33,7 @@ assert.ok(builder.includes("teacherDrawing:q.type===\"drawbox\"?q.drawData:undef
 assert.ok(student.includes("isLocked || (question.config?.drawPermissions as"), "web learners must see teacher drawing after submission while preserving pre-submit preview permissions");
 assert.ok(mobileStudent.includes("!exerciseLocked && !q.config?.drawPermissions?.preview") && mobileStudent.includes("teacherDrawing:question?.config?.teacherDrawing"), "Android learners must see teacher drawing after submission and in returned results");
 assert.ok(mobileTeacher.includes("teacherDrawing:q?.config?.teacherDrawing") && !mobileTeacher.includes("if(unreviewed){"), "Android marking must show teacher drawing and must not require the optional review acknowledgement");
+assert.ok(mobileTeacher.includes("UserProfileLink userId={sub.learnerId}") && mobileTeacher.includes("sub.learnerRole"), "Android awaiting-marking submissions must link learner identity and display role");
 assert.ok(!api.includes('markingData?.teacherReviewed!==true'), "returning a result must not require the optional review acknowledgement checkbox");
 
 console.log("Exercise marking, drawing, identity, layout and Android parity static regression checks passed.");
