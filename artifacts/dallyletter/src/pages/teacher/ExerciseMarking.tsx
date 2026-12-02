@@ -227,6 +227,9 @@ function AuthenticatedAttachment({ url }: { url: string }) {
 interface Submission {
   id: number;
   learnerId: number;
+  learnerName?: string | null;
+  learnerRole?: string | null;
+  learnerAvatarUrl?: string | null;
   attemptNumber: number;
   totalScore: string;
   percentage: string | null;
@@ -515,13 +518,7 @@ export default function ExerciseMarking() {
                     className="h-auto justify-start gap-2 p-3"
                     onClick={() => load(s.id)}
                   >
-                    <span className="text-left">
-                      <span className="block">Learner #{s.learnerId} · Attempt {s.attemptNumber}</span>
-                      <span className="mt-1 flex flex-wrap items-center gap-2 text-xs opacity-90">
-                        <SubmissionStatus status={s.status} />
-                        <span>{s.totalScore} marks</span>
-                      </span>
-                    </span>
+                    <span className="flex min-w-0 items-center gap-3 text-left"><span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted text-sm font-semibold">{s.learnerAvatarUrl?<img src={s.learnerAvatarUrl} alt="" className="h-full w-full object-cover"/>:<span>{(s.learnerName||"L").trim().slice(0,1).toUpperCase()}</span>}</span><span className="min-w-0"><span className="block truncate font-semibold">{s.learnerName||`Learner #${s.learnerId}`}</span><span className="block text-xs capitalize text-muted-foreground">{s.learnerRole||"Learner"} · Attempt {s.attemptNumber}</span><span className="mt-1 flex flex-wrap items-center gap-2 text-xs opacity-90"><SubmissionStatus status={s.status}/><span>{s.totalScore} marks</span></span></span></span>
                   </Button>
                 ))}
               </div>
