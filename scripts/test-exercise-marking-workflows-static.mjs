@@ -25,6 +25,7 @@ assert.ok(marking.includes("actionZoomLimit") && marking.includes("magnifierOpen
 assert.ok(builder.includes("fullscreenQuestion===q.id") && builder.includes("Exit fullscreen"), "each question card must have independent fullscreen state");
 assert.ok(builder.includes("const configuredTotal=questionTotal") && builder.includes("Exercise total · automatic"), "exercise maximum must always equal the sum of question marks");
 assert.ok(builder.includes("min={-100}") && builder.includes("min={-3000}") && builder.includes("left:q.width<0?") && builder.includes("top:q.height<0?"), "negative dimensions must extend left/up and negative positions must remain valid");
+assert.ok(builder.includes("height:Math.abs(q.height)") && builder.includes("overflowY:\"auto\""), "question height control must set the actual scrollable card height");
 assert.ok(builder.includes("actionZoomLimit") && builder.includes("magnifierOpen"), "teacher drawbox magnifier must be action-aware and compact");
 assert.ok(student.includes("getCoalescedEvents") && student.includes("const steps = Math.max"), "web drawing must interpolate coalesced pointer samples");
 assert.ok(builder.includes("getCoalescedEvents") && builder.includes("Math.ceil(distance/2.5)"), "teacher drawing must interpolate coalesced pointer samples to prevent dotted strokes");
