@@ -18,6 +18,7 @@ export function AuthenticatedMedia({ url, type, title, brandedShare = false, sha
   const [mediaBlob, setMediaBlob] = useState<Blob | null>(null);
   const [error, setError] = useState(false);
   const [scale, setScale] = useState(1);
+  const [viewerOpen, setViewerOpen] = useState(false);
 
   const shareBrandedLink = async () => {
     let resourcePath = url;
@@ -141,8 +142,16 @@ export function AuthenticatedMedia({ url, type, title, brandedShare = false, sha
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2"><a className="inline-flex h-9 items-center gap-1 rounded-md border px-3 text-sm font-medium hover:bg-muted" href={safeObjectUrl} target="_blank" rel="noopener noreferrer"><Expand className="h-4 w-4"/>Open full screen</a><a className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm" href={safeObjectUrl} download={title}><Download className="h-4 w-4"/>Download</a><Button type="button" size="sm" variant="outline" onClick={() => void shareBrandedLink()}><Share2 className="mr-1 h-4 w-4"/>Share protected link</Button></div><div className="relative overflow-hidden rounded-md border bg-white">{brandedShare && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 grid place-items-center overflow-hidden"><span className="rotate-[-24deg] rounded-lg bg-black/20 px-4 py-2 text-center text-lg font-black tracking-[0.2em] text-black/50">DALLYLETTER ELIDEMS</span></div>}<iframe className="h-[70vh] min-h-96 w-full border-0 bg-white" src={safeObjectUrl} title={title} /></div>
-      <p className="text-xs text-muted-foreground">If the embedded viewer is unavailable on your device, use Open full screen or Download.</p>
+      <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick={() => setViewerOpen(true)}><Expand className="mr-1 h-4 w-4"/>Open uploaded material</Button><a className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm" href={safeObjectUrl} download={title}><Download className="h-4 w-4"/>Download</a><Button type="button" size="sm" variant="outline" onClick={() => void shareBrandedLink()}><Share2 className="mr-1 h-4 w-4"/>Share protected link</Button></div>
+      <div className="relative isolate overflow-hidden rounded-xl border border-white/40 bg-white/35 p-2 shadow-inner backdrop-blur-xl dark:border-white/10 dark:bg-white/5">
+        {brandedShare && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 grid place-items-center overflow-hidden"><span className="rotate-[-24deg] rounded-lg bg-black/20 px-4 py-2 text-center text-lg font-black tracking-[0.2em] text-black/50">DALLYLETTER ELIDEMS</span></div>}
+        <iframe className="h-[70vh] min-h-96 w-full rounded-lg border-0 bg-transparent" src={safeObjectUrl} title={title} />
+      </div>
+      <p className="text-xs text-muted-foreground">If the embedded viewer is unavailable, use Open uploaded material or Download.</p>
+      {viewerOpen && <div role="dialog" aria-modal="true" aria-label={title || "Uploaded material"} className="fixed inset-0 z-[10000] flex flex-col bg-slate-950/90 p-3 backdrop-blur-xl sm:p-5">
+        <div className="mb-3 flex shrink-0 items-center justify-between gap-3 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-white"><span className="truncate text-sm font-semibold">{title || "Uploaded material"}</span><Button type="button" size="sm" variant="outline" className="shrink-0 border-white/30 bg-white/10 text-white hover:bg-white/20" onClick={() => setViewerOpen(false)}>Close</Button></div>
+        <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-white/20 bg-white/10 p-1 backdrop-blur-xl"><iframe className="h-full w-full rounded-lg border-0 bg-transparent" src={safeObjectUrl} title={title || "Uploaded material fullscreen"} /></div>
+      </div>}
     </div>
   );
 }
