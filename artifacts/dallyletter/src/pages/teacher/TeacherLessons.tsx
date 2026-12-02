@@ -39,6 +39,7 @@ export default function TeacherLessons() {
   const { user } = useAuth();
   const [showAllTeachers, setShowAllTeachers] = useState(false);
   const [expandedLessonIds, setExpandedLessonIds] = useState<number[]>([]);
+  const [expandedDescriptionIds, setExpandedDescriptionIds] = useState<number[]>([]);
   const [sortMode, setSortMode] = useState<"newest"|"oldest"|"subject">("newest");
   const visibleLessons = [...(lessons ?? [])]
     .filter((lesson) => user?.role !== "teacher" || showAllTeachers || lesson.teacherId === user.id)
@@ -493,14 +494,15 @@ export default function TeacherLessons() {
                   </CardHeader>
                   <CardContent className="mt-auto flex-1">
                     <div className="mb-4">
-                      <p className={`text-sm text-muted-foreground ${expandedLessonIds.includes(lesson.id) ? "whitespace-pre-wrap" : "line-clamp-3"}`}>
-                        {(lesson.description || lesson.content) ? <span dangerouslySetInnerHTML={{ __html: sanitizeRichText([lesson.description, lesson.content].filter(Boolean).join("<br/><br/>")) }} /> : "No description provided."}
+                      <p className={`text-sm text-muted-foreground ${expandedDescriptionIds.includes(lesson.id) ? "whitespace-pre-wrap" : "line-clamp-3"}`}>
+                        {lesson.description ? <span dangerouslySetInnerHTML={{ __html: sanitizeRichText(lesson.description) }} /> : "No description provided."}
                       </p>
-                      {Boolean([lesson.description, lesson.content].filter(Boolean).join(" ").replace(/<[^>]*>/g, " ").length > 180) && (
-                        <Button type="button" variant="link" size="sm" className="mt-1 h-auto px-0 py-1 text-xs" aria-expanded={expandedLessonIds.includes(lesson.id)} onClick={() => setExpandedLessonIds(ids => ids.includes(lesson.id) ? ids.filter(id => id !== lesson.id) : [...ids, lesson.id])}>
-                          {expandedLessonIds.includes(lesson.id) ? "Show less" : "Read more"}
+                      {Boolean(String(lesson.description ?? "").replace(/<[^>]*>/g, " ").trim().length > 180) && (
+                        <Button type="button" variant="link" size="sm" className="mt-1 h-auto px-0 py-1 text-xs" aria-expanded={expandedDescriptionIds.includes(lesson.id)} onClick={() => setExpandedDescriptionIds(ids => ids.includes(lesson.id) ? ids.filter(id => id !== lesson.id) : [...ids, lesson.id])}>
+                          {expandedDescriptionIds.includes(lesson.id) ? "Show less" : "Read more"}
                         </Button>
                       )}
+                      {lesson.content && <div className="mt-2 rounded-lg border bg-background/70 p-3"><p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Content note</p><p className={`text-sm text-muted-foreground ${expandedLessonIds.includes(lesson.id) ? "whitespace-pre-wrap" : "line-clamp-3"}`} dangerouslySetInnerHTML={{__html:sanitizeRichText(lesson.content)}} />{Boolean(String(lesson.content).replace(/<[^>]*>/g," ").trim().length>180) && <Button type="button" variant="link" size="sm" className="mt-1 h-auto px-0 py-1 text-xs" aria-expanded={expandedLessonIds.includes(lesson.id)} onClick={() => setExpandedLessonIds(ids => ids.includes(lesson.id) ? ids.filter(id => id !== lesson.id) : [...ids, lesson.id])}>{expandedLessonIds.includes(lesson.id) ? "Show less" : "Read more"}</Button>}</div>}
                     </div>
                     <div className="text-xs text-muted-foreground">
                       Added on {new Date(lesson.createdAt).toLocaleDateString()}
