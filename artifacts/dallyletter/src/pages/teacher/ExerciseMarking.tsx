@@ -559,15 +559,16 @@ export default function ExerciseMarking() {
                           className="w-28"
                           aria-label={`Awarded marks for question ${i + 1}`}
                         /></div>
-                        <span className="text-sm text-muted-foreground">/ {q?.marksAllocated ?? "—"} • 0.5 increments within the question allocation</span>
+                        <span className="text-sm text-muted-foreground">/ {q?.marksAllocated ?? "—"} • decimal marks within the question allocation</span>
                       </div>
                       <Textarea
                         disabled={!canEdit || selectedSubmission.status==="marked"}
                         className="min-h-24 w-full"
                         value={notes[a.id] ?? ""}
-                        onChange={(e) => setNotes((n) => ({ ...n, [a.id]: e.target.value }))}
+                        onChange={(e) => { setNotes((n) => ({ ...n, [a.id]: e.target.value })); if(e.target.value.trim()) setMarkingData((m)=>({...m,[a.id]:{...(m[a.id]??{}),feedbackNotRequired:false}})); }}
                         placeholder="Correction / feedback"
                       />
+                      <label className="flex items-start gap-2 text-xs text-muted-foreground"><input type="checkbox" disabled={!canEdit || selectedSubmission.status==="marked" || Boolean((notes[a.id]??"").trim())} checked={markingData[a.id]?.feedbackNotRequired===true} onChange={(e)=>setMarkingData((m)=>({...m,[a.id]:{...(m[a.id]??{}),feedbackNotRequired:e.target.checked}}))}/><span>Feedback is intentionally not required for this answer.</span></label>
                     </div>
                   </div>
                 );
