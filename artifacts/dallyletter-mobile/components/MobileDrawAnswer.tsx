@@ -145,19 +145,26 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
     onPanResponderTerminate: () => { pending.current = []; pointerStart.current = null; panStart.current = null; setLiveSegments([]); },
   }), [disabled, canvasWidth, penColor, penWidth, penOpacity, tool, labelText, magnify, eraseTarget]);
 
+  const isWebDrawing=(drawing:any)=>drawing?.coordinateSpace==="web-1200x700"||[...(drawing?.strokes??[]),...(drawing?.paintStrokes??[]),...(drawing?.mediaStrokes??[])].some((segment:any)=>Number(segment.x)>320||Number(segment.y)>220||Number(segment.px)>320||Number(segment.py)>220);
+  const scaleSegment=(segment:Segment,enabled:boolean):Segment=>enabled?({...segment,x:Number(segment.x)*320/1200,y:Number(segment.y)*220/700,px:Number(segment.px??segment.x)*320/1200,py:Number(segment.py??segment.y)*220/700,width:Number(segment.width??3)*0.29}):segment;
+  const scalePointer=(item:PointerMark,enabled:boolean):PointerMark=>enabled?({...item,x:Number(item.x)*320/1200,y:Number(item.y)*220/700,length:Number(item.length??45)*0.29,thickness:Number(item.thickness??3)*0.29}):item;
+  const scaleLabel=(item:LabelMark,enabled:boolean):LabelMark=>enabled?({...item,x:Number(item.x)*320/1200,y:Number(item.y)*220/700,fontSize:Number(item.fontSize??16)*0.29}):item;
+  const backgroundScale=isWebDrawing(backgroundDrawing);
+  const backgroundTeacherScale=isWebDrawing(backgroundDrawing?.teacherDrawing);
+  const teacherScale=isWebDrawing(value?.teacherDrawing);
   const backgroundAllSegments=backgroundDrawing?.strokes??[];
-  const backgroundSegments=backgroundAllSegments.filter(segment=>segment.tool!=="paint");
-  const backgroundPaintSegments=[...(backgroundDrawing?.paintStrokes??[]),...backgroundAllSegments.filter(segment=>segment.tool==="paint")];
-  const backgroundPointers=backgroundDrawing?.pointers??[];
-  const backgroundLabels=backgroundDrawing?.labels??[];
+  const backgroundSegments=backgroundAllSegments.filter(segment=>segment.tool!=="paint").map(segment=>scaleSegment(segment,backgroundScale));
+  const backgroundPaintSegments=[...(backgroundDrawing?.paintStrokes??[]),...backgroundAllSegments.filter(segment=>segment.tool==="paint")].map(segment=>scaleSegment(segment,backgroundScale));
+  const backgroundPointers=(backgroundDrawing?.pointers??[]).map(item=>scalePointer(item,backgroundScale));
+  const backgroundLabels=(backgroundDrawing?.labels??[]).map(item=>scaleLabel(item,backgroundScale));
   const backgroundTeacherAll=backgroundDrawing?.teacherDrawing?.strokes??[];
-  const backgroundTeacherSegments=backgroundTeacherAll.filter(segment=>segment.tool!=="paint");
-  const backgroundTeacherPaint=[...(backgroundDrawing?.teacherDrawing?.paintStrokes??[]),...backgroundTeacherAll.filter(segment=>segment.tool==="paint")];
-  const backgroundTeacherPointers=backgroundDrawing?.teacherDrawing?.pointers??[];
-  const backgroundTeacherLabels=backgroundDrawing?.teacherDrawing?.labels??[];
+  const backgroundTeacherSegments=backgroundTeacherAll.filter(segment=>segment.tool!=="paint").map(segment=>scaleSegment(segment,backgroundTeacherScale));
+  const backgroundTeacherPaint=[...(backgroundDrawing?.teacherDrawing?.paintStrokes??[]),...backgroundTeacherAll.filter(segment=>segment.tool==="paint")].map(segment=>scaleSegment(segment,backgroundTeacherScale));
+  const backgroundTeacherPointers=(backgroundDrawing?.teacherDrawing?.pointers??[]).map(item=>scalePointer(item,backgroundTeacherScale));
+  const backgroundTeacherLabels=(backgroundDrawing?.teacherDrawing?.labels??[]).map(item=>scaleLabel(item,backgroundTeacherScale));
   const teacherAllSegments = value?.teacherDrawing?.strokes ?? [];
-  const teacherSegments = teacherAllSegments.filter(segment => segment.tool !== "paint");
-  const teacherPaintSegments = [...(value?.teacherDrawing?.paintStrokes ?? []), ...teacherAllSegments.filter(segment => segment.tool === "paint")];
+  const teacherSegments = teacherAllSegments.filter(segment => segment.tool !== "paint").map(segment=>scaleSegment(segment,teacherScale));
+  const teacherPaintSegments = [...(value?.teacherDrawing?.paintStrokes ?? []), ...teacherAllSegments.filter(segment => segment.tool === "paint")].map(segment=>scaleSegment(segment,teacherScale));
   const savedAllSegments = value?.strokes ?? [];
   const savedSegments = savedAllSegments.filter(segment => segment.tool !== "paint");
   const savedPaintSegments = [...(value?.paintStrokes ?? []), ...savedAllSegments.filter(segment => segment.tool === "paint")];
@@ -224,8 +231,8 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
         {backgroundLabels.map((item,index)=><SvgText key={`bgl${index}`} x={item.x} y={item.y} fill={item.color||"#111827"} opacity={item.opacity??1} fontSize={item.fontSize||16}>{item.text}</SvgText>)}
         {teacherPaintSegments.map((segment, index) => <Path key={`tpnt${index}`} d={pathFor(segment)} stroke={segment.color || "#d97706"} strokeWidth={segment.width || 10} strokeLinecap="round" opacity={segment.opacity ?? 0.4} fill="none" />)}
         {teacherSegments.map((segment, index) => <Path key={`t${index}`} d={pathFor(segment)} stroke={segment.color || "#64748b"} strokeWidth={segment.width || 2} strokeLinecap="round" fill="none" opacity={0.65} />)}
-        {(value?.teacherDrawing?.pointers ?? []).map((item, index) => <Path key={`tp${index}`} d={pointerPath(item)} stroke={item.color || "#64748b"} strokeWidth={item.thickness || 2} opacity={0.65} fill="none" />)}
-        {(value?.teacherDrawing?.labels ?? []).map((item, index) => <SvgText key={`tl${index}`} x={item.x} y={item.y} fill={item.color || "#64748b"} opacity={0.65} fontSize={item.fontSize || 14}>{item.text}</SvgText>)}
+        {(value?.teacherDrawing?.pointers ?? []).map((item, index) => <Path key={`tp${index}`} d={pointerPath(scalePointer(item,teacherScale))} stroke={item.color || "#64748b"} strokeWidth={item.thickness || 2} opacity={0.65} fill="none" />)}
+        {(value?.teacherDrawing?.labels ?? []).map((item, index) => <SvgText key={`tl${index}`} x={scaleLabel(item,teacherScale).x} y={scaleLabel(item,teacherScale).y} fill={item.color || "#64748b"} opacity={0.65} fontSize={scaleLabel(item,teacherScale).fontSize || 14}>{item.text}</SvgText>)}
         {savedMediaStrokes.map((segment,index)=><Path key={`media${index}`} d={pathFor(segment)} stroke={segment.color||"#dc2626"} strokeWidth={segment.width||4} strokeLinecap="round" opacity={segment.opacity??0.95} fill="none"/>)}
         {savedTicks.map((tick,index)=><SvgText key={`tick${index}`} x={Math.max(0,Math.min(320,(tick.x/1200)*320))} y={Math.max(0,Math.min(220,(tick.y/700)*220))} fill={tick.color||"#16a34a"} opacity={tick.opacity??0.9} fontSize={Math.max(18,tick.size??28)} fontWeight="bold">✓ {tick.mark??1}</SvgText>)}
         {savedPaintSegments.map((segment, index) => <Path key={`pnt${index}`} d={pathFor(segment)} stroke={segment.color || "#d97706"} strokeWidth={segment.width || 10} strokeLinecap="round" strokeLinejoin="round" opacity={segment.opacity ?? 0.4} fill="none" />)}
