@@ -451,7 +451,9 @@ export default function ExerciseMarking() {
     if (!canEdit || !id || selected === null || selectedSubmission?.status==="marked") return;
     const invalidAnswer=answers.find(answer=>markingData[answer.id]?.teacherReviewed!==true);
     if(invalidAnswer){setMessage("Question "+((selectedQuestion(invalidAnswer)?.position??answers.indexOf(invalidAnswer))+1)+": mark this answer as reviewed before returning the result.");return;}
-    const invalidMark=answers.find(answer=>{const max=Number(selectedQuestion(answer)?.marksAllocated??0);const value=Number(marks[answer.id]??0);return !Number.isFinite(value)||value<0||value>max||Math.abs(value*100-Math.round(value*100))>0.000001;});
+    const missingMark=answers.find(answer=>marks[answer.id]===undefined||String(marks[answer.id]).trim()==="");
+    if(missingMark){setMessage("Question "+((selectedQuestion(missingMark)?.position??answers.indexOf(missingMark))+1)+": enter the awarded marks.");return;}
+    const invalidMark=answers.find(answer=>{const max=Number(selectedQuestion(answer)?.marksAllocated??0);const value=Number(marks[answer.id]);return !Number.isFinite(value)||value<0||value>max||Math.abs(value*100-Math.round(value*100))>0.000001;});
     if(invalidMark){setMessage("Question "+((selectedQuestion(invalidMark)?.position??answers.indexOf(invalidMark))+1)+": enter a valid mark from 0 to "+selectedQuestion(invalidMark)?.marksAllocated+" (maximum two decimal places).");return;}
     const missingFeedback=answers.find(answer=>!(notes[answer.id]??"").trim()&&markingData[answer.id]?.feedbackNotRequired!==true);
     if(missingFeedback){setMessage("Question "+((selectedQuestion(missingFeedback)?.position??answers.indexOf(missingFeedback))+1)+": add correction feedback or explicitly mark feedback as not required.");return;}
