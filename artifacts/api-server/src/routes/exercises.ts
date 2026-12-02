@@ -174,7 +174,8 @@ router.get("/:id",requireAuth,requireManagerPermissionIfManager("recordbook.view
   if(learnerView){const [latestSubmission]=await db.select({status:exerciseSubmissionsTable.status}).from(exerciseSubmissionsTable).where(and(eq(exerciseSubmissionsTable.exerciseId,exercise.id),eq(exerciseSubmissionsTable.learnerId,user.id))).orderBy(desc(exerciseSubmissionsTable.attemptNumber)).limit(1);hasSubmittedAttempt=Boolean(latestSubmission&&["submitted","ai_partial","ai_marked_pending_return","marked"].includes(latestSubmission.status));}
   const visibleQuestions=questions.map(question=>{if(!learnerView)return question;const config=question.config&&typeof question.config==="object"&&!Array.isArray(question.config)?question.config as Record<string,unknown>:{};const permissions=config.drawPermissions&&typeof config.drawPermissions==="object"?config.drawPermissions as Record<string,unknown>:{};if(permissions.preview===true||hasSubmittedAttempt)return question;const {teacherDrawing:_hiddenTeacherDrawing,...safeConfig}=config;return {...question,config:safeConfig};});
   const allOptionRows=questions.length?(await Promise.all(questions.map(q=>db.select().from(exerciseOptionsTable).where(eq(exerciseOptionsTable.questionId,q.id))))).flat():[];
-  res.json({exercise,questions:visibleQuestions,options:canManageAcademicContent(user)?allOptionRows:allOptionRows.map(({isCorrect:_isCorrect,...option})=>option)});
+  const canSeeAnswerKey=isOwnerRole(user.role)||await canManageExerciseForUser(user,exercise.createdBy,"recordbook.view",exercise.id,"edit");
+  res.json({exercise,questions:visibleQuestions,options:canSeeAnswerKey?allOptionRows:allOptionRows.map(({isCorrect:_isCorrect,...option})=>option)});
 });
 
 router.post("/lessons/:lessonId/exercises",requireAuth,requireManagerPermissionIfManager("users.override.teacher"),async(req,res):Promise<void>=>{
@@ -382,7 +383,7 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
         throw new Error(`Automatic marking proposal ${index+1} has an invalid or mismatched answer ID, question allocation, awarded mark, or confidence. No proposals were saved.`);
       }
       seenProposalIds.add(answerId!);
-      return {answer,question,awarded,confidence,needsReview:Boolean(proposal.needsReview)||confidence<0.75,method:proposal.method??"ai",correctionNotes:typeof proposal.correctionNotes==="string"?proposal.correctionNotes:""};
+      return {answer,question,awarded,confidence,needsReview:Boolean(proposal.needsReview)||confidence<0.75,method:question.type==="poll"?"deterministic-poll":"ai",correctionNotes:typeof proposal.correctionNotes==="string"?proposal.correctionNotes:""};
     });
     if(seenProposalIds.size!==answers.length){res.status(502).json({error:"Automatic marking proposals did not cover every submitted answer exactly once. No proposals were saved."});return;}
     const needsReview=validated.some(proposal=>proposal.needsReview);
