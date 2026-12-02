@@ -17,6 +17,7 @@ export function AuthenticatedMedia({ url, type, title, brandedShare = false, sha
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
   const [mediaBlob, setMediaBlob] = useState<Blob | null>(null);
   const [error, setError] = useState(false);
+  const [isPdf, setIsPdf] = useState(false);
   const [scale, setScale] = useState(1);
   
 
@@ -92,6 +93,7 @@ export function AuthenticatedMedia({ url, type, title, brandedShare = false, sha
     setObjectUrl(null);
     setStreamUrl(null);
     setMediaBlob(null);
+    setIsPdf(false);
     setError(false);
     const requestUrl = shareToken
       ? `${getApiUrl(url)}${url.includes("?") ? "&" : "?"}shareToken=${encodeURIComponent(shareToken)}`
@@ -119,7 +121,9 @@ export function AuthenticatedMedia({ url, type, title, brandedShare = false, sha
       const response = await fetch(requestUrl, { headers: token ? { Authorization: `Bearer ${token}` } : undefined });
       if (!response.ok) throw new Error("Media unavailable");
       const blob = await response.blob();
-      if (active) { setMediaBlob(blob); setObjectUrl(URL.createObjectURL(blob)); }
+      const signature = new TextDecoder().decode(await blob.slice(0, 5).arrayBuffer());
+      const pdfDetected = blob.type.toLowerCase().includes("application/pdf") || signature === "%PDF-";
+      if (active) { setMediaBlob(blob); setIsPdf(pdfDetected); setObjectUrl(URL.createObjectURL(blob)); }
     };
     void load().catch(() => { if (active) setError(true); });
 
@@ -145,9 +149,9 @@ export function AuthenticatedMedia({ url, type, title, brandedShare = false, sha
       <div className="flex flex-wrap gap-2"><a className="inline-flex h-9 items-center justify-center gap-1 rounded-md border border-input bg-background px-3 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground" href={safeObjectUrl} target="_blank" rel="noopener noreferrer"><Expand className="h-4 w-4"/>Open uploaded material</a><a className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm" href={safeObjectUrl} download={title}><Download className="h-4 w-4"/>Download</a><Button type="button" size="sm" variant="outline" onClick={() => void shareBrandedLink()}><Share2 className="mr-1 h-4 w-4"/>Share protected link</Button></div>
       <div className="relative isolate overflow-hidden rounded-xl border border-white/40 bg-white/35 p-2 shadow-inner backdrop-blur-xl dark:border-white/10 dark:bg-white/5">
         {brandedShare && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 grid place-items-center overflow-hidden"><span className="rotate-[-24deg] rounded-lg bg-black/20 px-4 py-2 text-center text-lg font-black tracking-[0.2em] text-black/50">DALLYLETTER ELIDEMS</span></div>}
-        <iframe className="h-[70vh] min-h-96 w-full rounded-lg border-0 bg-transparent" src={safeObjectUrl} title={title} />
+        <iframe className="h-[70vh] min-h-96 w-full rounded-lg border-0 bg-transparent" src={isPdf ? `${safeObjectUrl}#page=1&view=FitH` : safeObjectUrl} title={title} />
       </div>
-      <p className="text-xs text-muted-foreground">If the embedded viewer is unavailable, use Open uploaded material or Download.</p>
+      <p className="text-xs text-muted-foreground">{isPdf ? "PDF preview · first page" : "If the embedded viewer is unavailable, use Open uploaded material or Download."} If the embedded viewer is unavailable, use Open uploaded material or Download.</p>
     </div>
   );
 }
