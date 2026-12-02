@@ -782,7 +782,7 @@ export default function FeatureHub() {
 
   const createMobileExercise = async () => {
     if (!canCreateExercises) { Alert.alert("Permission denied","Your role does not have exercise creation authority."); return; }
-    if (!exerciseLessonId || !exerciseTitle.trim() || !exerciseDraftQuestions.length || exerciseDraftQuestions.some(q=>!q.prompt.trim() || !Number.isFinite(Number(q.marks)) || Number(q.marks)<0 || Math.round(Number(q.marks)*2)!==Number(q.marks)*2)) { Alert.alert("Complete exercise","Choose a lesson, enter a title, and give every question a prompt and marks in 0.5 increments."); return; }
+    if (!exerciseLessonId || !exerciseTitle.trim() || !exerciseDraftQuestions.length || exerciseDraftQuestions.some(q=>!q.prompt.trim() || !Number.isFinite(Number(q.marks)) || Number(q.marks)<0 || Math.abs(Number(q.marks)*100-Math.round(Number(q.marks)*100))>0.000001)) { Alert.alert("Complete exercise","Choose a lesson, enter a title, and give every question a prompt and marks with up to two decimal places."); return; }
     const existingExerciseCount = rows.filter(row => Number(row.lessonId) === Number(exerciseLessonId) && row.status !== "archived").length;
     if (!exerciseDraftId && existingExerciseCount >= 20) { Alert.alert("Exercise limit reached", "This lesson already has 20 exercises. Archive or remove an exercise before creating another."); return; }
     if (exerciseDraftQuestions.some(q=>q.type==="poll" && (q.options.filter(o=>o.trim()).length<2 || !q.options[q.correct]?.trim()))) { Alert.alert("Complete poll options","Each choice question needs at least two options and a correct option."); return; }
