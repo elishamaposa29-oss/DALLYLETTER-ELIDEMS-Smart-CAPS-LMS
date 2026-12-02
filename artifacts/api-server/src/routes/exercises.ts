@@ -302,21 +302,58 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
   if(!aiConfig?.enabled||!aiConfig?.approved){res.status(409).json({error:"AI marking is not enabled and approved for this exercise"});return;}
   const [submission]=await db.select().from(exerciseSubmissionsTable).where(and(eq(exerciseSubmissionsTable.id,submissionId),eq(exerciseSubmissionsTable.exerciseId,exerciseId)));
   if(!submission){res.status(404).json({error:"Submission not found"});return;}
-  if(submission.status==="marked"){res.status(409).json({error:"This submission has already been returned to the learner"});return;}if(!["submitted","ai_partial"].includes(submission.status)){res.status(409).json({error:"This submission is not in an AI-reviewable state"});return;}
-  const ai=await getAIProvider();if(ai.name==="mock"){res.status(409).json({error:"AI marking is not available until a live AI provider is configured"});return;}
+  if(submission.status==="marked"){res.status(409).json({error:"This submission has already been returned to the learner"});return;}
+  if(!["submitted","ai_partial"].includes(submission.status)){res.status(409).json({error:"This submission is not in an AI-reviewable state"});return;}
+
   const questions=await db.select().from(exerciseQuestionsTable).where(eq(exerciseQuestionsTable.exerciseId,exerciseId)).orderBy(asc(exerciseQuestionsTable.position));
   const answers=await db.select().from(exerciseAnswersTable).where(eq(exerciseAnswersTable.submissionId,submissionId));
-  const optionsByQuestion=new Map<number,unknown[]>();
-  for(const q of questions) optionsByQuestion.set(q.id,q.type==="poll"?await db.select().from(exerciseOptionsTable).where(eq(exerciseOptionsTable.questionId,q.id)):[]);
-  const packet=questions.map(q=>({question:{id:q.id,type:q.type,prompt:q.prompt,marksAllocated:q.marksAllocated,options:optionsByQuestion.get(q.id)??[]},answer:answers.find(a=>a.questionId===q.id)||null}));
+  if(answers.length!==questions.length){res.status(409).json({error:"Submission answers are incomplete. Reload the submission before running automatic marking."});return;}
+  const answerByQuestion=new Map(answers.map(answer=>[answer.questionId,answer]));
+  const optionsByQuestion=new Map<number,Array<{value:string;isCorrect:boolean}>>();
+  for(const question of questions){
+    const options=question.type==="poll"?await db.select().from(exerciseOptionsTable).where(eq(exerciseOptionsTable.questionId,question.id)):[];
+    optionsByQuestion.set(question.id,options.map(option=>({value:option.value,isCorrect:Boolean(option.isCorrect)})));
+  }
+
+  // Polls are objective: compare the submitted option with the teacher's stored key.
+  // Do not ask an LLM to decide whether a selected option is correct.
+  const pollProposals=questions.filter(question=>question.type==="poll").map(question=>{
+    const answer=answerByQuestion.get(question.id)!;
+    const selected=typeof answer.selectedValue==="string"?answer.selectedValue:null;
+    const correct=selected!==null&&(optionsByQuestion.get(question.id)??[]).some(option=>option.value===selected&&option.isCorrect);
+    return {
+      answerId:answer.id,
+      awardedMarks:correct?Number(question.marksAllocated):0,
+      needsReview:false,
+      confidence:1,
+      correctionNotes:selected===null?"No option was selected.":correct?"Correct option selected.":"Incorrect option selected.",
+    };
+  });
+
+  const aiQuestions=questions.filter(question=>question.type!=="poll");
+  const ai=aiQuestions.length?await getAIProvider():null;
+  if(ai?.name==="mock"){res.status(409).json({error:"AI marking for written and drawing answers is unavailable until a live AI provider is configured. Poll answers are scored deterministically from the teacher's correct-option keys."});return;}
+  const packet=aiQuestions.map(question=>({
+    question:{id:question.id,type:question.type,prompt:question.prompt,marksAllocated:question.marksAllocated,options:[]},
+    answer:answerByQuestion.get(question.id)||null,
+  }));
+
   try{
-    const raw=await ai.chat([{role:"user",content:`Mark this learner exercise conservatively. Never invent evidence. Use only the question, allocation, rubric/configuration, and learner answer supplied. For drawings, if the image/strokes are ambiguous or you cannot reliably interpret them, set needsReview=true and awardedMarks=0 rather than guessing. Return ONLY JSON: {"marks":[{"answerId":1,"awardedMarks":0,"needsReview":false,"confidence":0.99,"correctionNotes":"..."}],"overallNotes":"..."}\\nExercise submission:\\n${JSON.stringify(packet)}`}]);
-    const match=raw.match(/\{[\s\S]*\}/);if(!match)throw new Error("AI marking response was not valid JSON");
-    const result=JSON.parse(match[0]) as {marks?:Array<{answerId?:number;awardedMarks?:number;needsReview?:boolean;confidence?:number;correctionNotes?:string}>;overallNotes?:string};
-    const proposals=Array.isArray(result.marks)?result.marks:[];
+    let aiProposals:Array<{answerId?:number;awardedMarks?:number;needsReview?:boolean;confidence?:number;correctionNotes?:string}>=[];
+    let overallNotes=pollProposals.length?"Poll answers were scored deterministically using the teacher-selected correct options.":"";
+    if(ai){
+      const raw=await ai.chat([{role:"user",content:`Mark this learner exercise conservatively. Never invent evidence. Use only the question, allocation, rubric/configuration, and learner answer supplied. Poll questions have already been scored deterministically and are excluded. For drawings, if the image/strokes are ambiguous or you cannot reliably interpret them, set needsReview=true and awardedMarks=0 rather than guessing. Return ONLY JSON: {"marks":[{"answerId":1,"awardedMarks":0,"needsReview":false,"confidence":0.99,"correctionNotes":"..."}],"overallNotes":"..."}\\nExercise submission:\\n${JSON.stringify(packet)}`}]);
+      const match=raw.match(/\{[\s\S]*\}/);
+      if(!match)throw new Error("AI marking response was not valid JSON");
+      const result=JSON.parse(match[0]) as {marks?:Array<{answerId?:number;awardedMarks?:number;needsReview?:boolean;confidence?:number;correctionNotes?:string}>;overallNotes?:string};
+      aiProposals=Array.isArray(result.marks)?result.marks:[];
+      overallNotes=[overallNotes,result.overallNotes??""].filter(Boolean).join(" ");
+    }
+
+    const proposals=[...pollProposals,...aiProposals];
     const answerById=new Map(answers.map(answer=>[answer.id,answer]));
     const questionById=new Map(questions.map(question=>[question.id,question]));
-    if(proposals.length!==answers.length){res.status(502).json({error:`AI returned ${proposals.length} proposals for ${answers.length} answer records. No proposals were saved; teacher marking is unchanged.`});return;}
+    if(proposals.length!==answers.length){res.status(502).json({error:`Automatic marking returned ${proposals.length} proposals for ${answers.length} answer records. No proposals were saved; teacher marking is unchanged.`});return;}
     const seenProposalIds=new Set<number>();
     const validated=proposals.map((proposal,index)=>{
       const answerId=parseId(proposal?.answerId);
@@ -325,12 +362,12 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
       const awarded=Number(proposal?.awardedMarks);
       const confidence=Number(proposal?.confidence??0);
       if(!answer||!question||seenProposalIds.has(answerId!)||!Number.isFinite(awarded)||awarded<0||awarded>Number(question.marksAllocated)||Math.abs(awarded*100-Math.round(awarded*100))>0.000001||!Number.isFinite(confidence)||confidence<0||confidence>1){
-        throw new Error(`AI proposal ${index+1} has an invalid or mismatched answer ID, question allocation, awarded mark, or confidence. No proposals were saved.`);
+        throw new Error(`Automatic marking proposal ${index+1} has an invalid or mismatched answer ID, question allocation, awarded mark, or confidence. No proposals were saved.`);
       }
       seenProposalIds.add(answerId!);
       return {answer,question,awarded,confidence,needsReview:Boolean(proposal.needsReview)||confidence<0.75,correctionNotes:typeof proposal.correctionNotes==="string"?proposal.correctionNotes:""};
     });
-    if(seenProposalIds.size!==answers.length){res.status(502).json({error:"AI proposals did not cover every submitted answer exactly once. No proposals were saved."});return;}
+    if(seenProposalIds.size!==answers.length){res.status(502).json({error:"Automatic marking proposals did not cover every submitted answer exactly once. No proposals were saved."});return;}
     const needsReview=validated.some(proposal=>proposal.needsReview);
     const status=needsReview?"ai_partial":"ai_marked_pending_return";
     const generatedAt=new Date().toISOString();
@@ -340,10 +377,10 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
         await tx.update(exerciseAnswersTable).set({markingData:{...current,aiProposal:{awardedMarks:proposal.awarded,confidence:proposal.confidence,needsReview:proposal.needsReview,correctionNotes:proposal.correctionNotes,generatedAt}}}).where(eq(exerciseAnswersTable.id,proposal.answer.id));
       }
       await tx.update(exerciseSubmissionsTable).set({status}).where(eq(exerciseSubmissionsTable.id,submissionId));
-      await tx.insert(auditLogsTable).values({action:"exercise_ai_marking",category:"exercise",performedBy:user.id,targetType:"exercise",targetId:exercise.id,details:JSON.stringify({submissionId,status,provider:ai.name,overallNotes:result.overallNotes??null})});
+      await tx.insert(auditLogsTable).values({action:"exercise_ai_marking",category:"exercise",performedBy:user.id,targetType:"exercise",targetId:exercise.id,details:JSON.stringify({submissionId,status,provider:ai?.name??"deterministic-poll",overallNotes:overallNotes||null})});
     });
-    res.json({submissionId,status,needsReview,overallNotes:result.overallNotes??null,proposals});
-  }catch(err){res.status(502).json({error:err instanceof Error?err.message:"AI marking failed",provider:ai.name});}
+    res.json({submissionId,status,needsReview,overallNotes:overallNotes||null,provider:ai?.name??"deterministic-poll",proposals});
+  }catch(err){res.status(502).json({error:err instanceof Error?err.message:"AI marking failed",provider:ai?.name??"deterministic-poll"});}
 });
 
 router.post("/:id/submit",requireAuth,idempotencyMiddleware,async(req,res):Promise<void>=>{
