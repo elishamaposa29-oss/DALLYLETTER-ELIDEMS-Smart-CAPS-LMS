@@ -193,13 +193,44 @@ function DrawBox({
       ctx.restore();
     };
 
-    for (const stroke of paintStrokes()) drawStroke(stroke, 0.3);
-    for (const stroke of strokes()) drawStroke(stroke, 1);
+    const drawStrokeRun = (items: Stroke[], alpha: number) => {
+      let run: Stroke[] = [];
+      const flush = () => {
+        if (!run.length) return;
+        const first = run[0];
+        ctx.save();
+        ctx.globalAlpha = Number(first.opacity ?? alpha);
+        ctx.strokeStyle = first.color ?? "#111827";
+        ctx.lineWidth = Number(first.width ?? 3);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(Number(first.px ?? first.x), Number(first.py ?? first.y));
+        for (const segment of run) ctx.lineTo(Number(segment.x), Number(segment.y));
+        ctx.stroke();
+        ctx.restore();
+        run = [];
+      };
+      for (const segment of items) {
+        const previous = run[run.length - 1];
+        const connected = previous
+          && Number(previous.x) === Number(segment.px ?? segment.x)
+          && Number(previous.y) === Number(segment.py ?? segment.y)
+          && previous.color === segment.color
+          && Number(previous.width ?? 3) === Number(segment.width ?? 3)
+          && Number(previous.opacity ?? alpha) === Number(segment.opacity ?? alpha);
+        if (!connected) flush();
+        run.push(segment);
+      }
+      flush();
+    };
+    drawStrokeRun(paintStrokes(), 0.3);
+    drawStrokeRun(strokes(), 1);
     // Keep the educator reference layer above learner ink so it remains visible in review and returned results.
-    for (const stroke of teacherPaintStrokes()) drawStroke(stroke, 0.72);
-    for (const stroke of teacherStrokes()) drawStroke(stroke, 0.72);
+    drawStrokeRun(teacherPaintStrokes(), 0.72);
+    drawStrokeRun(teacherStrokes(), 0.72);
     const teacherMediaStrokes = Array.isArray(teacherDrawing?.mediaStrokes) ? teacherDrawing.mediaStrokes as Stroke[] : [];
-    for (const stroke of teacherMediaStrokes) drawStroke(stroke, 0.98);
+    drawStrokeRun(teacherMediaStrokes, 0.98);
 
     for (const pointer of [...pointers(), ...teacherPointers()]) {
       const x = Number(pointer.x);
