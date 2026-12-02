@@ -136,6 +136,8 @@ function DrawBox({
   const [width, setWidth] = useState(3);
   const [opacity, setOpacity] = useState(1);
   const [magnify, setMagnify] = useState(1);
+  const [magnifierOpen, setMagnifierOpen] = useState(false);
+  const actionZoomLimit = tool === "eraser" ? 3 : tool === "pointer" ? 3.5 : tool === "text" ? 2.5 : 5;
   const [labelText, setLabelText] = useState("");
   const [pointerId, setPointerId] = useState<string | null>(null);
   const [eraseTarget, setEraseTarget] = useState<"pen" | "paint" | "both">("both");
@@ -248,6 +250,7 @@ function DrawBox({
   };
 
   useEffect(() => redraw(), [value, teacherDrawing]);
+  useEffect(() => setMagnify(current => Math.min(current, actionZoomLimit)), [actionZoomLimit]);
 
   const point = (event: { clientX: number; clientY: number }) => {
     const canvas = canvasRef.current;
@@ -392,7 +395,7 @@ function DrawBox({
           <label className="flex items-center gap-1 text-xs">Colour <input type="color" value={color} onChange={(event) => setColor(event.target.value)} className="h-7 w-8" /></label>
           <label className="flex items-center gap-1 text-xs">Size <input type="range" min="1" max="24" value={width} onChange={(event) => setWidth(Number(event.target.value))} /></label>
           <label className="flex items-center gap-1 text-xs">Opacity <input type="range" min="0.1" max="1" step="0.05" value={opacity} onChange={(event) => setOpacity(Number(event.target.value))} /></label>
-          <label className="flex items-center gap-1 text-xs" title="Magnifier">⌕ <input type="range" min="1" max="5" step="0.1" value={magnify} onChange={(event) => setMagnify(Number(event.target.value))} /> <span>×{magnify.toFixed(1)}</span></label>
+          <button type="button" aria-label="Open magnifier controls" title="Magnifier" onClick={() => setMagnifierOpen(open => !open)} className="h-2 w-2 rounded-full border border-transparent bg-transparent p-0 outline-none hover:border-muted-foreground/40 focus-visible:h-11 focus-visible:w-11 focus-visible:border focus-visible:bg-muted" />{magnifierOpen && <div className="flex min-w-[190px] items-center gap-2 rounded-full border bg-background px-3 py-2 shadow-lg"><span className="text-xs font-semibold">⌕</span><input aria-label="Magnification level" className="min-w-0 flex-1" type="range" min="1" max={actionZoomLimit} step="0.1" value={Math.min(magnify,actionZoomLimit)} onChange={event => setMagnify(Number(event.target.value))}/><span className="min-w-10 text-xs tabular-nums">{magnify.toFixed(1)}×</span><button type="button" className="rounded-full px-2 py-1 text-xs hover:bg-muted" onClick={()=>setMagnify(1)}>1×</button></div>}
           {tool === "eraser" && (
             <select value={eraseTarget} onChange={(event) => setEraseTarget(event.target.value as "pen" | "paint" | "both")} className="h-8 rounded-md border bg-background px-2 text-xs">
               <option value="both">Erase both</option><option value="pen">Erase pen</option><option value="paint">Erase paint</option>
