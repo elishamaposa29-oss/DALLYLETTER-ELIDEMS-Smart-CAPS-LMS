@@ -171,7 +171,7 @@ function MediaMarkOverlay({ data, onChange }: { data: Record<string, unknown> | 
     for (const item of labels) { ctx.save();ctx.fillStyle=String(item.color??"#dc2626");ctx.globalAlpha=Number(item.opacity??1);ctx.font=`bold ${Number(item.fontSize??18)}px sans-serif`;ctx.fillText(String(item.text??""),Number(item.x??0),Number(item.y??0));ctx.restore(); }
   };
   useEffect(()=>redraw(),[data]);
-  const point=(e:React.PointerEvent<HTMLCanvasElement>)=>{const c=canvasRef.current;if(!c)return null;const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*(1200/r.width),y:(e.clientY-r.top)*(700/r.height)};};
+  const point=(e:{clientX:number;clientY:number})=>{const c=canvasRef.current;if(!c)return null;const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*(1200/r.width),y:(e.clientY-r.top)*(700/r.height)};};
   const down=(e:React.PointerEvent<HTMLCanvasElement>)=>{
     const p=point(e);if(!p)return;
     if(tool==="pan"){const surface=canvasRef.current?.closest("[data-marking-surface]") as HTMLElement|null;if(surface){panStart.current={x:e.clientX,y:e.clientY,left:surface.scrollLeft,top:surface.scrollTop};drawing.current=true;e.currentTarget.setPointerCapture(e.pointerId);}return;}
