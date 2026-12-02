@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Download, Expand, Share2, ZoomIn, ZoomOut, RefreshCw } from "lucide-react";
 import { getApiUrl } from "@workspace/api-client-react";
