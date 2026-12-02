@@ -322,7 +322,7 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
   const pollProposals=questions.filter(question=>question.type==="poll").map(question=>{
     const answer=answerByQuestion.get(question.id)!;
     const selected=typeof answer.selectedValue==="string"?answer.selectedValue:null;
-    const correct=selected!==null&&(optionsByQuestion.get(question.id)??[]).some(option=>option.value===selected&&option.isCorrect);
+    const normalizedSelected=selected?.trim();const correct=normalizedSelected!==undefined&&normalizedSelected!==null&&(optionsByQuestion.get(question.id)??[]).some(option=>Boolean(option.isCorrect)&&(String(option.value).trim()===normalizedSelected||String((option as {id?:unknown}).id??"").trim()===normalizedSelected||String((option as {label?:unknown}).label??"").trim()===normalizedSelected));
     return {
       answerId:answer.id,
       method:"deterministic-poll",
