@@ -577,7 +577,7 @@ export default function ExerciseMarking() {
               </div>
             </CardHeader>
             <CardContent className="space-y-4"><div className="sticky top-2 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 p-3 shadow-sm backdrop-blur"><div><p className="text-xs uppercase tracking-wide text-muted-foreground">Current marking</p><p className="text-lg font-bold">{liveEarned.toFixed(2)} / {liveTotal.toFixed(2)} marks</p></div><Badge variant="secondary">{livePercentage.toFixed(2)}%</Badge></div>
-              <div className="rounded-lg border bg-muted/40 p-3 text-sm"><strong>Answer coverage:</strong> {answers.filter(isAnswered).length} / {questions.length} answered · {unansweredCount} unanswered · {unreviewedCount} awaiting review · {reviewedCount} reviewed. Every answer must be explicitly reviewed; return the result when marks and required feedback are ready.</div>
+              <div className="rounded-lg border bg-muted/40 p-3 text-sm"><strong>Answer coverage:</strong> {answers.filter(isAnswered).length} / {questions.length} answered · {unansweredCount} unanswered · {unreviewedCount} awaiting review · {reviewedCount} reviewed. Review acknowledgements are optional; return the result when marks and required feedback are ready.</div>
               {answers.map((a, i) => {
                 const q = selectedQuestion(a);
                 const answered=isAnswered(a);
