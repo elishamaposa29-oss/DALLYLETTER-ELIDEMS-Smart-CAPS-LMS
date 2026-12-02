@@ -32,7 +32,7 @@ function DrawAnswer({ data, markingData }: { data: unknown; markingData?: Record
 
 
 function FloatingTicks({ data, onChange }: { data: Record<string, unknown> | null | undefined; onChange: (data: Record<string, unknown>) => void }) {
-  const ticks = (data?.ticks ?? []) as Array<{ x: number; y: number; size?: number; color?: string; opacity?: number }>;
+  const ticks = (data?.ticks ?? []) as Array<{ x: number; y: number; size?: number; color?: string; opacity?: number; mark?: number }>;
 
   return (
     <>
@@ -79,7 +79,7 @@ function FloatingTicks({ data, onChange }: { data: Record<string, unknown> | nul
               window.addEventListener("pointerup", up);
             }}
           >
-            ✓
+            <span aria-hidden="true">✓</span><input aria-label={`Marks for green tick ${index+1}`} type="number" min="0" step="0.01" value={String(tick.mark??1)} onPointerDown={event=>event.stopPropagation()} onChange={event=>{const mark=Number(event.target.value);if(Number.isFinite(mark)&&mark>=0&&mark<=10000)onChange({...data,ticks:ticks.map((item,itemIndex)=>itemIndex===index?{...item,mark}:item)});}} className="ml-1 w-12 rounded border border-emerald-300 bg-white/95 px-1 py-0.5 text-xs font-semibold text-slate-900" />
           </div>
         );
       })}
@@ -122,6 +122,8 @@ function MediaMarkOverlay({ data, onChange }: { data: Record<string, unknown> | 
   const [label, setLabel] = useState("");
   const [eraseTarget, setEraseTarget] = useState<"all" | "pen" | "ticks" | "pointers" | "labels">("all");
   const [zoom, setZoom] = useState(1);
+  const [toolbarPosition,setToolbarPosition]=useState({x:12,y:12});
+  const toolbarDrag=useRef<{x:number;y:number;left:number;top:number}|null>(null);
   const [undoStack, setUndoStack] = useState<Record<string, unknown>[]>([]);
   const [redoStack, setRedoStack] = useState<Record<string, unknown>[]>([]);
   const snapshot = (value: Record<string, unknown> | null | undefined) => structuredClone(value ?? {});
@@ -143,8 +145,8 @@ function MediaMarkOverlay({ data, onChange }: { data: Record<string, unknown> | 
     setRedoStack(stack => stack.slice(0, -1));
     onChange(snapshot(next));
   };
-  const adjustZoom = (event: React.MouseEvent<HTMLButtonElement>, delta: number) => { const surface=event.currentTarget.closest("[data-marking-surface]") as HTMLElement|null; const next=Math.max(0.75,Math.min(2,Math.round((zoom+delta)*100)/100)); if(surface){surface.style.setProperty("zoom",String(next));surface.style.setProperty("overflow","auto");} setZoom(next); };
-  useEffect(()=>()=>{const surface=canvasRef.current?.closest("[data-marking-surface]") as HTMLElement|null;if(surface){surface.style.removeProperty("zoom");surface.style.removeProperty("overflow");}},[]);
+  const adjustZoom = (event: React.MouseEvent<HTMLButtonElement>, delta: number) => { const surface=event.currentTarget.closest("[data-marking-surface]") as HTMLElement|null; const next=Math.max(0.75,Math.min(2.5,Math.round((zoom+delta)*100)/100)); if(surface){surface.style.setProperty("zoom",String(next));surface.style.setProperty("overflow","auto");} setZoom(next); };
+  useEffect(()=>{const surface=canvasRef.current?.closest("[data-marking-surface]") as HTMLElement|null;if(!surface)return;const onFullscreen=()=>{if(document.fullscreenElement===surface){surface.style.setProperty("width","100vw");surface.style.setProperty("height","100dvh");surface.style.setProperty("max-width","none");surface.style.setProperty("max-height","none");surface.style.setProperty("overflow","auto");surface.style.setProperty("padding","12px");surface.style.setProperty("background","#fff");surface.style.setProperty("border-radius","0");surface.style.setProperty("display","flex");surface.style.setProperty("flex-direction","column");surface.style.setProperty("justify-content","flex-start");}else{["width","height","max-width","max-height","overflow","padding","background","border-radius","display","flex-direction","justify-content","zoom"].forEach(key=>surface.style.removeProperty(key));setZoom(1);}};document.addEventListener("fullscreenchange",onFullscreen);return()=>document.removeEventListener("fullscreenchange",onFullscreen);},[]);
   const redraw = () => {
     const canvas = canvasRef.current; if (!canvas) return;
     const ctx = canvas.getContext("2d"); if (!ctx) return;
@@ -163,7 +165,7 @@ function MediaMarkOverlay({ data, onChange }: { data: Record<string, unknown> | 
     if(tool==="text"){if(label.trim()){rememberChange();onChange({...data,labels:[...((data?.labels??[]) as Array<Record<string,unknown>>),{text:label.trim(),x:p.x,y:p.y,color,fontSize:Math.max(14,width*4),opacity:1}]});}return;}
     drawing.current=true;last.current=p;e.currentTarget.setPointerCapture(e.pointerId);
     if(tool==="pen"||tool==="eraser"||tool==="pointer") rememberChange();
-    if(tool==="tick"){rememberChange();const ticks=(data?.ticks??[]) as Array<Record<string,unknown>>;onChange({...data,ticks:[...ticks,{x:p.x,y:p.y,size:Math.max(22,width*8),color:"#16a34a",opacity:.95}]});drawing.current=false;return;}
+    if(tool==="tick"){rememberChange();const ticks=(data?.ticks??[]) as Array<Record<string,unknown>>;onChange({...data,ticks:[...ticks,{x:p.x,y:p.y,size:Math.max(22,width*8),color:"#16a34a",opacity:.95,mark:1}]});drawing.current=false;return;}
     if(tool==="pointer"){const id=crypto.randomUUID();activePointerId.current=id;pointerOrigin.current=p;const pointers=(data?.pointers??[]) as Array<Record<string,unknown>>;onChange({...data,pointers:[...pointers,{id,x:p.x,y:p.y,length:90,thickness:Math.max(2,width),opacity:1,color,angle:0}]});}
   };
   const move=(e:React.PointerEvent<HTMLCanvasElement>)=>{
@@ -173,9 +175,13 @@ function MediaMarkOverlay({ data, onChange }: { data: Record<string, unknown> | 
     if(tool!=="pen")return;
     const strokes=(data?.mediaStrokes??[]) as Array<Record<string,unknown>>;onChange({...data,mediaStrokes:[...strokes,{px:last.current.x,py:last.current.y,x:p.x,y:p.y,color,width,opacity:.98}]});last.current=p;
   };
-  const openFullscreen=async(e:React.MouseEvent<HTMLButtonElement>)=>{const surface=e.currentTarget.closest("[data-marking-surface]") as HTMLElement|null;if(!surface)return;try{if(document.fullscreenElement)await document.exitFullscreen();else await surface.requestFullscreen();}catch{window.alert("Full-screen mode is not available in this browser.");}};
+  const openFullscreen=async(e:React.MouseEvent<HTMLButtonElement>)=>{const surface=e.currentTarget.closest("[data-marking-surface]") as HTMLElement|null;if(!surface)return;try{if(document.fullscreenElement)await document.exitFullscreen();else{await surface.requestFullscreen();surface.scrollTo({top:0,left:0,behavior:"instant"});}}catch{window.alert("Full-screen mode is not available in this browser.");}};
+  const startToolbarDrag=(event:React.PointerEvent<HTMLDivElement>)=>{if((event.target as HTMLElement).closest("button,input,select"))return;toolbarDrag.current={x:event.clientX,y:event.clientY,left:toolbarPosition.x,top:toolbarPosition.y};event.currentTarget.setPointerCapture(event.pointerId);};
+  const moveToolbar=(event:React.PointerEvent<HTMLDivElement>)=>{const start=toolbarDrag.current;if(!start)return;const element=event.currentTarget.parentElement;const rect=element?.getBoundingClientRect();const width=rect?.width??window.innerWidth;const height=rect?.height??window.innerHeight;setToolbarPosition({x:Math.max(4,Math.min(width-180,start.left+event.clientX-start.x)),y:Math.max(4,Math.min(height-64,start.top+event.clientY-start.y))});};
+  const stopToolbarDrag=()=>{toolbarDrag.current=null;};
   return <div className="absolute inset-0 z-20 pointer-events-none">
-    <div className="pointer-events-auto fixed left-1/2 top-20 z-[100] flex w-[calc(100vw-1rem)] max-w-5xl -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-xl border border-white/20 bg-[#0A1931]/55 p-2 shadow-2xl backdrop-blur-sm">
+    <div className="pointer-events-auto fixed z-[100] flex w-[min(96vw,64rem)] max-w-5xl flex-wrap items-center justify-center gap-1 rounded-xl border border-white/30 bg-[#0A1931]/45 p-2 shadow-2xl backdrop-blur-md" style={{left:toolbarPosition.x,top:toolbarPosition.y}}>
+      <div className="flex w-full cursor-move items-center justify-between rounded-lg bg-white/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-widest text-white/80" onPointerDown={startToolbarDrag} onPointerMove={moveToolbar} onPointerUp={stopToolbarDrag} onPointerCancel={stopToolbarDrag}><span>ELIDEMS marking tools</span><span>Drag to move</span></div>
       {(["pen","tick","eraser","pointer","text"] as const).map(item=><Button key={item} type="button" size="icon" variant={tool===item?"default":"ghost"} className="h-8 w-8 text-white" aria-label={item==="tick"?"Place tick":item==="eraser"?"Erase marks":item==="pointer"?"Add directional pointer":item==="text"?"Add correction label":"Draw correction"} title={item} onClick={()=>{setTool(item);setActive(true)}}>{item==="pen"?"✎":item==="tick"?"✓":item==="eraser"?"⌫":item==="pointer"?"➤":"T"}</Button>)}
       <input aria-label="Correction ink colour" type="color" value={color} onChange={e=>setColor(e.target.value)} className="h-7 w-8" />
       <input aria-label="Correction ink size" type="range" min="1" max="12" value={width} onChange={e=>setWidth(Number(e.target.value))} className="w-14" />{tool==="eraser"&&<select aria-label="Choose marks to erase" value={eraseTarget} onChange={e=>setEraseTarget(e.target.value as typeof eraseTarget)} className="h-8 max-w-28 rounded border bg-white/95 px-1 text-xs text-slate-900"><option value="all">Erase all</option><option value="pen">Pen only</option><option value="ticks">Ticks only</option><option value="pointers">Pointers only</option><option value="labels">Labels only</option></select>}
@@ -234,6 +240,7 @@ interface Answer {
   correctionNotes: string | null;
   mediaReference: string | null;
   markingData?: Record<string,unknown> | null;
+  markedAt?: string | null;
 }
 
 interface Question {
