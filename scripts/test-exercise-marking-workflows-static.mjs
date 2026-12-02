@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = path => readFile(new URL(path, import.meta.url), "utf8");
+const [api, marking, builder, student, mobile] = await Promise.all([
+  read("../artifacts/api-server/src/routes/exercises.ts"),
+  read("../artifacts/dallyletter/src/pages/teacher/ExerciseMarking.tsx"),
+  read("../artifacts/dallyletter/src/components/exercises/ExerciseBuilderPanel.tsx"),
+  read("../artifacts/dallyletter/src/pages/student/StudentExercise.tsx"),
+  read("../artifacts/dallyletter-mobile/components/MobileDrawAnswer.tsx"),
+]);
+
+assert.ok(api.includes("learnerName:usersTable.name") && api.includes("learnerRole:usersTable.role") && api.includes("learnerAvatarUrl:usersTable.avatarUrl"), "teacher submission list must return learner identity, role and avatar");
+assert.ok(marking.includes("s.learnerAvatarUrl") && marking.includes("s.learnerName") && marking.includes("Attempt {s.attemptNumber}"), "awaiting-marking cards must show clickable learner identity and attempt");
+assert.ok(marking.includes("teacherDrawing={q?.config?.teacherDrawing}"), "marking view must combine teacher question artwork with learner work");
+assert.ok(marking.includes("for (const s of teacherStrokes)"), "teacher drawing layer must render after learner erasing so it remains visible");
+assert.ok(builder.includes("fullscreenQuestion===q.id") && builder.includes("Exit fullscreen"), "each question card must have independent fullscreen state");
+assert.ok(builder.includes("min={-100}") && builder.includes("min={-3000}") && builder.includes("scaleX(${q.width<0?-1:1})"), "negative dimensions and positions must reverse direction rather than be clamped away");
+assert.ok(builder.includes("actionZoomLimit") && builder.includes("magnifierOpen"), "teacher drawbox magnifier must be action-aware and compact");
+assert.ok(student.includes("getCoalescedEvents") && student.includes("const steps = Math.max"), "web drawing must interpolate coalesced pointer samples");
+assert.ok(student.includes("actionZoomLimit") && student.includes("magnifierOpen"), "learner drawbox magnifier must be action-aware and compact");
+assert.ok(student.includes("touch-pan-x touch-pan-y"), "zoomed learner canvas must support hand panning in selection mode");
+assert.ok(mobile.includes("const steps = Math.max(1,Math.min(48"), "Android drawing must interpolate touch samples");
+assert.ok(mobile.includes("panStart.current") && mobile.includes("gestureState.dx"), "Android zoomed canvas must support hand panning");
+assert.ok(mobile.includes("actionZoomLimit") && mobile.includes("magnifierOpen"), "Android magnifier must be action-aware and compact");
+assert.ok(!api.includes('markingData?.teacherReviewed!==true'), "returning a result must not require the optional review acknowledgement checkbox");
+
+console.log("Exercise marking, drawing, identity, layout and Android parity static regression checks passed.");
