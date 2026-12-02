@@ -476,7 +476,7 @@ export default function ExerciseMarking() {
   };
 
   const selectedQuestion = (answer: Answer) => questions.find((q) => q.id === answer.questionId);
-  const updateAnnotations=(answerId:number,data:Record<string,unknown>)=>{setMarkingData(current=>{const previousTicks=Array.isArray(current[answerId]?.ticks)?current[answerId].ticks as unknown[]:[];const nextTicks=Array.isArray(data.ticks)?data.ticks as unknown[]:[];if(nextTicks.length>0||previousTicks.length>0){const tickTotal=(nextTicks as Array<Record<string,unknown>>).reduce((sum,tick)=>sum+Math.max(0,Number(tick.mark??1)||0),0);setMarks(marksCurrent=>({...marksCurrent,[answerId]:tickTotal.toFixed(2)}));}return {...current,[answerId]:data};});};
+  const updateAnnotations=(answerId:number,data:Record<string,unknown>)=>{const previousTicks=Array.isArray(markingData[answerId]?.ticks)?markingData[answerId].ticks as unknown[]:[];const nextTicks=Array.isArray(data.ticks)?data.ticks as unknown[]:[];setMarkingData(current=>({...current,[answerId]:data}));if(nextTicks.length>0||previousTicks.length>0){const tickTotal=(nextTicks as Array<Record<string,unknown>>).reduce((sum,tick)=>sum+Math.max(0,Number(tick.mark??1)||0),0);setMarks(marksCurrent=>({...marksCurrent,[answerId]:tickTotal.toFixed(2)}));}};
   const isAnswered=(answer:Answer)=>Boolean(answer.textAnswer?.trim()||answer.selectedValue||answer.drawData||answer.mediaReference);
   const reviewedCount=answers.filter(answer=>markingData[answer.id]?.teacherReviewed===true).length;
   const unansweredCount=answers.filter(answer=>!isAnswered(answer)).length;
