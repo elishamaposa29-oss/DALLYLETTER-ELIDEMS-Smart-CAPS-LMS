@@ -44,7 +44,7 @@ function collectMediaReferences(value: unknown, out = new Set<string>(), depth =
   return [...out];
 }
 
-function RichLessonText({ value, colors }: { value: unknown; colors: any }) {
+function RichLessonText({ value, colors, numberOfLines }: { value: unknown; colors: any; numberOfLines?: number }) {
   const source = String(value ?? "");
   const tokens = source.match(/<[^>]*>|[^<]+/g) ?? [source];
   const nodes: any[] = [];
@@ -77,7 +77,7 @@ function RichLessonText({ value, colors }: { value: unknown; colors: any }) {
     if (link) { style.color = colors.primary; style.textDecorationLine = "underline"; }
     nodes.push(<Text key={"rich-" + index} style={style} onPress={link ? () => void Linking.openURL(link as string) : undefined}>{text}</Text>);
   }
-  return <Text style={{ color: colors.foreground, fontSize: 15, lineHeight: 24 }}>{nodes}</Text>;
+  return <Text numberOfLines={numberOfLines} ellipsizeMode="tail" style={{ color: colors.foreground, fontSize: 15, lineHeight: 24 }}>{nodes}</Text>;
 }
 
 export default function StudentLessons() {
@@ -86,6 +86,7 @@ export default function StudentLessons() {
   const insets = useSafeAreaInsets();
   const { data: lessons, isLoading, refetch } = useListLessons();
   const [search, setSearch] = useState("");
+  const [expandedLessonIds, setExpandedLessonIds] = useState<Record<string, boolean>>({});
   const [showSavedOnly, setShowSavedOnly] = useState(false);
   const [savedBundles, setSavedBundles] = useState<Record<string, any>>({});
   const [lessonExerciseMap, setLessonExerciseMap] = useState<Record<string, any[]>>({});
@@ -382,11 +383,12 @@ export default function StudentLessons() {
               {hasMedia ? <View style={{ marginBottom: 12 }}><AuthenticatedMediaPreview url={String(lesson.mediaUrl)} height={210} accessibilityLabel={String(lesson.title || "Lesson media")} /></View> : null}
               {lesson.content ? <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background, padding: 13, marginBottom: 10 }}>
                 <Text style={{ color: colors.mutedForeground, fontSize: 10, letterSpacing: 1, fontFamily: "Inter_700Bold", marginBottom: 7 }}>LESSON NOTES</Text>
-                <RichLessonText value={lesson.content} colors={colors} />
+                <RichLessonText value={lesson.content} colors={colors} numberOfLines={expandedLessonIds[String(lesson.id)] ? undefined : 5} />
               </View> : null}
               <View style={{ borderRadius: 10, backgroundColor: colors.background, padding: 12, marginBottom: exercises.length ? 12 : 0 }}>
-                <Text style={{ color: colors.mutedForeground, fontSize: 13, lineHeight: 20 }}>{lesson.description || "No description provided."}</Text>
+                <Text numberOfLines={expandedLessonIds[String(lesson.id)] ? undefined : 4} ellipsizeMode="tail" style={{ color: colors.mutedForeground, fontSize: 13, lineHeight: 20 }}>{lesson.description || "No description provided."}</Text>
               </View>
+              {([lesson.content, lesson.description].filter(Boolean).join(" ").length > 260) ? <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: Boolean(expandedLessonIds[String(lesson.id)]) }} onPress={() => setExpandedLessonIds(current => ({ ...current, [String(lesson.id)]: !current[String(lesson.id)] }))} style={{ alignSelf: "flex-start", paddingVertical: 7, paddingHorizontal: 2, marginBottom: 8 }}><Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold", fontSize: 13 }}>{expandedLessonIds[String(lesson.id)] ? "Show less" : "Read more"}</Text></TouchableOpacity> : null}
               {exercises.length ? <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12, marginTop: 2, gap: 8 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Feather name="clipboard" size={16} color={colors.primary} /><Text style={{ color: colors.foreground, fontSize: 14, fontFamily: "Inter_700Bold" }}>Exercises ({exercises.length})</Text></View>
                 {exercises.map((exercise: any) => <TouchableOpacity key={exercise.id} accessibilityRole="button" onPress={() => router.push({ pathname: "/(student)/more", params: { section: "exercises", itemId: String(exercise.id) } })} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 11, borderRadius: 10, borderWidth: 1, borderColor: exercise.submissionStatus === "marked" ? "#D4AF37" : "#a78bfa", backgroundColor: exercise.submissionStatus === "marked" ? "#D4AF3718" : "#8b5cf618" }}>
