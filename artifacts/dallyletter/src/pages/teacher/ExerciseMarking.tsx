@@ -365,6 +365,18 @@ export default function ExerciseMarking() {
     () => subs.find((s) => s.id === selected) ?? null,
     [subs, selected],
   );
+  const learnerAttempts = useMemo(
+    () => selectedSubmission
+      ? subs.filter((item) => item.learnerId === selectedSubmission.learnerId)
+          .sort((a, b) => a.attemptNumber - b.attemptNumber || a.id - b.id)
+      : [],
+    [subs, selectedSubmission?.learnerId],
+  );
+  const selectedAttemptIndex = learnerAttempts.findIndex((item) => item.id === selected);
+  const navigateAttempt = (offset: number) => {
+    const next = learnerAttempts[selectedAttemptIndex + offset];
+    if (next) void load(next.id);
+  };
 
   useEffect(() => {
     if(!user){setCanEdit(false);return;}
@@ -543,6 +555,17 @@ export default function ExerciseMarking() {
             <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 p-3">
+                    <div className="min-w-0">
+                      <UserProfileLink userId={selectedSubmission.learnerId} name={selectedSubmission.learnerName || `Learner #${selectedSubmission.learnerId}`} avatarUrl={selectedSubmission.learnerAvatarUrl} className="font-semibold" />
+                      <p className="mt-1 text-xs capitalize text-muted-foreground">{selectedSubmission.learnerRole || "Learner"} · Attempt {selectedSubmission.attemptNumber}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button type="button" size="sm" variant="outline" disabled={selectedAttemptIndex <= 0} onClick={() => navigateAttempt(-1)}>Previous attempt</Button>
+                      <span className="text-xs tabular-nums text-muted-foreground">{Math.max(0, selectedAttemptIndex + 1)} / {learnerAttempts.length}</span>
+                      <Button type="button" size="sm" variant="outline" disabled={selectedAttemptIndex < 0 || selectedAttemptIndex >= learnerAttempts.length - 1} onClick={() => navigateAttempt(1)}>Next attempt</Button>
+                    </div>
+                  </div>
                   <CardTitle>Review submission #{selected}</CardTitle>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {selectedSubmission.status === "marked"
