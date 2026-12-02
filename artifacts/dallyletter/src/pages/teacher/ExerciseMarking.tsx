@@ -252,7 +252,7 @@ interface Exercise {
 }
 
 const statusMeta: Record<string, { label: string; className: string; icon: typeof Clock3 }> = {
-  submitted: { label: "Awaiting teacher", className: "bg-amber-500/10 text-amber-700 border-amber-500/20", icon: Clock3 },
+  submitted: { label: "Awaiting teacher", className: "bg-amber-500/10 text-amber-200 border-amber-500/20", icon: Clock3 },
   ai_partial: { label: "Partially marked", className: "bg-orange-500/10 text-orange-700 border-orange-500/20", icon: AlertTriangle },
   ai_marked_pending_return: { label: "Awaiting teacher", className: "bg-blue-500/10 text-blue-700 border-blue-500/20", icon: Sparkles },
   marked: { label: "Returned", className: "bg-emerald-500/10 text-emerald-700 border-emerald-500/20", icon: CheckCircle2 },
@@ -284,7 +284,7 @@ function FloatingMark({ value, max, onChange }: { value: string; max?: string; o
       onPointerUp={() => { dragging.current = false; }}
     >
       <div className="flex items-center gap-1 rounded-full border border-amber-300/60 bg-[#0B1E3A]/95 p-1 text-slate-100 shadow-xl backdrop-blur">
-        <span className="cursor-grab px-1 text-[10px] text-amber-700">⋮⋮</span>
+        <span className="cursor-grab px-1 text-[10px] text-amber-200">⋮⋮</span>
         <Input
           type="number"
           min="0"
