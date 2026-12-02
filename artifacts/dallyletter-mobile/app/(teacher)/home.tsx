@@ -101,11 +101,11 @@ export default function TeacherHome() {
         <Text style={s.sectionTitle}>Overview</Text>
         <View style={s.statsGrid}>
           {statsData.map((item) => (
-            <View key={item.label} style={s.statCard}>
+            <ExperienceSurface key={item.label} style={[s.statCard, { width: "47%" }]} variant="standard">
               <Feather name={item.icon} size={20} color={colors.primary} style={s.statIcon} />
               <Text style={s.statNum}>{item.value ?? "—"}</Text>
               <Text style={s.statLabel}>{item.label}</Text>
-            </View>
+            </ExperienceSurface>
           ))}
         </View>
 
