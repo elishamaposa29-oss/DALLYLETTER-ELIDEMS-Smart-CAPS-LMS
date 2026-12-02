@@ -289,7 +289,7 @@ function FloatingMark({ value, max, onChange }: { value: string; max?: string; o
           type="number"
           min="0"
           max={max}
-          step="any"
+          step="0.01"
           value={value}
           onChange={(event) => onChange(event.target.value)}
           className="h-8 w-20 border-0 bg-transparent text-center font-bold focus-visible:ring-0"
@@ -553,7 +553,7 @@ export default function ExerciseMarking() {
                           disabled={!canEdit || selectedSubmission.status==="marked"}
                           min="0"
                           max={selectedQuestion(a)?.marksAllocated}
-                          step="any"
+                          step="0.01"
                           value={marks[a.id] ?? "0"}
                           onChange={(e) => { const raw=Number(e.target.value); setMarks((m) => ({ ...m, [a.id]: Number.isFinite(raw)?String(Math.max(0,raw)):"0" })); }}
                           className="w-28"
