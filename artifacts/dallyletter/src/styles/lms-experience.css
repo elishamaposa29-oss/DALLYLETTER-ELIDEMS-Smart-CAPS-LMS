@@ -116,3 +116,45 @@ body { background-image: radial-gradient(ellipse at 12% 0%, rgba(42, 91, 137, .1
 @media (prefers-reduced-motion: reduce) {
   .dl-animated-edge::after { animation: none !important; }
 }
+
+/* Focused marking-centre skin. Keep learner answer canvases as white paper for accurate annotation contrast. */
+.dl-marking-workspace [data-marking-toolbar] {
+  border-color: rgba(231,198,108,.38);
+  background: linear-gradient(135deg, rgba(8,24,45,.98), rgba(17,43,70,.97));
+}
+.dl-marking-workspace [data-marking-toolbar] button {
+  border-radius: .65rem;
+  min-height: 2.1rem;
+}
+.dl-marking-workspace [data-marking-toolbar] button[aria-pressed="true"],
+.dl-marking-workspace [data-marking-toolbar] button[data-state="on"] {
+  box-shadow: 0 0 0 1px rgba(231,198,108,.45), 0 0 18px rgba(231,198,108,.16);
+}
+.dl-marking-workspace :is(input, textarea, select) {
+  color: #edf3fb;
+  border-color: rgba(165,188,215,.28);
+  background-color: #10233d;
+}
+.dl-marking-workspace :is(input, textarea, select)::placeholder { color: #9eafc3; }
+.dl-marking-workspace canvas.bg-white { background: #fff !important; }
+.dl-marking-workspace [class*="bg-amber-50"],
+.dl-marking-workspace [class*="bg-emerald-50"],
+.dl-marking-workspace [class*="bg-green-50"],
+.dl-marking-workspace [class*="bg-red-50"] {
+  background-color: #142d4c !important;
+  color: #e8eef7 !important;
+  border-color: rgba(201,212,226,.2) !important;
+}
+.dl-marking-workspace [class*="text-amber-8"],
+.dl-marking-workspace [class*="text-emerald-9"],
+.dl-marking-workspace [class*="text-green-8"],
+.dl-marking-workspace [class*="text-red-8"] { color: #e8eef7 !important; }
+.dl-marking-workspace [data-marking-surface] {
+  border-color: rgba(231,198,108,.3);
+  box-shadow: 0 10px 26px rgba(0,7,18,.2);
+}
+.dl-marking-workspace .sticky { border-color: rgba(231,198,108,.24); }
+@media (max-width: 640px) {
+  .dl-marking-workspace { padding-inline: .65rem; }
+  .dl-marking-workspace [data-marking-toolbar] { top: .5rem; max-height: 42vh; overflow-y: auto; }
+}
