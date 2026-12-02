@@ -479,6 +479,8 @@ export default function ExerciseMarking() {
     if(missingMark){setMessage("Question "+((selectedQuestion(missingMark)?.position??answers.indexOf(missingMark))+1)+": enter the awarded marks.");return;}
     const invalidMark=answers.find(answer=>{const max=Number(selectedQuestion(answer)?.marksAllocated??0);const value=Number(marks[answer.id]);return !Number.isFinite(value)||value<0||value>max||Math.abs(value*100-Math.round(value*100))>0.000001;});
     if(invalidMark){setMessage("Question "+((selectedQuestion(invalidMark)?.position??answers.indexOf(invalidMark))+1)+": enter a valid mark from 0 to "+selectedQuestion(invalidMark)?.marksAllocated+" (maximum two decimal places).");return;}
+    const missingReview=answers.find(answer=>markingData[answer.id]?.teacherReviewed!==true);
+    if(missingReview){setMessage("Question "+((selectedQuestion(missingReview)?.position??answers.indexOf(missingReview))+1)+": mark this answer as reviewed before returning the result.");return;}
     const missingFeedback=answers.find(answer=>!(notes[answer.id]??"").trim()&&markingData[answer.id]?.feedbackNotRequired!==true);
     if(missingFeedback){setMessage("Question "+((selectedQuestion(missingFeedback)?.position??answers.indexOf(missingFeedback))+1)+": add correction feedback or explicitly mark feedback as not required.");return;}
     setMessage("");
@@ -577,7 +579,7 @@ export default function ExerciseMarking() {
               </div>
             </CardHeader>
             <CardContent className="space-y-4"><div className="sticky top-2 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 p-3 shadow-sm backdrop-blur"><div><p className="text-xs uppercase tracking-wide text-muted-foreground">Current marking</p><p className="text-lg font-bold">{liveEarned.toFixed(2)} / {liveTotal.toFixed(2)} marks</p></div><Badge variant="secondary">{livePercentage.toFixed(2)}%</Badge></div>
-              <div className="rounded-lg border bg-muted/40 p-3 text-sm"><strong>Answer coverage:</strong> {answers.filter(isAnswered).length} / {questions.length} answered · {unansweredCount} unanswered · {unreviewedCount} awaiting review · {reviewedCount} reviewed. Review acknowledgements are optional; return the result when marks and required feedback are ready.</div>
+              <div className="rounded-lg border bg-muted/40 p-3 text-sm"><strong>Answer coverage:</strong> {answers.filter(isAnswered).length} / {questions.length} answered · {unansweredCount} unanswered · {unreviewedCount} awaiting review · {reviewedCount} reviewed. Every answer must be explicitly reviewed; return the result when marks and required feedback are ready.</div>
               {answers.map((a, i) => {
                 const q = selectedQuestion(a);
                 const answered=isAnswered(a);
