@@ -445,3 +445,42 @@ canvas.bg-white { background-color: #fff !important; }
   .dl-shell :is(input,textarea,select,[contenteditable="true"]) { font-size: 16px; }
   .dl-shell :is([role="dialog"],[data-slot="dialog-content"]) { max-height: min(88dvh, 760px); overflow-y: auto; }
 }
+
+
+/* Marking Centre: protect white learner paper while giving teacher controls a coherent dark workspace. */
+.dl-marking-workspace [data-marking-surface] {
+  border: 1px solid rgba(201,212,226,.28);
+  border-radius: .85rem;
+  box-shadow: 0 12px 28px rgba(0,0,0,.22);
+}
+.dl-marking-workspace [data-marking-surface] canvas,
+.dl-marking-workspace canvas.bg-white { background: #fff !important; }
+.dl-marking-workspace :is(.bg-amber-50,.bg-yellow-50) {
+  background: linear-gradient(145deg,rgba(231,198,108,.14),rgba(20,45,76,.88)) !important;
+  color: #f4e9c9 !important;
+  border-color: rgba(231,198,108,.32) !important;
+}
+.dl-marking-workspace :is(.bg-emerald-50,.bg-green-50) {
+  background: rgba(24,96,75,.28) !important;
+  color: #c7f5df !important;
+  border-color: rgba(90,214,160,.3) !important;
+}
+.dl-marking-workspace :is(.bg-red-50,.bg-rose-50) {
+  background: rgba(117,40,57,.28) !important;
+  color: #ffd4dc !important;
+  border-color: rgba(248,113,113,.32) !important;
+}
+.dl-marking-workspace :is(.text-slate-900,.text-amber-900,.text-emerald-800,.text-red-800) {
+  color: #e8eef7 !important;
+}
+.dl-marking-workspace :is(.border-amber-300,.border-slate-300) { border-color: rgba(201,212,226,.24) !important; }
+.dl-marking-workspace :is(button,[role="button"]):not(:disabled):hover {
+  border-color: rgba(255,223,131,.62);
+  box-shadow: 0 5px 16px rgba(0,0,0,.2), 0 0 14px rgba(231,198,108,.08);
+}
+.dl-marking-workspace :is(input,textarea) {
+  color: #e8eef7;
+  background-color: rgba(5,17,32,.62);
+  border-color: rgba(174,194,218,.25);
+}
+.dl-marking-workspace [data-marking-surface] :is(img,video) { max-width: 100%; }
