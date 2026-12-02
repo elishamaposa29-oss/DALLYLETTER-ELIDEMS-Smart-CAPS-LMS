@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
-const [api, marking, builder, student, mobile, mobileStudent, mobileTeacher] = await Promise.all([
+const [api, marking, builder, student, mobile, mobileStudent, mobileTeacher, integration] = await Promise.all([
   read("../artifacts/api-server/src/routes/exercises.ts"),
   read("../artifacts/dallyletter/src/pages/teacher/ExerciseMarking.tsx"),
   read("../artifacts/dallyletter/src/components/exercises/ExerciseBuilderPanel.tsx"),
@@ -10,6 +10,7 @@ const [api, marking, builder, student, mobile, mobileStudent, mobileTeacher] = a
   read("../artifacts/dallyletter-mobile/components/MobileDrawAnswer.tsx"),
   read("../artifacts/dallyletter-mobile/app/(student)/work.tsx"),
   read("../artifacts/dallyletter-mobile/app/(teacher)/work.tsx"),
+  read("../lib/db/scripts/test-profile-hub-integration.mjs"),
 ]);
 
 assert.ok(api.includes("learnerName:usersTable.name") && api.includes("learnerRole:usersTable.role") && api.includes("learnerAvatarUrl:usersTable.avatarUrl"), "teacher submission list must return learner identity, role and avatar");
@@ -53,6 +54,7 @@ assert.ok(mobileTeacher.includes('proposal?.method==="deterministic-poll"'), "An
 assert.ok(mobileTeacher.includes("UserProfileLink userId={sub.learnerId}") && mobileTeacher.includes("sub.learnerRole"), "Android awaiting-marking submissions must link learner identity and display role");
 assert.ok(mobileTeacher.includes("const learnerAttempts=exerciseSub?submissions.filter") && mobileTeacher.includes("navigateLearnerAttempt(-1)") && mobileTeacher.includes("navigateLearnerAttempt(1)") && mobileTeacher.includes("selectedAttemptIndex+1"), "Android marking view must navigate between attempts belonging to the same learner");
 assert.ok(!api.includes("const missingReview=marks.find") && api.includes("feedbackNotRequired!==true"), "API must not require a review acknowledgement, while still enforcing correction feedback or an explicit no-feedback decision");
+assert.ok(integration.includes("teacherReviewed: false") && !integration.includes("const unreviewedAttempt"), "end-to-end marking regression must prove results can be returned without review acknowledgements");
 assert.ok(!marking.includes("const missingReview=") && marking.includes("Review acknowledgements are optional"), "web marking UI must track review progress without blocking result return");
 
 console.log("Exercise marking, drawing, identity, layout and Android parity static regression checks passed.");
