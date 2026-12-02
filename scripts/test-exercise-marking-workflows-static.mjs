@@ -25,6 +25,7 @@ assert.ok(student.includes("touch-pan-x touch-pan-y"), "zoomed learner canvas mu
 assert.ok(mobile.includes("const steps = Math.max(1,Math.min(48"), "Android drawing must interpolate touch samples");
 assert.ok(mobile.includes("panStart.current") && mobile.includes("gestureState.dx"), "Android zoomed canvas must support hand panning");
 assert.ok(mobile.includes("actionZoomLimit") && mobile.includes("magnifierOpen"), "Android magnifier must be action-aware and compact");
+assert.ok(student.includes("h-11 w-11") && builder.includes("h-11 w-11") && mobile.includes("width:42,height:42"), "magnifier must expand from a tiny trigger to a bottle-cap-sized round control");
 assert.ok(!api.includes('markingData?.teacherReviewed!==true'), "returning a result must not require the optional review acknowledgement checkbox");
 
 console.log("Exercise marking, drawing, identity, layout and Android parity static regression checks passed.");
