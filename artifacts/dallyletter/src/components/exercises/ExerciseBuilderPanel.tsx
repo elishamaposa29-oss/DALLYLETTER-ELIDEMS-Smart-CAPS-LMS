@@ -35,8 +35,11 @@ function TeacherDrawboxSetup({value,onChange,permissions,onPermissionsChange}:{v
   if(!drawing||!last)return;
   const rect=e.currentTarget.getBoundingClientRect();
   const native=e.nativeEvent as PointerEvent;
-  const samples=typeof native.getCoalescedEvents==="function"?native.getCoalescedEvents():[native];
-  const positions=samples.map(sample=>({x:(sample.clientX-rect.left)*1200/Math.max(1,rect.width),y:(sample.clientY-rect.top)*700/Math.max(1,rect.height)}));
+  const coalesced=typeof native.getCoalescedEvents==="function"?native.getCoalescedEvents():[];
+  // Some Android/WebView implementations expose getCoalescedEvents but return an empty array.
+  // Always retain the actual pointermove event so a stroke never becomes intermittent.
+  const samples=coalesced.length?coalesced:[native];
+  const positions=samples.map(sample=>({x:(sample.clientX-rect.left)*1200/Math.max(1,rect.width),y:(sample.clientY-rect.top)*700/Math.max(1,rect.height)})).filter(point=>Number.isFinite(point.x)&&Number.isFinite(point.y));
   if(!positions.length)return;
   if(tool==="pointer"){
    const p=positions[positions.length-1];const id=pointerId.current;const origin=pointerOrigin.current??p;
