@@ -22,7 +22,9 @@ export default function AdminHome() {
   const s = StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
-      backgroundColor: colors.primary,
+      backgroundColor: "#0B1E3A",
+      borderBottomWidth: 1,
+      borderBottomColor: "rgba(231,198,108,0.32)",
       paddingTop: top + 16,
       paddingBottom: 20,
       paddingHorizontal: 16,
@@ -38,7 +40,7 @@ export default function AdminHome() {
       alignSelf: "flex-start",
       marginBottom: 10,
     },
-    ownerBadgeText: { fontSize: 11, fontFamily: "Inter_700Bold", color: colors.primary },
+    ownerBadgeText: { fontSize: 11, fontFamily: "Inter_700Bold", color: colors.primaryForeground },
     greeting: { fontSize: 13, color: "rgba(255,255,255,0.7)", fontFamily: "Inter_400Regular" },
     name: { fontSize: 22, color: "#ffffff", fontFamily: "Inter_700Bold", marginTop: 2 },
     scroll: { flex: 1 },
