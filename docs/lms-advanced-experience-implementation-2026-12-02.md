@@ -69,3 +69,6 @@ The initial styling and first feature-specific surfaces are implemented; this le
 
 ## Honest coverage status
 The shared visual foundations now cover a broad set of the 130 requested component families, but a shared style rule is not proof that every feature-specific component has been individually integrated or regression-tested. Remaining work includes feature-by-feature native adoption and verification for complex canvases, rich-text editors, file/media workflows, chat/voice, live classes, reports, payments, manager/owner tools and all role-specific screens. Track each surface against the inventory and mark it complete only after functional and accessibility checks pass.
+
+- Continued native feature adoption across teacher lessons, teacher classes, learner live classes and owner/admin payments using the reusable animated surface component. Learner and teacher assignment/exercise lists now use the same surface treatment; existing handlers, role checks, API requests, and list data remain unchanged.
+- The Android marking screen continues to use the existing MobileDrawAnswer interaction and marking APIs. This styling pass does not claim complete parity for all drawing-toolbar manipulation, zoom/pan, or end-to-end retry scenarios; those remain explicit verification items.
