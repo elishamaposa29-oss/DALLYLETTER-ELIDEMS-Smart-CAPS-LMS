@@ -18,6 +18,7 @@ assert.ok(api.includes("const aiReady=Boolean(aiQuestions.length&&aiConfig?.enab
 assert.ok(api.includes("canManageAcademicContent(user)?allOptionRows:allOptionRows.map(({isCorrect:_isCorrect,...option})=>option)"), "correct poll answer keys must be visible to teachers but hidden from learners");
 assert.ok(marking.includes("optionsFor(q.id).find(o=>o.value===a.selectedValue)?.isCorrect") && marking.includes("setMarks((m)=>({...m,[a.id]:q?.marksAllocated??\"0\"}))"), "teacher poll auto-mark classification must use the correct key and allow manual mark override");
 assert.ok(marking.includes("s.learnerAvatarUrl") && marking.includes("s.learnerName") && marking.includes("Attempt {s.attemptNumber}"), "awaiting-marking cards must show clickable learner identity and attempt");
+assert.ok(marking.includes('proposal?.method==="deterministic-poll"'), "deterministic poll scores must prefill teacher marks while remaining editable");
 assert.ok(marking.includes("teacherDrawing={q?.config?.teacherDrawing}"), "marking view must combine teacher question artwork with learner work");
 assert.ok(marking.includes("for (const s of teacherStrokes)"), "teacher drawing layer must render after learner erasing so it remains visible");
 assert.ok(builder.includes("fullscreenQuestion===q.id") && builder.includes("Exit fullscreen"), "each question card must have independent fullscreen state");
@@ -36,6 +37,7 @@ assert.ok(builder.includes("teacherDrawing:q.type===\"drawbox\"?q.drawData:undef
 assert.ok(student.includes("isLocked || (question.config?.drawPermissions as"), "web learners must see teacher drawing after submission while preserving pre-submit preview permissions");
 assert.ok(mobileStudent.includes("!exerciseLocked && !q.config?.drawPermissions?.preview") && mobileStudent.includes("teacherDrawing:question?.config?.teacherDrawing"), "Android learners must see teacher drawing after submission and in returned results");
 assert.ok(mobileTeacher.includes("teacherDrawing:q?.config?.teacherDrawing") && !mobileTeacher.includes("if(unreviewed){"), "Android marking must show teacher drawing and must not require the optional review acknowledgement");
+assert.ok(mobileTeacher.includes('proposal?.method==="deterministic-poll"'), "Android marking must prefill deterministic poll scores while preserving manual override");
 assert.ok(mobileTeacher.includes("UserProfileLink userId={sub.learnerId}") && mobileTeacher.includes("sub.learnerRole"), "Android awaiting-marking submissions must link learner identity and display role");
 assert.ok(!api.includes('markingData?.teacherReviewed!==true'), "returning a result must not require the optional review acknowledgement checkbox");
 assert.ok(!marking.includes("Every question must be reviewed before returning the result.") && marking.includes("Review acknowledgements are optional"), "teacher marking UI must clearly state review acknowledgements are optional");
