@@ -57,3 +57,15 @@ This is an advanced UX/IX improvement of the existing learning product, not a re
 
 ## Current limitations / honesty
 The initial styling and first feature-specific surfaces are implemented; this ledger does not claim the entire LMS redesign scope is complete. Each remaining system must be inspected and improved incrementally, with its existing behavior preserved and verified before marking that system complete. A successful web build or Android typecheck alone does not prove full end-to-end or device parity.
+
+
+## Product-wide visual component pass — 2026-12-02 continuation
+- Extended the authenticated web shell styling to semantic menus, listboxes, context menus, tabs, tooltips, date/time and text inputs, rich-text surfaces, file upload controls, drag/drop zones, chart surfaces, expandable details, media players, alerts, progress indicators and empty/live states.
+- Kept these selectors scoped to `.dl-shell` to avoid unintentionally changing the pre-authentication public landing and sign-in experiences.
+- Added a dedicated Marking Centre treatment for teacher controls and feedback states. Learner answer/drawing paper remains white for accurate annotation and contrast.
+- Expanded native `ExperienceSurface` with standard, highlight and quiet variants, layered gradients, a restrained gold/silver highlight and OS reduced-motion handling.
+- Applied the shared native surfaces to learner quick-access actions and learner, teacher and owner dashboard statistics. Changed the owner pending-payment surface from a bright cream panel to a dark navy/gold surface.
+- Preserved all existing routes, API calls, role checks, dashboard data and action handlers in these UI-only changes.
+
+## Honest coverage status
+The shared visual foundations now cover a broad set of the 130 requested component families, but a shared style rule is not proof that every feature-specific component has been individually integrated or regression-tested. Remaining work includes feature-by-feature native adoption and verification for complex canvases, rich-text editors, file/media workflows, chat/voice, live classes, reports, payments, manager/owner tools and all role-specific screens. Track each surface against the inventory and mark it complete only after functional and accessibility checks pass.
