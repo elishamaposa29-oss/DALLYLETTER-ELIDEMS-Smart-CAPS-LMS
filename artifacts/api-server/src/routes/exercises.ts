@@ -311,10 +311,10 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
   const answers=await db.select().from(exerciseAnswersTable).where(eq(exerciseAnswersTable.submissionId,submissionId));
   if(answers.length!==questions.length){res.status(409).json({error:"Submission answers are incomplete. Reload the submission before running automatic marking."});return;}
   const answerByQuestion=new Map(answers.map(answer=>[answer.questionId,answer]));
-  const optionsByQuestion=new Map<number,Array<{value:string;isCorrect:boolean}>>();
+  const optionsByQuestion=new Map<number,Array<{id:number;label:string;value:string;isCorrect:boolean}>>();
   for(const question of questions){
     const options=question.type==="poll"?await db.select().from(exerciseOptionsTable).where(eq(exerciseOptionsTable.questionId,question.id)):[];
-    optionsByQuestion.set(question.id,options.map(option=>({value:option.value,isCorrect:Boolean(option.isCorrect)})));
+    optionsByQuestion.set(question.id,options.map(option=>({id:option.id,label:option.label,value:option.value,isCorrect:Boolean(option.isCorrect)})));
   }
 
   // Polls are objective: compare the submitted option with the teacher's stored key.
@@ -322,7 +322,7 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
   const pollProposals=questions.filter(question=>question.type==="poll").map(question=>{
     const answer=answerByQuestion.get(question.id)!;
     const selected=typeof answer.selectedValue==="string"?answer.selectedValue:null;
-    const normalizedSelected=selected?.trim();const correct=normalizedSelected!==undefined&&normalizedSelected!==null&&(optionsByQuestion.get(question.id)??[]).some(option=>Boolean(option.isCorrect)&&(String(option.value).trim()===normalizedSelected||String((option as {id?:unknown}).id??"").trim()===normalizedSelected||String((option as {label?:unknown}).label??"").trim()===normalizedSelected));
+    const normalizedSelected=selected?.trim();const correct=normalizedSelected!==undefined&&normalizedSelected!==null&&(optionsByQuestion.get(question.id)??[]).some(option=>Boolean(option.isCorrect)&&(String(option.value).trim()===normalizedSelected||String(option.id).trim()===normalizedSelected||String(option.label).trim()===normalizedSelected));
     return {
       answerId:answer.id,
       method:"deterministic-poll",
