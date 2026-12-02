@@ -74,3 +74,45 @@ body {
   :root { --dl-motion-slow: 280ms; }
   body { overscroll-behavior-y: contain; }
 }
+
+/* App-wide advanced experience layer: compact, dark, tactile and legible. */
+html, body, #root { min-height: 100%; background: #071426; }
+body { background-image: radial-gradient(ellipse at 12% 0%, rgba(42, 91, 137, .17), transparent 38%), radial-gradient(ellipse at 88% 8%, rgba(231, 198, 108, .09), transparent 32%); background-attachment: fixed; }
+.bg-white, .bg-background\/95 { background-color: #10233d !important; }
+.text-black { color: #e8eef7 !important; }
+.border-gray-100, .border-gray-200, .border-slate-100, .border-slate-200 { border-color: rgba(174, 194, 218, .16) !important; }
+.shadow-sm, .shadow, .shadow-md { box-shadow: 0 8px 26px rgba(0, 7, 18, .2), inset 0 1px 0 rgba(255,255,255,.025) !important; }
+.p-6 { padding: 1rem !important; }
+.gap-6 { gap: 1rem !important; }
+.space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem !important; }
+.dl-panel, .dl-surface {
+  position: relative; isolation: isolate; overflow: hidden;
+  border: 1px solid rgba(201, 212, 226, .16);
+  border-radius: 1rem;
+  background: linear-gradient(145deg, rgba(20, 45, 76, .96), rgba(10, 27, 49, .98));
+  box-shadow: 0 12px 32px rgba(0, 7, 18, .24), inset 0 1px 0 rgba(255,255,255,.035);
+}
+.dl-panel::before, .dl-surface::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(231,198,108,.62), rgba(201,212,226,.18), transparent);
+}
+.dl-glass {
+  border: 1px solid rgba(201,212,226,.18);
+  background: rgba(10, 27, 49, .76);
+  box-shadow: 0 12px 32px rgba(0, 7, 18, .24);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+}
+.dl-action-glow { box-shadow: 0 0 0 1px rgba(231,198,108,.28), 0 0 24px rgba(231,198,108,.13); }
+.dl-section-heading { color: #f1e5c2; letter-spacing: .025em; }
+.dl-compact { gap: .625rem !important; }
+.dl-motion-enter { animation: dl-soft-arrive 320ms cubic-bezier(.2,.75,.25,1) both; }
+@keyframes dl-gold-scan { 0% { transform: translateX(-120%); opacity: 0; } 25% { opacity: .45; } 100% { transform: translateX(220%); opacity: 0; } }
+.dl-animated-edge { position: relative; overflow: hidden; }
+.dl-animated-edge::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(231,198,108,.13), transparent);
+  animation: dl-gold-scan 5.5s ease-in-out infinite; pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-animated-edge::after { animation: none !important; }
+}
