@@ -331,15 +331,17 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
       return {answer,question,awarded,confidence,needsReview:Boolean(proposal.needsReview)||confidence<0.75,correctionNotes:typeof proposal.correctionNotes==="string"?proposal.correctionNotes:""};
     });
     if(seenProposalIds.size!==answers.length){res.status(502).json({error:"AI proposals did not cover every submitted answer exactly once. No proposals were saved."});return;}
-    let needsReview=false;
-    for(const proposal of validated){
-      needsReview ||= proposal.needsReview;
-      const current=proposal.answer.markingData&&typeof proposal.answer.markingData==="object"?proposal.answer.markingData as Record<string,unknown>:{};
-      await db.update(exerciseAnswersTable).set({markingData:{...current,aiProposal:{awardedMarks:proposal.awarded,confidence:proposal.confidence,needsReview:proposal.needsReview,correctionNotes:proposal.correctionNotes,generatedAt:new Date().toISOString()} }}).where(eq(exerciseAnswersTable.id,proposal.answer.id));
-    }
+    const needsReview=validated.some(proposal=>proposal.needsReview);
     const status=needsReview?"ai_partial":"ai_marked_pending_return";
-    await db.update(exerciseSubmissionsTable).set({status}).where(eq(exerciseSubmissionsTable.id,submissionId));
-    await writeAudit(user.id,"exercise_ai_marking",exercise.id,{submissionId,status,provider:ai.name,overallNotes:result.overallNotes??null});
+    const generatedAt=new Date().toISOString();
+    await db.transaction(async tx=>{
+      for(const proposal of validated){
+        const current=proposal.answer.markingData&&typeof proposal.answer.markingData==="object"?proposal.answer.markingData as Record<string,unknown>:{};
+        await tx.update(exerciseAnswersTable).set({markingData:{...current,aiProposal:{awardedMarks:proposal.awarded,confidence:proposal.confidence,needsReview:proposal.needsReview,correctionNotes:proposal.correctionNotes,generatedAt}}}).where(eq(exerciseAnswersTable.id,proposal.answer.id));
+      }
+      await tx.update(exerciseSubmissionsTable).set({status}).where(eq(exerciseSubmissionsTable.id,submissionId));
+      await tx.insert(auditLogsTable).values({action:"exercise_ai_marking",category:"exercise",performedBy:user.id,targetType:"exercise",targetId:exercise.id,details:JSON.stringify({submissionId,status,provider:ai.name,overallNotes:result.overallNotes??null})});
+    });
     res.json({submissionId,status,needsReview,overallNotes:result.overallNotes??null,proposals});
   }catch(err){res.status(502).json({error:err instanceof Error?err.message:"AI marking failed",provider:ai.name});}
 });
