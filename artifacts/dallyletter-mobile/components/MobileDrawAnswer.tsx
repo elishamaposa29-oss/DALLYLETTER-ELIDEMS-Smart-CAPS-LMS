@@ -45,6 +45,10 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
   const viewHeight = 220 / magnify;
   const viewX = (320 - viewWidth) / 2 + panOffset.x;
   const viewY = (220 - viewHeight) / 2 + panOffset.y;
+  const panOffsetRef = useRef(panOffset);
+  panOffsetRef.current = panOffset;
+  const viewDimensionsRef = useRef({ width: viewWidth, height: viewHeight });
+  viewDimensionsRef.current = { width: viewWidth, height: viewHeight };
   const point = (event: any) => ({
     x: Math.max(viewX, Math.min(viewX + viewWidth, viewX + event.nativeEvent.locationX * viewWidth / Math.max(1, canvasWidth))),
     y: Math.max(viewY, Math.min(viewY + viewHeight, viewY + event.nativeEvent.locationY * viewHeight / 220)),
@@ -58,7 +62,7 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
     onStartShouldSetPanResponder: () => !disabled && (tool !== "select" || magnify > 1),
     onMoveShouldSetPanResponder: () => !disabled && (tool !== "select" || magnify > 1),
     onPanResponderGrant: event => {
-      if (tool === "select" && magnify > 1) { panStart.current = panOffset; return; }
+      if (tool === "select" && magnify > 1) { panStart.current = panOffsetRef.current; return; }
       const { x, y } = point(event);
       if (tool === "select") return;
       if (tool === "text") {
@@ -90,7 +94,7 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
     },
     onPanResponderMove: (event, gestureState) => {
       if (tool === "select") {
-        if (magnify > 1 && panStart.current) setPanOffset({ x: panStart.current.x - gestureState.dx * viewWidth / Math.max(1, canvasWidth), y: panStart.current.y - gestureState.dy * viewHeight / 220 });
+        if (magnify > 1 && panStart.current) setPanOffset({ x: panStart.current.x - gestureState.dx * viewDimensionsRef.current.width / Math.max(1, canvasWidth), y: panStart.current.y - gestureState.dy * viewDimensionsRef.current.height / 220 });
         return;
       }
       const { x, y } = point(event);
@@ -139,7 +143,7 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
       setLiveSegments([]);
     },
     onPanResponderTerminate: () => { pending.current = []; pointerStart.current = null; panStart.current = null; setLiveSegments([]); },
-  }), [disabled, canvasWidth, penColor, penWidth, penOpacity, tool, labelText, magnify, eraseTarget, panOffset, viewWidth, viewHeight]);
+  }), [disabled, canvasWidth, penColor, penWidth, penOpacity, tool, labelText, magnify, eraseTarget]);
 
   const backgroundAllSegments=backgroundDrawing?.strokes??[];
   const backgroundSegments=backgroundAllSegments.filter(segment=>segment.tool!=="paint");
