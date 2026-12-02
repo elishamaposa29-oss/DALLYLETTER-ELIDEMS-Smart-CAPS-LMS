@@ -39,7 +39,7 @@ function TeacherDrawboxSetup({value,onChange,permissions,onPermissionsChange}:{v
   if(!positions.length)return;
   if(tool==="pointer"){
    const p=positions[positions.length-1];const id=pointerId.current;const origin=pointerOrigin.current??p;
-   if(id){const dx=p.x-origin.x,dy=p.y-origin.y;onChange({...value,pointers:pointers().map(item=>item.id===id?{...item,x:origin.x,y:origin.y,length:Math.max(12,Math.hypot(dx,dy)),angle:Math.atan2(dy,dx)}:item});}
+   if(id){const dx=p.x-origin.x,dy=p.y-origin.y;onChange({...value,pointers:pointers().map(item=>item.id===id?{...item,x:origin.x,y:origin.y,length:Math.max(12,Math.hypot(dx,dy)),angle:Math.atan2(dy,dx)}:item)});}
    setLast(p);return;
   }
   let previous=last;let nextStrokes=strokes();let nextPaints=paints();let nextLabels=(value?.labels??[]) as any[];let nextPointers=pointers();
