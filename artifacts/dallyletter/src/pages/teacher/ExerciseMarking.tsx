@@ -175,7 +175,7 @@ function MediaMarkOverlay({ data, onChange }: { data: Record<string, unknown> | 
     if(tool!=="pen")return;
     const strokes=(data?.mediaStrokes??[]) as Array<Record<string,unknown>>;onChange({...data,mediaStrokes:[...strokes,{px:last.current.x,py:last.current.y,x:p.x,y:p.y,color,width,opacity:.98}]});last.current=p;
   };
-  const openFullscreen=async(e:React.MouseEvent<HTMLButtonElement>)=>{const surface=e.currentTarget.closest("[data-marking-surface]") as HTMLElement|null;if(!surface)return;try{if(document.fullscreenElement)await document.exitFullscreen();else{await surface.requestFullscreen();surface.scrollTo({top:0,left:0,behavior:"instant"});}}catch{window.alert("Full-screen mode is not available in this browser.");}};
+  const openFullscreen=async(e:React.MouseEvent<HTMLButtonElement>)=>{const surface=e.currentTarget.closest("[data-marking-surface]") as HTMLElement|null;if(!surface)return;try{if(document.fullscreenElement)await document.exitFullscreen();else{await surface.requestFullscreen();surface.scrollTo({top:0,left:0,behavior:"auto"});}}catch{window.alert("Full-screen mode is not available in this browser.");}};
   const startToolbarDrag=(event:React.PointerEvent<HTMLDivElement>)=>{if((event.target as HTMLElement).closest("button,input,select"))return;toolbarDrag.current={x:event.clientX,y:event.clientY,left:toolbarPosition.x,top:toolbarPosition.y};event.currentTarget.setPointerCapture(event.pointerId);};
   const moveToolbar=(event:React.PointerEvent<HTMLDivElement>)=>{const start=toolbarDrag.current;if(!start)return;const element=event.currentTarget.parentElement;const rect=element?.getBoundingClientRect();const width=rect?.width??window.innerWidth;const height=rect?.height??window.innerHeight;setToolbarPosition({x:Math.max(4,Math.min(width-180,start.left+event.clientX-start.x)),y:Math.max(4,Math.min(height-64,start.top+event.clientY-start.y))});};
   const stopToolbarDrag=()=>{toolbarDrag.current=null;};
@@ -403,8 +403,8 @@ export default function ExerciseMarking() {
       if (!r.ok) throw new Error(d.error || "Could not load submission.");
       const loadedAnswers = (d.answers ?? []) as Answer[];
       setAnswers(loadedAnswers);
-      setMarks(Object.fromEntries(loadedAnswers.map((a) => [a.id, a.awardedMarks])));
-      setNotes(Object.fromEntries(loadedAnswers.map((a) => [a.id, a.correctionNotes ?? ""])));
+      setMarks(Object.fromEntries(loadedAnswers.map((a) => [a.id, String((a.markingData as any)?.aiProposal?.awardedMarks ?? a.awardedMarks)])));
+      setNotes(Object.fromEntries(loadedAnswers.map((a) => [a.id, String((a.markingData as any)?.aiProposal?.correctionNotes ?? a.correctionNotes ?? "")])));
       setMarkingData(Object.fromEntries(loadedAnswers.map((a) => [a.id, a.markingData ?? { ticks: [] }])))
       setOverallComment(d.submission?.overallComment ?? "");
     } catch (error) {
@@ -446,8 +446,12 @@ export default function ExerciseMarking() {
 
   const save = async () => {
     if (!canEdit || !id || selected === null || selectedSubmission?.status==="marked") return;
-    const invalidMark=answers.some(answer=>{const max=Number(selectedQuestion(answer)?.marksAllocated??0);const value=Number(marks[answer.id]??0);return !Number.isFinite(value)||value<0||value>max;});
-    if(invalidMark){setMessage("Enter a valid decimal mark from zero up to each question's allocation.");return;}
+    const invalidAnswer=answers.find(answer=>markingData[answer.id]?.teacherReviewed!==true);
+    if(invalidAnswer){setMessage("Question "+((selectedQuestion(invalidAnswer)?.position??answers.indexOf(invalidAnswer))+1)+": mark this answer as reviewed before returning the result.");return;}
+    const invalidMark=answers.find(answer=>{const max=Number(selectedQuestion(answer)?.marksAllocated??0);const value=Number(marks[answer.id]??0);return !Number.isFinite(value)||value<0||value>max||Math.abs(value*100-Math.round(value*100))>0.000001;});
+    if(invalidMark){setMessage("Question "+((selectedQuestion(invalidMark)?.position??answers.indexOf(invalidMark))+1)+": enter a valid mark from 0 to "+selectedQuestion(invalidMark)?.marksAllocated+" (maximum two decimal places).");return;}
+    const missingFeedback=answers.find(answer=>!(notes[answer.id]??"").trim()&&markingData[answer.id]?.feedbackNotRequired!==true);
+    if(missingFeedback){setMessage("Question "+((selectedQuestion(missingFeedback)?.position??answers.indexOf(missingFeedback))+1)+": add correction feedback or explicitly mark feedback as not required.");return;}
     setMessage("");
     const r = await fetch(getApiUrl(`/api/exercises/${id}/submissions/${selected}/mark`), {
       method: "POST",
@@ -472,9 +476,14 @@ export default function ExerciseMarking() {
   };
 
   const selectedQuestion = (answer: Answer) => questions.find((q) => q.id === answer.questionId);
+  const updateAnnotations=(answerId:number,data:Record<string,unknown>)=>{setMarkingData(current=>({...current,[answerId]:data}));if(Array.isArray(data.ticks)){const tickTotal=(data.ticks as Array<Record<string,unknown>>).reduce((sum,tick)=>sum+Math.max(0,Number(tick.mark??1)||0),0);setMarks(current=>({...current,[answerId]:tickTotal.toFixed(2)}));}};
+  const isAnswered=(answer:Answer)=>Boolean(answer.textAnswer?.trim()||answer.selectedValue||answer.drawData||answer.mediaReference);
+  const reviewedCount=answers.filter(answer=>markingData[answer.id]?.teacherReviewed===true).length;
+  const unansweredCount=answers.filter(answer=>!isAnswered(answer)).length;
+  const unreviewedCount=answers.length-reviewedCount;
   const optionsFor = (questionId:number) => pollOptions.filter(option => option.questionId === questionId);
   const mediaTypeFor = (url:string): "audio"|"video"|"image"|"document" => { const type=new URL(url,window.location.origin).searchParams.get("type") ?? ""; if(type.startsWith("image/"))return "image"; if(type.startsWith("video/"))return "video"; if(type.startsWith("audio/"))return "audio"; return "document"; };
-  const liveEarned = answers.reduce((sum,a)=>sum+Math.max(0,Math.min(Number(selectedQuestion(a)?.marksAllocated??0),Number(marks[a.id]??0)||0)),0);
+  const liveEarned = answers.reduce((sum,a)=>sum+(Number(marks[a.id]??0)||0),0);
   const liveTotal = Number(exercise?.totalMarks??0);
   const livePercentage = liveTotal>0 ? (liveEarned/liveTotal)*100 : 0;
 
@@ -535,14 +544,17 @@ export default function ExerciseMarking() {
               </div>
             </CardHeader>
             <CardContent className="space-y-4"><div className="sticky top-2 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 p-3 shadow-sm backdrop-blur"><div><p className="text-xs uppercase tracking-wide text-muted-foreground">Current marking</p><p className="text-lg font-bold">{liveEarned.toFixed(2)} / {liveTotal.toFixed(2)} marks</p></div><Badge variant="secondary">{livePercentage.toFixed(2)}%</Badge></div>
-              <div className="rounded-lg border bg-muted/40 p-3 text-sm"><strong>Answer coverage:</strong> {answers.length} / {questions.length} questions answered. Unanswered questions receive 0 marks unless the teacher enters a different valid mark. {answers.length < questions.length ? "This was an incomplete submission." : "All questions have an answer."}</div>
+              <div className="rounded-lg border bg-muted/40 p-3 text-sm"><strong>Answer coverage:</strong> {answers.filter(isAnswered).length} / {questions.length} answered · {unansweredCount} unanswered · {unreviewedCount} awaiting review · {reviewedCount} reviewed. Every question must be reviewed before returning the result.</div>
               {answers.map((a, i) => {
                 const q = selectedQuestion(a);
+                const answered=isAnswered(a);
+                const reviewed=markingData[a.id]?.teacherReviewed===true;
+                const aiProposal=(markingData[a.id]?.aiProposal??null) as Record<string,unknown>|null;
                 return (
-                  <div key={a.id} className="relative space-y-3 rounded-xl border p-4">{selectedSubmission.status === "marked" ? <Badge className="absolute right-3 top-3 gap-1 bg-emerald-600 text-white"><CheckCircle2 className="h-3.5 w-3.5" />Mark submitted</Badge> : (canEdit?<FloatingMark value={marks[a.id] ?? "0"} max={q?.marksAllocated} onChange={value=>setMarks(m=>({...m,[a.id]:value}))}/>:null)}
+                  <div key={a.id} className="relative space-y-3 rounded-xl border p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg">{selectedSubmission.status === "marked" ? <Badge className="absolute right-3 top-3 gap-1 bg-emerald-600 text-white"><CheckCircle2 className="h-3.5 w-3.5" />Mark submitted</Badge> : (canEdit?<FloatingMark value={marks[a.id] ?? "0"} max={q?.marksAllocated} onChange={value=>setMarks(m=>({...m,[a.id]:value}))}/>:null)}
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <div className="font-medium">Question {q?.position != null ? q.position + 1 : i + 1}</div>
+                        <div className="font-medium">Question {q?.position != null ? q.position + 1 : i + 1}</div><div className="mt-1 flex flex-wrap gap-1.5"><Badge variant={answered?"secondary":"destructive"}>{answered?"Answered":"Unanswered"}</Badge><Badge variant={reviewed?"default":"outline"}>{reviewed?"Reviewed":"Unmarked / needs review"}</Badge>{aiProposal&&<Badge className="bg-violet-500/10 text-violet-700">AI suggestion · {Math.round(Number(aiProposal.confidence??0)*100)}% confidence</Badge>}</div>
                         {q?.prompt && <div className="prose prose-sm dark:prose-invert mt-1 max-w-none break-words" dangerouslySetInnerHTML={{ __html: sanitizeRichText(q.prompt) }} />}
                       </div>
                       <Badge variant="secondary">{q?.marksAllocated ?? "—"} marks</Badge>
@@ -550,7 +562,7 @@ export default function ExerciseMarking() {
 
                     <div className="rounded-lg bg-muted p-3 text-sm">
                       <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Learner answer · teacher annotations are saved with the returned result</div>
-                      {a.drawData ? <div data-marking-surface className="relative overflow-hidden rounded-lg border bg-white"><DrawAnswer data={a.drawData} />{canEdit&&selectedSubmission.status!=="marked"?<><MediaMarkOverlay data={markingData[a.id]} onChange={d=>setMarkingData(m=>({...m,[a.id]:d}))}/><div className="pointer-events-none absolute inset-0"><FloatingTicks data={markingData[a.id]} onChange={d=>setMarkingData(m=>({...m,[a.id]:d}))}/></div></>:null}</div> : a.mediaReference ? <div data-marking-surface className="relative overflow-hidden rounded-lg border bg-background"><AuthenticatedMedia url={a.mediaReference} type={mediaTypeFor(a.mediaReference)} title={`Question ${i+1} learner media`} />{canEdit&&selectedSubmission.status!=="marked"?<><MediaMarkOverlay data={markingData[a.id]} onChange={d=>setMarkingData(m=>({...m,[a.id]:d}))}/><div className="pointer-events-none absolute inset-0"><FloatingTicks data={markingData[a.id]} onChange={d=>setMarkingData(m=>({...m,[a.id]:d}))}/></div></>:null}</div> : q?.type==="poll" && a.selectedValue ? <div className={`rounded-lg border p-3 font-semibold ${optionsFor(q.id).find(o=>o.value===a.selectedValue)?.isCorrect ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-300 bg-red-50 text-red-800"}`}>Selected: {optionsFor(q.id).find(o=>o.value===a.selectedValue)?.label ?? a.selectedValue} {optionsFor(q.id).find(o=>o.value===a.selectedValue)?.isCorrect ? "✓ Correct" : "✕ Wrong"}</div> : (a.textAnswer || "No answer")}
+                      {a.drawData ? <div data-marking-surface className="relative overflow-hidden rounded-lg border bg-white"><DrawAnswer data={a.drawData} />{canEdit&&selectedSubmission.status!=="marked"?<><MediaMarkOverlay data={markingData[a.id]} onChange={d=>updateAnnotations(a.id,d)}/><div className="pointer-events-none absolute inset-0"><FloatingTicks data={markingData[a.id]} onChange={d=>setMarkingData(m=>({...m,[a.id]:d}))}/></div></>:null}</div> : a.mediaReference ? <div data-marking-surface className="relative overflow-hidden rounded-lg border bg-background"><AuthenticatedMedia url={a.mediaReference} type={mediaTypeFor(a.mediaReference)} title={`Question ${i+1} learner media`} />{canEdit&&selectedSubmission.status!=="marked"?<><MediaMarkOverlay data={markingData[a.id]} onChange={d=>setMarkingData(m=>({...m,[a.id]:d}))}/><div className="pointer-events-none absolute inset-0"><FloatingTicks data={markingData[a.id]} onChange={d=>setMarkingData(m=>({...m,[a.id]:d}))}/></div></>:null}</div> : q?.type==="poll" && a.selectedValue ? <div className={`rounded-lg border p-3 font-semibold ${optionsFor(q.id).find(o=>o.value===a.selectedValue)?.isCorrect ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-300 bg-red-50 text-red-800"}`}>Selected: {optionsFor(q.id).find(o=>o.value===a.selectedValue)?.label ?? a.selectedValue} {optionsFor(q.id).find(o=>o.value===a.selectedValue)?.isCorrect ? "✓ Correct" : "✕ Wrong"}</div> : (a.textAnswer || "No answer")}
                     </div>
 
                     <div className="grid items-start gap-3 pt-1 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)]">
@@ -562,7 +574,7 @@ export default function ExerciseMarking() {
                           max={selectedQuestion(a)?.marksAllocated}
                           step="0.01"
                           value={marks[a.id] ?? "0"}
-                          onChange={(e) => { const raw=Number(e.target.value); setMarks((m) => ({ ...m, [a.id]: Number.isFinite(raw)?String(Math.max(0,raw)):"0" })); }}
+                          onChange={(e) => { const raw=Number(e.target.value); setMarks((m) => ({ ...m, [a.id]: e.target.value===""?"":Number.isFinite(raw)?String(Math.max(0,raw)):"" })); }}
                           className="w-28"
                           aria-label={`Awarded marks for question ${i + 1}`}
                         /></div>
@@ -576,6 +588,8 @@ export default function ExerciseMarking() {
                         placeholder="Correction / feedback"
                       />
                       <label className="flex items-start gap-2 text-xs text-muted-foreground"><input type="checkbox" disabled={!canEdit || selectedSubmission.status==="marked" || Boolean((notes[a.id]??"").trim())} checked={markingData[a.id]?.feedbackNotRequired===true} onChange={(e)=>setMarkingData((m)=>({...m,[a.id]:{...(m[a.id]??{}),feedbackNotRequired:e.target.checked}}))}/><span>Feedback is intentionally not required for this answer.</span></label>
+                      <label className="mt-2 flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm"><input type="checkbox" disabled={!canEdit || selectedSubmission.status==="marked"} checked={reviewed} onChange={event=>setMarkingData(current=>({...current,[a.id]:{...(current[a.id]??{}),teacherReviewed:event.target.checked}}))}/><span className="font-medium">I have reviewed this answer and its mark allocation.</span></label>
+                      {aiProposal&&<div className="rounded-lg border border-violet-200 bg-violet-50/70 p-2 text-xs text-violet-900">AI suggested {Number(aiProposal.awardedMarks??0).toFixed(2)} / {q?.marksAllocated??"—"}. This is a proposal only; your saved mark above is the teacher-approved result.</div>}
                     </div>
                   </div>
                 );
