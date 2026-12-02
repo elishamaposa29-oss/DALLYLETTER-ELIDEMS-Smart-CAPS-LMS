@@ -34,7 +34,7 @@ export default function StudentClasses() {
   const s = StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
-      backgroundColor: colors.primary,
+      backgroundColor: "#0B1E3A",
       paddingTop: top + 16,
       paddingBottom: 20,
       paddingHorizontal: 20,
