@@ -439,7 +439,7 @@ export default function ExerciseMarking() {
 
   const save = async () => {
     if (!canEdit || !id || selected === null || selectedSubmission?.status==="marked") return;
-    const invalidMark=answers.some(answer=>{const max=Number(selectedQuestion(answer)?.marksAllocated??0);const value=Number(marks[answer.id]??0);return !Number.isFinite(value)||value<0||value>max||false;});
+    const invalidMark=answers.some(answer=>{const max=Number(selectedQuestion(answer)?.marksAllocated??0);const value=Number(marks[answer.id]??0);return !Number.isFinite(value)||value<0||value>max;});
     if(invalidMark){setMessage("Enter a valid decimal mark from zero up to each question's allocation.");return;}
     setMessage("");
     const r = await fetch(getApiUrl(`/api/exercises/${id}/submissions/${selected}/mark`), {
