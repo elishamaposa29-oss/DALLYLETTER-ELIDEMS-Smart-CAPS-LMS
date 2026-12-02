@@ -1,4 +1,5 @@
 import { ACADEMIC_GRADE_OPTIONS } from "@workspace/api-client-react/academic-grades";
+import { ExperienceSurface } from "@/components/ExperienceSurface";
 import { Feather } from "@expo/vector-icons";
 import { getApiUrl, useCreateLesson, useUpdateLesson, useDeleteLesson, useListLessons } from "@workspace/api-client-react";
 import * as ImagePicker from "expo-image-picker";
@@ -241,7 +242,7 @@ export default function TeacherLessons() {
         renderItem={({ item: lesson }) => {
           const col = typeColor[lesson.type] ?? "#6b7280";
           return (
-            <View style={s.card}>
+            <ExperienceSurface style={s.card}>
               <View style={[s.iconWrap, { backgroundColor: col + "20" }]}>
                 <Feather name={typeIcon[lesson.type] ?? "file"} size={20} color={col} />
               </View>
@@ -264,7 +265,7 @@ export default function TeacherLessons() {
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Notify lesson followers" disabled={notifyingLessonId===lesson.id} onPress={async () => { setNotifyingLessonId(lesson.id); try { const response=await fetch(getApiUrl(`/api/lessons/${lesson.id}/notify-followers`),{method:"POST",headers:token?{Authorization:"Bearer "+token}:{}}); const payload=await response.json().catch(()=>({})); if(!response.ok) throw new Error(payload.error||"Notification request failed"); Alert.alert("Followers notified",payload.message||"Lesson notification was queued."); } catch(error) { Alert.alert("Could not notify followers",error instanceof Error?error.message:"Please retry."); } finally { setNotifyingLessonId(null); } }}><Feather name="bell" size={18} color={colors.primary}/></TouchableOpacity>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Delete lesson" onPress={() => Alert.alert("Delete lesson?", "This removes the lesson from your teaching list. This action cannot be undone.", [{text:"Cancel",style:"cancel"},{text:"Delete",style:"destructive",onPress:()=>deleteMutation.mutate({id:lesson.id})}])}><Feather name="trash-2" size={18} color="#dc2626"/></TouchableOpacity>
               </View>
-            </View>
+            </ExperienceSurface>
           );
         }}
       />
