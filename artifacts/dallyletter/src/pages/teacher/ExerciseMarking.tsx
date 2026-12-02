@@ -449,8 +449,6 @@ export default function ExerciseMarking() {
 
   const save = async () => {
     if (!canEdit || !id || selected === null || selectedSubmission?.status==="marked") return;
-    const invalidAnswer=answers.find(answer=>markingData[answer.id]?.teacherReviewed!==true);
-    if(invalidAnswer){setMessage("Question "+((selectedQuestion(invalidAnswer)?.position??answers.indexOf(invalidAnswer))+1)+": mark this answer as reviewed before returning the result.");return;}
     const missingMark=answers.find(answer=>marks[answer.id]===undefined||String(marks[answer.id]).trim()==="");
     if(missingMark){setMessage("Question "+((selectedQuestion(missingMark)?.position??answers.indexOf(missingMark))+1)+": enter the awarded marks.");return;}
     const invalidMark=answers.find(answer=>{const max=Number(selectedQuestion(answer)?.marksAllocated??0);const value=Number(marks[answer.id]);return !Number.isFinite(value)||value<0||value>max||Math.abs(value*100-Math.round(value*100))>0.000001;});
