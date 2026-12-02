@@ -434,7 +434,24 @@ export default function ExerciseMarking() {
       const loadedAnswers = (d.answers ?? []) as Answer[];
       const loadedMarkingData=Object.fromEntries(loadedAnswers.map(a=>[a.id,a.markingData??{ticks:[]}])) as Record<number,Record<string,any>>;
       setAnswers(loadedAnswers);
-      setMarks(Object.fromEntries(loadedAnswers.map(a=>{const question=questions.find(q=>q.id===a.questionId);const proposal=loadedMarkingData[a.id]?.aiProposal;const deterministicPoll=question?.type==="poll"&&d.submission?.status!=="marked"&&proposal?.method==="deterministic-poll";return [a.id,String(deterministicPoll?proposal.awardedMarks:a.awardedMarks??"0")]})));
+      setMarks(Object.fromEntries(loadedAnswers.map(a=>{
+        const question=questions.find(q=>q.id===a.questionId);
+        const proposal=loadedMarkingData[a.id]?.aiProposal;
+        if(question?.type==="poll"){
+          const selected=selectedOptionFor(question.id,a.selectedValue);
+          const correct=Boolean(selected?.isCorrect);
+          return [a.id,String(correct?question.marksAllocated:"0")];
+        }
+        const deterministicPoll=question?.type==="poll"&&d.submission?.status!=="marked"&&proposal?.method==="deterministic-poll";
+        return [a.id,String(deterministicPoll?proposal.awardedMarks:a.awardedMarks??"0")];
+      })));
+      setMarkingData(current=>Object.fromEntries(loadedAnswers.map(a=>{
+        const question=questions.find(q=>q.id===a.questionId);
+        if(question?.type!=="poll")return [a.id,loadedMarkingData[a.id]??{}];
+        const selected=selectedOptionFor(question.id,a.selectedValue);
+        const correct=Boolean(selected?.isCorrect);
+        return [a.id,{...(loadedMarkingData[a.id]??{}),feedbackNotRequired:true,objectivePoll:{isCorrect:correct,correctOption:optionsFor(question.id).find(option=>option.isCorrect)?.label??null}}];
+      })));
       setNotes(Object.fromEntries(loadedAnswers.map((a) => [a.id, String(a.correctionNotes ?? "")])));
       setMarkingData(loadedMarkingData)
       setOverallComment(d.submission?.overallComment ?? "");
@@ -513,7 +530,11 @@ export default function ExerciseMarking() {
   const unansweredCount=answers.filter(answer=>!isAnswered(answer)).length;
   const unreviewedCount=answers.length-reviewedCount;
   const optionsFor = (questionId:number) => pollOptions.filter(option => option.questionId === questionId);
-  const selectedOptionFor = (questionId:number, value:string|null) => { const selected=String(value??"").trim(); return optionsFor(questionId).find(option=>String(option.value).trim()===selected||String(option.id).trim()===selected||String(option.label).trim()===selected); };
+  const selectedOptionFor = (questionId:number, value:string|null) => {
+    const selected=String(value??"").normalize("NFKC").trim().toLocaleLowerCase();
+    if(!selected)return undefined;
+    return optionsFor(questionId).find(option=>[option.value,option.id,option.label].some(candidate=>String(candidate??"").normalize("NFKC").trim().toLocaleLowerCase()===selected));
+  };
   const mediaTypeFor = (url:string): "audio"|"video"|"image"|"document" => { const type=new URL(url,window.location.origin).searchParams.get("type") ?? ""; if(type.startsWith("image/"))return "image"; if(type.startsWith("video/"))return "video"; if(type.startsWith("audio/"))return "audio"; return "document"; };
   const liveEarned = answers.reduce((sum,a)=>sum+(Number(marks[a.id]??0)||0),0);
   const liveTotal = Number(exercise?.totalMarks??0);
