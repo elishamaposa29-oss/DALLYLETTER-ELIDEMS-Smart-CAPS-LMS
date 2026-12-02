@@ -5,6 +5,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { ExperienceSurface } from "@/components/ExperienceSurface";
 
 export default function AdminHome() {
   const colors = useColors();
@@ -23,8 +24,8 @@ export default function AdminHome() {
     header: {
       backgroundColor: colors.primary,
       paddingTop: top + 16,
-      paddingBottom: 28,
-      paddingHorizontal: 20,
+      paddingBottom: 20,
+      paddingHorizontal: 16,
     },
     ownerBadge: {
       flexDirection: "row",
@@ -41,7 +42,7 @@ export default function AdminHome() {
     greeting: { fontSize: 13, color: "rgba(255,255,255,0.7)", fontFamily: "Inter_400Regular" },
     name: { fontSize: 22, color: "#ffffff", fontFamily: "Inter_700Bold", marginTop: 2 },
     scroll: { flex: 1 },
-    content: { padding: 16, paddingBottom: 100, width: "100%", maxWidth: 1180, alignSelf: "center" },
+    content: { padding: 14, paddingBottom: 100, width: "100%", maxWidth: 1180, alignSelf: "center" },
     sectionTitle: { fontSize: 16, fontFamily: "Inter_700Bold", color: colors.foreground, marginBottom: 12 },
     statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 24 },
     statCard: {
@@ -123,11 +124,11 @@ export default function AdminHome() {
 
         <Text style={s.sectionTitle}>Fee Overview</Text>
         <View style={s.payRow}>
-          <View style={[s.payCard, { backgroundColor: "#f0fdf4", borderColor: "#bbf7d0" }]}>
+          <View style={[s.payCard, { backgroundColor: "#102B2B", borderColor: "#276B58" }]}>
             <Text style={[s.payNum, { color: "#22c55e" }]}>{paymentSummary?.paidCount ?? "—"}</Text>
             <Text style={s.payLabel}>Paid</Text>
           </View>
-          <View style={[s.payCard, { backgroundColor: "#fef2f2", borderColor: "#fecaca" }]}>
+          <View style={[s.payCard, { backgroundColor: "#2B1A27", borderColor: "#75404F" }]}>
             <Text style={[s.payNum, { color: "#ef4444" }]}>{paymentSummary?.overdueCount ?? "—"}</Text>
             <Text style={s.payLabel}>Overdue</Text>
           </View>
@@ -138,7 +139,7 @@ export default function AdminHome() {
         </View>
 
         <Text style={s.sectionTitle}>Recent Activity</Text>
-        <View style={s.actCard}>
+        <ExperienceSurface style={s.actCard}>
           {activity && activity.length > 0 ? (
             activity.slice(0, 10).map((a: any) => (
               <View key={a.id} style={s.actRow}>
@@ -150,7 +151,7 @@ export default function AdminHome() {
           ) : (
             <Text style={s.emptyText}>No recent activity</Text>
           )}
-        </View>
+        </ExperienceSurface>
       </ScrollView>
     </View>
   );
