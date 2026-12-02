@@ -675,7 +675,7 @@ export default function StudentExercise() {
                 {question.type === "drawbox" && (
                   <DrawBox
                     value={answers[question.id]?.drawData}
-                    teacherDrawing={(isLocked || question.config?.drawPermissions?.preview ? question.config?.teacherDrawing : undefined) as DrawValue | undefined}
+                    teacherDrawing={(isLocked || (question.config?.drawPermissions as { preview?: boolean } | undefined)?.preview ? question.config?.teacherDrawing : undefined) as DrawValue | undefined}
                     permissions={(question.config?.drawPermissions as { preview?: boolean; allowClear?: boolean; allowModify?: boolean; allowRewrite?: boolean } | undefined)}
                     readOnly={isLocked}
                     onChange={(drawData) => updateAnswer(question.id, { drawData })}
