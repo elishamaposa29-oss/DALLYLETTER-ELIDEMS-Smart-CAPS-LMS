@@ -16,7 +16,7 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
   const valueRef = useRef<Drawing>(value ?? {});
   const onChangeRef = useRef(onChange);
   const emit = (drawing: Drawing) => {
-    const webOrigin = drawing.coordinateSpace === "web-1200x700" || [...(drawing.strokes??[]),...(drawing.paintStrokes??[]),...(drawing.mediaStrokes??[])].some(segment => Number(segment.x)>320 || Number(segment.y)>220 || Number(segment.px)>320 || Number(segment.py)>220);
+    const webOrigin = drawing.coordinateSpace === "web-1200x700" || [...(drawing.strokes??[]),...(drawing.paintStrokes??[]),...(drawing.mediaStrokes??[]),...(drawing.pointers??[]),...(drawing.labels??[]),...(drawing.ticks??[])].some(segment => Number(segment.x)>320 || Number(segment.y)>220 || Number(segment.px)>320 || Number(segment.py)>220);
     if (!webOrigin) { onChangeRef.current({ ...drawing, coordinateSpace: "mobile-320x220" }); return; }
     const segment = (item: Segment): Segment => ({...item,x:Number(item.x)*320/1200,y:Number(item.y)*220/700,px:Number(item.px??item.x)*320/1200,py:Number(item.py??item.y)*220/700,width:Number(item.width??3)*0.29});
     const pointer = (item: PointerMark): PointerMark => ({...item,x:Number(item.x)*320/1200,y:Number(item.y)*220/700,length:Number(item.length??45)*0.29,thickness:Number(item.thickness??3)*0.29});
@@ -153,7 +153,7 @@ export default function MobileDrawAnswer({ value, onChange, disabled = false, ba
     onPanResponderTerminate: () => { pending.current = []; pointerStart.current = null; panStart.current = null; setLiveSegments([]); },
   }), [disabled, canvasWidth, penColor, penWidth, penOpacity, tool, labelText, magnify, eraseTarget]);
 
-  const isWebDrawing=(drawing:any)=>drawing?.coordinateSpace==="web-1200x700"||[...(drawing?.strokes??[]),...(drawing?.paintStrokes??[]),...(drawing?.mediaStrokes??[])].some((segment:any)=>Number(segment.x)>320||Number(segment.y)>220||Number(segment.px)>320||Number(segment.py)>220);
+  const isWebDrawing=(drawing:any)=>drawing?.coordinateSpace==="web-1200x700"||[...(drawing?.strokes??[]),...(drawing?.paintStrokes??[]),...(drawing?.mediaStrokes??[]),...(drawing?.pointers??[]),...(drawing?.labels??[]),...(drawing?.ticks??[])].some((segment:any)=>Number(segment.x)>320||Number(segment.y)>220||Number(segment.px)>320||Number(segment.py)>220);
   const scaleSegment=(segment:Segment,enabled:boolean):Segment=>enabled?({...segment,x:Number(segment.x)*320/1200,y:Number(segment.y)*220/700,px:Number(segment.px??segment.x)*320/1200,py:Number(segment.py??segment.y)*220/700,width:Number(segment.width??3)*0.29}):segment;
   const scalePointer=(item:PointerMark,enabled:boolean):PointerMark=>enabled?({...item,x:Number(item.x)*320/1200,y:Number(item.y)*220/700,length:Number(item.length??45)*0.29,thickness:Number(item.thickness??3)*0.29}):item;
   const scaleLabel=(item:LabelMark,enabled:boolean):LabelMark=>enabled?({...item,x:Number(item.x)*320/1200,y:Number(item.y)*220/700,fontSize:Number(item.fontSize??16)*0.29}):item;
