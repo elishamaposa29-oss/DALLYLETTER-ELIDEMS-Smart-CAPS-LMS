@@ -18,6 +18,10 @@ assert.ok(api.includes("const aiReady=Boolean(aiQuestions.length&&aiConfig?.enab
 assert.ok(api.includes("canManageAcademicContent(user)?allOptionRows:allOptionRows.map(({isCorrect:_isCorrect,...option})=>option)"), "correct poll answer keys must be visible to teachers but hidden from learners");
 assert.ok(marking.includes("optionsFor(q.id).find(o=>o.value===a.selectedValue)?.isCorrect") && marking.includes("setMarks((m)=>({...m,[a.id]:q?.marksAllocated??\"0\"}))"), "teacher poll auto-mark classification must use the correct key and allow manual mark override");
 assert.ok(marking.includes("s.learnerAvatarUrl") && marking.includes("s.learnerName") && marking.includes("Attempt {s.attemptNumber}"), "awaiting-marking cards must show clickable learner identity and attempt");
+assert.ok(marking.includes("const learnerAttempts = useMemo") && marking.includes("navigateAttempt(-1)") && marking.includes("navigateAttempt(1)"), "selected learner marking view must support previous and next attempts for that same learner");
+assert.ok(marking.includes('DrawAnswer data={a.drawData} teacherDrawing={q?.config?.teacherDrawing}'), "active marking must display the teacher's original drawing alongside each learner drawing");
+assert.ok(marking.includes('className="inline-flex h-10 min-h-10 w-10 min-w-10') && builder.includes('className="inline-flex h-10 min-h-10 w-10 min-w-10') && student.includes('className="inline-flex h-10 min-h-10 w-10 min-w-10'), "web magnifier activation controls must be visible and touch-sized");
+assert.ok(mobile.includes('width:42,height:42,minWidth:42,minHeight:42') && mobile.includes('>⌕</Text>'), "Android magnifier activation must be visible and touch-sized");
 assert.ok(marking.includes('proposal?.method==="deterministic-poll"'), "deterministic poll scores must prefill teacher marks while remaining editable");
 assert.ok(marking.includes("teacherDrawing={q?.config?.teacherDrawing}"), "marking view must combine teacher question artwork with learner work");
 assert.ok(marking.includes("for (const s of teacherStrokes)"), "teacher drawing layer must render after learner erasing so it remains visible");
