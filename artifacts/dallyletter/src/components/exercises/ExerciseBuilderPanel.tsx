@@ -149,7 +149,7 @@ export function ExerciseBuilderPanel({lessonId,userId,onSaved,onClose}:ExerciseB
      }
      if(!preparedExerciseId){
        for(const[index,q]of questions.entries()){
-         const qr=await fetch(getApiUrl(`/api/exercises/${exercise.id}/questions`),{method:"POST",headers,body:JSON.stringify({prompt:q.prompt.trim(),type:q.type,marksAllocated:q.marks,position:index,config:{layout:"book",width:q.width,height:q.height,teacherDrawing:q.type==="drawbox"?q.drawData:undefined,drawPermissions:q.type==="drawbox"?q.drawPermissions:undefined},options:q.type==="poll"?q.options.map(o=>({label:o.label.trim(),value:o.value.trim()||o.label.trim(),isCorrect:o.isCorrect})):undefined})});
+         const qr=await fetch(getApiUrl(`/api/exercises/${exercise.id}/questions`),{method:"POST",headers,body:JSON.stringify({prompt:q.prompt.trim(),type:q.type,marksAllocated:q.marks,position:index,config:{layout:"book",width:q.width,height:q.height,teacherDrawing:q.type==="drawbox"?{...q.drawData,coordinateSpace:"web-1200x700"}:undefined,drawPermissions:q.type==="drawbox"?q.drawPermissions:undefined},options:q.type==="poll"?q.options.map(o=>({label:o.label.trim(),value:o.value.trim()||o.label.trim(),isCorrect:o.isCorrect})):undefined})});
          if(!qr.ok)throw new Error((await qr.json().catch(()=>null))?.error||`Could not save question ${index+1}`); const savedQuestion=await qr.clone().json() as {id:number}; if(q.attachment?.file) await persistQuestionAttachment(exercise.id,savedQuestion.id,q.attachment,index+1);
        }
      }
