@@ -36,8 +36,8 @@ assert.ok(builder.includes("min={-100}") && builder.includes("min={-3000}") && b
 assert.ok(builder.includes("height:Math.abs(q.height)") && builder.includes("overflowY:\"auto\""), "question height control must set the actual scrollable card height");
 assert.ok(builder.includes("actionZoomLimit") && builder.includes("magnifierOpen"), "teacher drawbox magnifier must be action-aware and compact");
 assert.ok(builder.includes("setMagnify(current=>Math.min(current,actionZoomLimit))") && student.includes("setMagnify(current => Math.min(current, actionZoomLimit))") && mobile.includes("setMagnify(current => Math.min(current, actionZoomLimit))"), "magnification must clamp immediately when the selected drawing action changes");
-assert.ok(student.includes("getCoalescedEvents") && student.includes("const steps = Math.max"), "web drawing must interpolate coalesced pointer samples");
-assert.ok(builder.includes("getCoalescedEvents") && builder.includes("Math.ceil(distance/2.5)"), "teacher drawing must interpolate coalesced pointer samples to prevent dotted strokes");
+assert.ok(student.includes("getCoalescedEvents") && student.includes("coalesced.length ? coalesced : [native]") && student.includes("const steps = Math.max"), "web drawing must safely fall back to native pointer samples and interpolate coalesced pointer samples");
+assert.ok(builder.includes("getCoalescedEvents") && builder.includes("const segmentStart=previous") && builder.includes("Math.ceil(distance/2)"), "teacher drawing must interpolate each segment from a stable origin to prevent gaps and overshooting strokes");
 assert.ok(student.includes("actionZoomLimit") && student.includes("magnifierOpen"), "learner drawbox magnifier must be action-aware and compact");
 assert.ok(student.includes("touch-pan-x touch-pan-y"), "zoomed learner canvas must support hand panning in selection mode");
 assert.ok(mobile.includes("const steps = Math.max(1,Math.min(48"), "Android drawing must interpolate touch samples");
