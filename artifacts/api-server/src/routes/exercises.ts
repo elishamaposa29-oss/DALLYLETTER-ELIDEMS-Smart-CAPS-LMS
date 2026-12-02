@@ -391,7 +391,7 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
       await tx.update(exerciseSubmissionsTable).set({status}).where(eq(exerciseSubmissionsTable.id,submissionId));
       await tx.insert(auditLogsTable).values({action:"exercise_ai_marking",category:"exercise",performedBy:user.id,targetType:"exercise",targetId:exercise.id,details:JSON.stringify({submissionId,status,provider:aiAvailable?ai!.name:"deterministic-poll+teacher-review",overallNotes:overallNotes||null})});
     });
-    res.json({submissionId,status,needsReview,overallNotes:overallNotes||null,provider:ai?.name??"deterministic-poll",proposals});
+    res.json({submissionId,status,needsReview,overallNotes:overallNotes||null,provider:aiAvailable?ai!.name:"deterministic-poll+teacher-review",proposals});
   }catch(err){res.status(502).json({error:err instanceof Error?err.message:"AI marking failed",provider:aiAvailable?ai!.name:"deterministic-poll+teacher-review"});}
 });
 
