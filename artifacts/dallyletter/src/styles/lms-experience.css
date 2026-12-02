@@ -1,0 +1,76 @@
+/* Dallyletter LMS experience system — additive, role-neutral visual foundations. */
+:root {
+  --dl-ink: #071326;
+  --dl-navy: #0a1b33;
+  --dl-panel: #102541;
+  --dl-panel-raised: #142d4c;
+  --dl-gold: #e7c66c;
+  --dl-gold-bright: #ffdf83;
+  --dl-silver: #c9d4e2;
+  --dl-line: rgba(201, 212, 226, .14);
+  --dl-glow: rgba(231, 198, 108, .16);
+  --dl-motion-fast: 160ms;
+  --dl-motion-base: 240ms;
+  --dl-motion-slow: 420ms;
+}
+html { scroll-behavior: smooth; }
+body {
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+:where(button, a, input, textarea, select, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--dl-gold-bright);
+  outline-offset: 3px;
+}
+:where(button, a, [role="button"]) {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(button, a, [role="button"]):not(:disabled) {
+  transition: transform var(--dl-motion-fast) ease, box-shadow var(--dl-motion-base) ease,
+    border-color var(--dl-motion-base) ease, background-color var(--dl-motion-base) ease;
+}
+:where(button, [role="button"]):not(:disabled):active {
+  transform: translateY(1px) scale(.985);
+}
+:where(input, textarea, select) {
+  transition: border-color var(--dl-motion-base) ease, box-shadow var(--dl-motion-base) ease;
+}
+:where(input, textarea, select):focus {
+  box-shadow: 0 0 0 3px var(--dl-glow);
+}
+/* Consistent depth for the existing dashboard surfaces without changing their content or routes. */
+[data-slot="card"], .dl-workspace-card, .dl-dashboard-card {
+  border-color: var(--dl-line);
+  box-shadow: 0 10px 30px rgba(2, 9, 20, .12);
+  transition: border-color var(--dl-motion-base) ease, box-shadow var(--dl-motion-base) ease,
+    transform var(--dl-motion-base) cubic-bezier(.2,.75,.25,1);
+}
+[data-slot="card"]:hover, .dl-workspace-card:hover, .dl-dashboard-card:hover {
+  border-color: rgba(231, 198, 108, .38);
+  box-shadow: 0 16px 38px rgba(2, 9, 20, .2), 0 0 22px rgba(231, 198, 108, .055);
+}
+:where(.dark) :where(input, textarea, select) {
+  border-color: rgba(201, 212, 226, .2);
+}
+::selection { background: rgba(231, 198, 108, .3); color: inherit; }
+/* Motion is informative, brief and never required to understand state. */
+@keyframes dl-soft-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.dl-motion-enter { animation: dl-soft-arrive var(--dl-motion-slow) both; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .dl-interactive-lift:hover { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+@media (max-width: 640px) {
+  :root { --dl-motion-slow: 280ms; }
+  body { overscroll-behavior-y: contain; }
+}
