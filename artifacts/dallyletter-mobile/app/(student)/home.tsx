@@ -63,18 +63,9 @@ export default function StudentHome() {
     sectionTitle: { fontSize: 16, fontFamily: "Inter_700Bold", color: colors.foreground, marginBottom: 12 },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginBottom: 24 },
     actionCard: {
-      width: "47%",
-      backgroundColor: colors.card,
-      borderRadius: colors.radius,
+      width: "100%",
       padding: 16,
       alignItems: "flex-start",
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.06,
-      shadowRadius: 4,
-      elevation: 2,
-      borderWidth: 1,
-      borderColor: colors.border,
     },
     actionIcon: {
       width: 40,
@@ -146,12 +137,14 @@ export default function StudentHome() {
         <Text style={s.sectionTitle}>Quick Access</Text>
         <View style={s.grid}>
           {quickActions.map((a) => (
-            <TouchableOpacity key={a.label} style={s.actionCard} onPress={() => router.push(a.route)}>
-              <View style={[s.actionIcon, { backgroundColor: a.color + "20" }]}>
-                <Feather name={a.icon} size={20} color={a.color} />
-              </View>
-              <Text style={s.actionLabel}>{a.label}</Text>
-            </TouchableOpacity>
+            <ExperienceSurface key={a.label} style={{ width: "47%" }} variant="highlight">
+              <TouchableOpacity accessibilityRole="button" style={s.actionCard} onPress={() => router.push(a.route)}>
+                <View style={[s.actionIcon, { backgroundColor: a.color + "20" }]}>
+                  <Feather name={a.icon} size={20} color={a.color} />
+                </View>
+                <Text style={s.actionLabel}>{a.label}</Text>
+              </TouchableOpacity>
+            </ExperienceSurface>
           ))}
         </View>
 
@@ -161,14 +154,14 @@ export default function StudentHome() {
             <Text style={s.statNum}>{stats?.totalLessons ?? "—"}</Text>
             <Text style={s.statLabel}>Lessons</Text>
           </ExperienceSurface>
-          <View style={s.statCard}>
+          <ExperienceSurface style={s.statCard}>
             <Text style={s.statNum}>{stats?.totalClasses ?? "—"}</Text>
             <Text style={s.statLabel}>Live Classes</Text>
-          </View>
-          <View style={s.statCard}>
+          </ExperienceSurface>
+          <ExperienceSurface style={s.statCard}>
             <Text style={s.statNum}>{stats?.totalStudents ?? "—"}</Text>
             <Text style={s.statLabel}>Students</Text>
-          </View>
+          </ExperienceSurface>
         </View>
 
         <Text style={s.sectionTitle}>Notifications</Text>
