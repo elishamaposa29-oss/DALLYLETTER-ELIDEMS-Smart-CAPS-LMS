@@ -484,3 +484,55 @@ canvas.bg-white { background-color: #fff !important; }
   border-color: rgba(174,194,218,.25);
 }
 .dl-marking-workspace [data-marking-surface] :is(img,video) { max-width: 100%; }
+
+
+/* Feature-level UX: exercise authoring, learner-facing previews and academic records. */
+.dl-shell .dl-exercise-builder,
+.dl-shell .dl-recordbook-workspace {
+  border: 1px solid rgba(231,198,108,.22) !important;
+  background: linear-gradient(145deg,rgba(16,37,63,.98),rgba(7,20,38,.99)) !important;
+  box-shadow: 0 18px 48px rgba(0,5,15,.3), inset 0 1px 0 rgba(255,255,255,.035) !important;
+}
+.dl-shell .dl-exercise-builder [data-slot="card-header"],
+.dl-shell .dl-recordbook-workspace [data-slot="card-header"] {
+  background: linear-gradient(100deg,rgba(231,198,108,.09),rgba(15,37,62,.6)) !important;
+  border-bottom: 1px solid rgba(231,198,108,.18);
+}
+.dl-shell .dl-exercise-builder [data-slot="card-content"],
+.dl-shell .dl-recordbook-workspace [data-slot="card-content"] { gap: .85rem; }
+.dl-shell .dl-exercise-builder :is(.rounded-xl.border,.rounded-lg.border),
+.dl-shell .dl-recordbook-workspace :is(.rounded-xl.border,.rounded-lg.border) {
+  border-color: rgba(174,194,218,.2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.018);
+}
+.dl-shell .dl-exercise-builder :is(button,[role="button"]):not(:disabled):hover,
+.dl-shell .dl-recordbook-workspace :is(button,[role="button"]):not(:disabled):hover {
+  border-color: rgba(255,223,131,.55);
+}
+.dl-shell .dl-exercise-builder [aria-label="Learner exercise preview"],
+.dl-shell .dl-exercise-builder [aria-label="Learner exercise preview"] article {
+  border-color: rgba(231,198,108,.3);
+  background: linear-gradient(145deg,rgba(20,45,76,.82),rgba(9,26,48,.9));
+}
+.dl-shell .dl-exercise-builder [aria-label="Learner exercise preview"] article { padding: .9rem; }
+.dl-shell .dl-exercise-builder .bg-\\[\\#fffdf7\\] {
+  background: #fffdf7 !important;
+  color: #152238 !important;
+  border-color: rgba(231,198,108,.55);
+  box-shadow: 0 16px 38px rgba(0,0,0,.22), inset 0 0 0 1px rgba(255,255,255,.7);
+}
+.dl-shell .dl-exercise-builder .bg-\\[\\#fffdf7\\] :is(input,textarea,[contenteditable="true"]) {
+  color: #152238;
+  background: #fff;
+}
+.dl-shell .dl-recordbook-workspace table tbody tr:nth-child(even) { background: rgba(201,212,226,.025); }
+.dl-shell .dl-recordbook-workspace table tbody tr:hover { background: rgba(231,198,108,.07); }
+.dl-shell .dl-recordbook-workspace [role="status"] {
+  border-color: rgba(231,198,108,.28);
+  background: rgba(231,198,108,.07);
+}
+@media (max-width: 640px) {
+  .dl-shell .dl-exercise-builder [data-slot="card-header"] { position: sticky; top: 0; }
+  .dl-shell .dl-exercise-builder [class*="min-h-[720px]"] { min-height: 540px; }
+  .dl-shell .dl-recordbook-workspace table { min-width: 38rem; }
+}
