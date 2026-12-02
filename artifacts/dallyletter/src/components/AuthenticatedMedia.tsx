@@ -6,9 +6,12 @@ import { getApiUrl } from "@workspace/api-client-react";
 function PdfFirstPagePreview({ blob, fallbackUrl, title }: { blob: Blob | null; fallbackUrl?: string; title: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [renderError, setRenderError] = useState(false);
+  const [rendered, setRendered] = useState(false);
   useEffect(() => {
     let cancelled = false;
     let loadingTask: { destroy?: () => void } | null = null;
+    setRendered(false);
+    setRenderError(false);
     const render = async () => {
       if (!blob || !canvasRef.current) return;
       try {
@@ -34,6 +37,7 @@ function PdfFirstPagePreview({ blob, fallbackUrl, title }: { blob: Blob | null; 
         const context = canvas.getContext("2d");
         if (!context) throw new Error("PDF canvas is unavailable");
         await page.render({ canvasContext: context, viewport, transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined }).promise;
+        if (!cancelled) setRendered(true);
         await pdf.destroy?.();
       } catch {
         if (!cancelled) setRenderError(true);
@@ -43,7 +47,7 @@ function PdfFirstPagePreview({ blob, fallbackUrl, title }: { blob: Blob | null; 
     return () => { cancelled = true; loadingTask?.destroy?.(); };
   }, [blob]);
   if (renderError) return <div className="space-y-2 p-3 text-center text-sm text-muted-foreground"><p>PDF preview could not be rendered in this browser.</p>{fallbackUrl && <a href={fallbackUrl} target="_blank" rel="noopener noreferrer" className="underline">Open PDF in a separate viewer</a>}</div>;
-  return <div className="flex min-h-96 w-full justify-center overflow-auto bg-transparent p-2"><canvas ref={canvasRef} aria-label={title + " — first page preview"} className="max-w-full rounded-sm shadow-md" /></div>;
+  return <div className="relative flex min-h-96 w-full justify-center overflow-auto bg-transparent p-2"><canvas ref={canvasRef} aria-label={title + " — first page preview"} className="max-w-full rounded-sm shadow-md" />{!rendered && <p role="status" className="absolute inset-x-0 top-1/2 text-center text-xs text-muted-foreground">Rendering PDF first page…</p>}</div>;
 }
 
 interface AuthenticatedMediaProps {
