@@ -137,7 +137,7 @@ function DrawBox({
   const [opacity, setOpacity] = useState(1);
   const [magnify, setMagnify] = useState(1);
   const [magnifierOpen, setMagnifierOpen] = useState(false);
-  const actionZoomLimit = tool === "eraser" ? 3 : tool === "pointer" ? 3.5 : tool === "text" ? 2.5 : 5;
+  const actionZoomLimit = tool === "pointer" ? 6 : tool === "text" ? 4 : 8;
   const [labelText, setLabelText] = useState("");
   const [pointerId, setPointerId] = useState<string | null>(null);
   const [eraseTarget, setEraseTarget] = useState<"pen" | "paint" | "both">("both");
