@@ -31,6 +31,7 @@ assert.ok(builder.includes("getCoalescedEvents") && builder.includes("Math.ceil(
 assert.ok(student.includes("actionZoomLimit") && student.includes("magnifierOpen"), "learner drawbox magnifier must be action-aware and compact");
 assert.ok(student.includes("touch-pan-x touch-pan-y"), "zoomed learner canvas must support hand panning in selection mode");
 assert.ok(mobile.includes("const steps = Math.max(1,Math.min(48"), "Android drawing must interpolate touch samples");
+assert.ok(mobile.includes('drawing.coordinateSpace === "web-1200x700"') && mobile.includes("scaleSegment"), "Android drawing must scale web-origin teacher and learner artwork into the native canvas");
 assert.ok(mobile.includes("panStart.current") && mobile.includes("gestureState.dx"), "Android zoomed canvas must support hand panning");
 assert.ok(mobile.includes("actionZoomLimit") && mobile.includes("magnifierOpen"), "Android magnifier must be action-aware and compact");
 assert.ok(student.includes("h-11 w-11") && builder.includes("h-11 w-11") && mobile.includes("width:42,height:42"), "magnifier must expand from a tiny trigger to a bottle-cap-sized round control");
