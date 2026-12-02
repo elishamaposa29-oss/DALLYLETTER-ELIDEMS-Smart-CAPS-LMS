@@ -391,7 +391,7 @@ router.post("/:id/ai-marking/:submissionId/run",requireAuth,requireManagerPermis
     await db.transaction(async tx=>{
       for(const proposal of validated){
         const current=proposal.answer.markingData&&typeof proposal.answer.markingData==="object"?proposal.answer.markingData as Record<string,unknown>:{};
-        await tx.update(exerciseAnswersTable).set({markingData:{...current,aiProposal:{awardedMarks:proposal.awarded,confidence:proposal.confidence,needsReview:proposal.needsReview,method:proposal.method,correctionNotes:proposal.correctionNotes,generatedAt}}}).where(eq(exerciseAnswersTable.id,proposal.answer.id));
+        await tx.update(exerciseAnswersTable).set({markingData:{...current,...(proposal.method==="deterministic-poll"?{feedbackNotRequired:true}:{}),aiProposal:{awardedMarks:proposal.awarded,confidence:proposal.confidence,needsReview:proposal.needsReview,method:proposal.method,correctionNotes:proposal.correctionNotes,generatedAt}}}).where(eq(exerciseAnswersTable.id,proposal.answer.id));
       }
       await tx.update(exerciseSubmissionsTable).set({status}).where(eq(exerciseSubmissionsTable.id,submissionId));
       await tx.insert(auditLogsTable).values({action:"exercise_ai_marking",category:"exercise",performedBy:user.id,targetType:"exercise",targetId:exercise.id,details:JSON.stringify({submissionId,status,provider:aiAvailable?ai!.name:"deterministic-poll+teacher-review",overallNotes:overallNotes||null})});
