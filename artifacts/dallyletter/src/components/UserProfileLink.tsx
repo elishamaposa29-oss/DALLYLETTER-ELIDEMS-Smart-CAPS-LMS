@@ -12,8 +12,14 @@ type Props = {
 
 export default function UserProfileLink({ userId, name, avatarUrl, className = "", showAvatar = true }: Props) {
   const [image, setImage] = useState<string | null>(null);
+  // Bind the protected-avatar request to the active account. The token can
+  // change while an avatar URL remains identical (sign-out/account switch).
+  const authToken = typeof localStorage !== "undefined" ? localStorage.getItem("dallyletter_token") ?? "" : "";
   useEffect(() => {
-    if (!avatarUrl) { setImage(null); return; }
+    let active = true;
+    let objectUrl: string | undefined;
+    setImage(null);
+    if (!avatarUrl) return () => { active = false; };
     let requestPath = avatarUrl;
     if (/^https?:\/\//i.test(avatarUrl)) {
       try {
@@ -32,10 +38,7 @@ export default function UserProfileLink({ userId, name, avatarUrl, className = "
         return;
       }
     }
-    let active = true;
-    let objectUrl: string | undefined;
-    const token = typeof localStorage !== "undefined" ? localStorage.getItem("dallyletter_token") ?? "" : "";
-    void fetch(getApiUrl(requestPath), { headers: token ? { Authorization: "Bearer " + token } : {}, cache: "no-store" })
+    void fetch(getApiUrl(requestPath), { headers: authToken ? { Authorization: "Bearer " + authToken } : {}, cache: "no-store" })
       .then(response => { if (!response.ok) throw new Error("Avatar unavailable"); return response.blob(); })
       .then(blob => {
         const nextUrl = URL.createObjectURL(blob);
@@ -44,7 +47,7 @@ export default function UserProfileLink({ userId, name, avatarUrl, className = "
       })
       .catch(() => { if (active) setImage(null); });
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [avatarUrl]);
+  }, [avatarUrl, userId, authToken]);
   const validProfileId = Number.isSafeInteger(Number(userId)) && Number(userId) > 0;
   const content = <>
     {showAvatar && <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-xs font-bold text-primary ring-1 ring-border">{image ? <img src={image} alt="" className="h-full w-full object-cover" loading="eager" decoding="async" onError={() => setImage(null)} /> : name.slice(0, 1).toUpperCase()}</span>}
