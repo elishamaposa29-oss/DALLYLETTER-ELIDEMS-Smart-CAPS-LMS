@@ -313,43 +313,57 @@ function DrawBox({
 
   const handleMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drawing.current) return;
-    const position = point(event);
-    if (!position || !last.current) return;
+    const native = event.nativeEvent;
+    const samples = typeof native.getCoalescedEvents === "function" ? native.getCoalescedEvents() : [native];
+    const positions = samples.map(sample => point({ clientX: sample.clientX, clientY: sample.clientY })).filter((item): item is {x:number;y:number} => Boolean(item));
+    if (!positions.length || !last.current) return;
 
     if (tool === "pointer" && pointerId) {
-      const dx = position.x - last.current.x;
-      const dy = position.y - last.current.y;
-      const current = pointers().find((item) => item.id === pointerId);
-      if (current) updatePointer(pointerId, { x: Number(current.x) + dx, y: Number(current.y) + dy });
-      last.current = position;
+      let current = pointers().find((item) => item.id === pointerId);
+      if (!current) return;
+      let dx = 0, dy = 0;
+      for (const position of positions) {
+        dx += position.x - (last.current?.x ?? position.x);
+        dy += position.y - (last.current?.y ?? position.y);
+        last.current = position;
+      }
+      updatePointer(pointerId, { x: Number(current.x) + dx, y: Number(current.y) + dy });
       return;
     }
 
-    if (tool === "eraser") {
-      const radius = Math.max(8, width * 3);
-      const near = (stroke: Stroke) => distanceToDrawingSegment(position, stroke as unknown as Record<string,unknown>) <= radius;
-      onChange({
-        ...value,
-        strokes: eraseTarget === "paint" ? strokes() : strokes().filter((stroke) => !near(stroke)),
-        paintStrokes: eraseTarget === "pen" ? paintStrokes() : paintStrokes().filter((stroke) => !near(stroke)),
-      });
-      last.current = position;
-      return;
+    let nextStrokes = strokes();
+    let nextPaintStrokes = paintStrokes();
+    let changed = false;
+    for (const position of positions) {
+      const previous = last.current;
+      if (!previous) break;
+      const distance = Math.hypot(position.x - previous.x, position.y - previous.y);
+      const steps = Math.max(1, Math.min(64, Math.ceil(distance / Math.max(2, width * 0.65))));
+      for (let step = 1; step <= steps; step++) {
+        const sample = {
+          x: previous.x + (position.x - previous.x) * step / steps,
+          y: previous.y + (position.y - previous.y) * step / steps,
+        };
+        if (tool === "eraser") {
+          const radius = Math.max(8, width * 3);
+          const near = (stroke: Stroke) => distanceToDrawingSegment(sample, stroke as unknown as Record<string,unknown>) <= radius;
+          if (eraseTarget !== "paint") nextStrokes = nextStrokes.filter(stroke => !near(stroke));
+          if (eraseTarget !== "pen") nextPaintStrokes = nextPaintStrokes.filter(stroke => !near(stroke));
+          changed = true;
+        } else {
+          const stroke: Stroke = {
+            x: sample.x, y: sample.y, px: last.current?.x ?? previous.x, py: last.current?.y ?? previous.y,
+            color, width: tool === "paint" ? Math.max(width * 2, width + 8) : width,
+            opacity: tool === "paint" ? Math.min(opacity, 0.45) : opacity, tool,
+          };
+          if (tool === "paint") nextPaintStrokes = [...nextPaintStrokes, stroke];
+          else nextStrokes = [...nextStrokes, stroke];
+          changed = true;
+        }
+        last.current = sample;
+      }
     }
-
-    const stroke: Stroke = {
-      x: position.x,
-      y: position.y,
-      px: last.current.x,
-      py: last.current.y,
-      color,
-      width: tool === "paint" ? Math.max(width * 2, width + 8) : width,
-      opacity: tool === "paint" ? Math.min(opacity, 0.45) : opacity,
-      tool,
-    };
-    const key = tool === "paint" ? "paintStrokes" : "strokes";
-    onChange({ ...value, [key]: [...(((value?.[key] as Stroke[] | undefined) ?? [])), stroke] });
-    last.current = position;
+    if (changed) onChange({ ...value, strokes: nextStrokes, paintStrokes: nextPaintStrokes });
   };
 
   const clear = () => {
