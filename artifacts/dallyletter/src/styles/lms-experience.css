@@ -978,3 +978,82 @@ body {
   background: linear-gradient(115deg, rgba(151,58,35,.82), rgba(111,42,35,.72)) !important;
   box-shadow: 0 0 0 1px rgba(255,188,137,.16), 0 5px 15px rgba(58,18,10,.18), inset 0 1px 0 rgba(255,235,214,.2);
 }
+
+
+/* Futuristic perimeter system — optically thin, slow, and feature-safe.
+   Applied to existing feature cards inside the authenticated shell; no DOM,
+   event, data, canvas, or API behaviour is changed. */
+@property --dl-edge-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes dl-edge-orbit {
+  to { --dl-edge-angle: 360deg; }
+}
+@keyframes dl-edge-breathe {
+  0%, 100% { opacity: .24; }
+  50% { opacity: .62; }
+}
+.dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card),
+.dl-marking-workspace [data-marking-surface],
+.dl-study-group-card {
+  --dl-edge-radius: inherit;
+  position: relative;
+  isolation: isolate;
+  border-color: rgba(157, 198, 228, .34);
+}
+.dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card)::before,
+.dl-marking-workspace [data-marking-surface]::before,
+.dl-study-group-card::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  padding: 1.25px;
+  border-radius: var(--dl-edge-radius);
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--dl-edge-angle),
+    rgba(105, 180, 226, .08) 0deg,
+    rgba(105, 180, 226, .08) 205deg,
+    rgba(231, 198, 108, .82) 242deg,
+    rgba(226, 244, 255, .92) 258deg,
+    rgba(104, 207, 224, .72) 276deg,
+    rgba(105, 180, 226, .08) 316deg,
+    rgba(105, 180, 226, .08) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: .42;
+  animation: dl-edge-orbit 18s linear infinite, dl-edge-breathe 7s ease-in-out infinite;
+}
+.dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card) > *,
+.dl-marking-workspace [data-marking-surface] > *,
+.dl-study-group-card > * {
+  position: relative;
+  z-index: 1;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card):hover::before,
+  .dl-marking-workspace [data-marking-surface]:hover::before,
+  .dl-study-group-card:hover::before {
+    opacity: .88;
+    animation-duration: 9s, 3.8s;
+  }
+}
+.dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card):focus-within::before,
+.dl-marking-workspace [data-marking-surface]:focus-within::before,
+.dl-study-group-card:focus-within::before {
+  opacity: .82;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card)::before,
+  .dl-marking-workspace [data-marking-surface]::before,
+  .dl-study-group-card::before {
+    animation: none !important;
+    opacity: .5;
+  }
+}
