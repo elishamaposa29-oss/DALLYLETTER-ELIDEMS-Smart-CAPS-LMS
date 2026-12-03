@@ -1315,3 +1315,20 @@ body {
   .dl-marking-workspace :where(button,[role="button"]),
   .dl-exercise-builder :where(button,[role="button"]) { animation: none !important; }
 }
+
+
+/* Public/authentication surfaces use the same interaction language without
+   inheriting authenticated-shell colours or changing their button variants. */
+:where(button,a[role="button"],[role="button"]) {
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 180ms ease, box-shadow 220ms ease, transform 160ms ease, filter 180ms ease;
+}
+:where(button,a[role="button"],[role="button"]):not(:disabled):hover {
+  border-color: rgba(231,198,108,.48);
+  box-shadow: 0 0 0 1px rgba(105,190,235,.1), 0 5px 16px rgba(0,8,22,.14);
+}
+:where(button,a[role="button"],[role="button"]):focus-visible {
+  outline: 2px solid #ffdf83;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(105,190,235,.14);
+}
