@@ -3,7 +3,7 @@ import { getListClassesQueryKey, getListLessonsQueryKey, useDeleteClass, useDele
 import { useQueryClient } from "@tanstack/react-query";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AuthenticatedMediaPreview from "@/components/AuthenticatedMediaPreview";
@@ -22,7 +22,12 @@ export default function AdminAcademicHub(){
  const deleteLesson=useDeleteLesson({mutation:{onSuccess:async()=>{await queryClient.invalidateQueries({queryKey:getListLessonsQueryKey()});Alert.alert("Lesson deleted","The lesson was removed.");},onError:(e:any)=>Alert.alert("Delete failed",e?.message||"Could not delete lesson.")}});
  const deleteClass=useDeleteClass({mutation:{onSuccess:async()=>{await queryClient.invalidateQueries({queryKey:getListClassesQueryKey()});Alert.alert("Class deleted","The class was removed.");},onError:(e:any)=>Alert.alert("Delete failed",e?.message||"Could not delete class.")}});
  const role=String(user?.role||"").toLowerCase().replace(/[ -]+/g,"_");
- const allowed=["owner","admin","platform_owner"].includes(role);
+ const managerRole=["manager","senior_manager","junior_manager"].includes(role)||Boolean((user as any)?.isManager);
+ const allowed=["owner","admin","platform_owner","manager","senior_manager","junior_manager"].includes(role)||managerRole;
+ const owner=["owner","platform_owner"].includes(role);
+ const [canDeleteLesson,setCanDeleteLesson]=useState(owner);
+ const [canManageClasses,setCanManageClasses]=useState(owner);
+ useEffect(()=>{let active=true;if(owner){setCanDeleteLesson(true);setCanManageClasses(true);return()=>{active=false;};}if(!token||role==="admin"){setCanDeleteLesson(false);setCanManageClasses(false);return()=>{active=false;};}void fetch(getApiUrl("/api/manager-permissions/me"),{headers:{Authorization:"Bearer "+token},cache:"no-store"}).then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Permission check failed");if(active){setCanDeleteLesson(data.permissions?.["lessons.delete"]===true);setCanManageClasses(data.permissions?.["classes.manage"]===true);}}).catch(()=>{if(active){setCanDeleteLesson(false);setCanManageClasses(false);}});return()=>{active=false;};},[token,role,owner]);
  const filteredLessons=(lessons||[]).filter((x:any)=>String(x.title||"").toLowerCase().includes(search.toLowerCase())||String(x.teacherName||"").toLowerCase().includes(search.toLowerCase())||String(x.subject||"").toLowerCase().includes(search.toLowerCase()));
  const filteredClasses=(classes||[]).filter((x:any)=>String(x.title||"").toLowerCase().includes(search.toLowerCase())||String(x.teacherName||"").toLowerCase().includes(search.toLowerCase())||String(x.subject||"").toLowerCase().includes(search.toLowerCase()));
  const s=StyleSheet.create({
@@ -39,7 +44,7 @@ export default function AdminAcademicHub(){
    {text:"Delete",style:"destructive",onPress:()=>kind==="lesson"?deleteLesson.mutate({id:item.id}):deleteClass.mutate({id:item.id})},
   ]);
  };
- if(!allowed)return <View style={s.root}><Text style={s.body}>Owner/admin access required. The server enforces delete permissions.</Text></View>;
+ if(!allowed)return <View style={s.root}><Text style={s.body}>Manager or Owner access required. Delete actions remain restricted to Owner-assigned permissions.</Text></View>;
  const busy=tab==="lessons"?lessonsLoading:classesLoading;
  return <View style={s.root}>
   <View style={s.header}><TouchableOpacity onPress={()=>router.back()} style={[s.row,{marginBottom:8}]}><Feather name="book-open" size={18} color="#fff"/><Text style={{color:"#fff"}}>Academic administration</Text></TouchableOpacity><Text style={s.title}>Lessons & classes</Text><Text style={s.subtitle}>Search and review platform-wide learning content and class sessions</Text></View>
@@ -53,13 +58,13 @@ export default function AdminAcademicHub(){
     <View style={s.row}><Feather name="book-open" size={19} color={colors.primary}/><View style={{flex:1}}><Text style={s.heading}>{item.title||"Untitled lesson"}</Text><Text style={s.muted}>{item.subject||"General"} · {item.teacherName||"Teacher"} · {item.type||"notes"}</Text></View></View>
     {item.content?<Text style={s.body} numberOfLines={5}>{String(item.content).replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim()}</Text>:null}
     {item.mediaUrl?<><AuthenticatedMediaPreview url={String(item.mediaUrl)} height={170} accessibilityLabel={String(item.title||"Lesson media")}/><OfflineMediaDownload url={String(item.mediaUrl)} fileName={String(item.title||"Lesson media")}/></>:null}
-    <View style={s.row}><TouchableOpacity style={[s.button,{flex:1,backgroundColor:colors.card,borderWidth:1,borderColor:colors.border}]} onPress={()=>item.mediaUrl?void Linking.openURL(String(item.mediaUrl)):Alert.alert("Lesson content",String(item.content||"No content attached."))}><Text style={[s.buttonText,{color:colors.foreground}]}>Open content</Text></TouchableOpacity><TouchableOpacity style={[s.button,{backgroundColor:"#b91c1c"}]} onPress={()=>confirmDelete("lesson",item)} disabled={deleteLesson.isPending}><Text style={s.buttonText}>Delete</Text></TouchableOpacity></View>
+    <View style={s.row}><TouchableOpacity style={[s.button,{flex:1,backgroundColor:colors.card,borderWidth:1,borderColor:colors.border}]} onPress={()=>item.mediaUrl?void Linking.openURL(String(item.mediaUrl)):Alert.alert("Lesson content",String(item.content||"No content attached."))}><Text style={[s.buttonText,{color:colors.foreground}]}>Open content</Text></TouchableOpacity>{canDeleteLesson?<TouchableOpacity style={[s.button,{backgroundColor:"#b91c1c"}]} onPress={()=>confirmDelete("lesson",item)} disabled={deleteLesson.isPending}><Text style={s.buttonText}>Delete</Text></TouchableOpacity>:null}</View>
    </View>}/>
    :<FlatList data={filteredClasses as any[]} keyExtractor={(x:any)=>String(x.id)} contentContainerStyle={s.content} ListEmptyComponent={<Text style={s.muted}>No classes match this search.</Text>} renderItem={({item}:any)=><View style={s.card}>
     <View style={s.row}><Feather name="video" size={19} color={colors.primary}/><View style={{flex:1}}><Text style={s.heading}>{item.title||"Untitled class"}</Text><Text style={s.muted}>{item.subject||"General"} · {item.teacherName||"Teacher"} · {item.status||"scheduled"}</Text></View></View>
     {item.description?<Text style={s.body}>{item.description}</Text>:null}
     <Text style={s.muted}>{item.scheduledAt?new Date(item.scheduledAt).toLocaleString():"Schedule not provided"}</Text>
-    <View style={s.row}>{item.meetLink?<TouchableOpacity style={[s.button,{flex:1}]} onPress={()=>void Linking.openURL(String(item.meetLink))}><Text style={s.buttonText}>Open meeting link</Text></TouchableOpacity>:null}<TouchableOpacity style={[s.button,{backgroundColor:"#b91c1c"}]} onPress={()=>confirmDelete("class",item)} disabled={deleteClass.isPending}><Text style={s.buttonText}>Delete</Text></TouchableOpacity></View>
+    <View style={s.row}>{item.meetLink?<TouchableOpacity style={[s.button,{flex:1}]} onPress={()=>void Linking.openURL(String(item.meetLink))}><Text style={s.buttonText}>Open meeting link</Text></TouchableOpacity>:null}{canManageClasses?<TouchableOpacity style={[s.button,{backgroundColor:"#b91c1c"}]} onPress={()=>confirmDelete("class",item)} disabled={deleteClass.isPending}><Text style={s.buttonText}>Delete</Text></TouchableOpacity>:null}</View>
    </View>}/>}
  </View>;
 }
