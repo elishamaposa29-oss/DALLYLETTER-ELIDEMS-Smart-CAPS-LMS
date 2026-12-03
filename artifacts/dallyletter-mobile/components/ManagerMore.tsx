@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import FeatureHub from "@/components/FeatureHub";
 import BreakElidemsShortcut from "@/components/BreakElidemsShortcut";
+import RecordBookShortcut from "@/components/RecordBookShortcut";
 
 export default function ManagerMore(){
  const colors=useColors();
@@ -46,6 +47,7 @@ export default function ManagerMore(){
    <View style={{width:42,height:42,borderRadius:10,alignItems:"center",justifyContent:"center",backgroundColor:colors.primary+"18"}}><Feather name="user" size={21} color={colors.primary}/></View>
    <View style={{flex:1}}><Text style={{fontSize:15,fontWeight:"700",color:colors.foreground}}>Account & security</Text><Text style={{fontSize:12,color:colors.mutedForeground,marginTop:3}}>Edit profile, recovery options and password</Text></View><Feather name="chevron-right" size={18} color={colors.mutedForeground}/>
   </TouchableOpacity>
+  <RecordBookShortcut />
   <BreakElidemsShortcut />
   <View style={{flex:1}}><FeatureHub /></View>
  </View>;
