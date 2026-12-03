@@ -618,7 +618,7 @@ export default function StudentExercise() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-5xl space-y-4 p-3 sm:p-4">
+      <div className="dl-student-exercise mx-auto max-w-5xl space-y-4 p-3 sm:p-4">
         <Card>
           <CardHeader>
             <CardTitle className="text-xl font-black text-[#0A1931] dark:text-[#FFF8E1]">{data.exercise.title}</CardTitle>
