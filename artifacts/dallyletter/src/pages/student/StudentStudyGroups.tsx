@@ -437,10 +437,10 @@ export default function StudentStudyGroups() {
                         <p className="whitespace-pre-wrap text-sm text-muted-foreground">{groupSettings.rules}</p>
                       </div>
                     )}
-                    <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                      <span className="inline-flex items-center gap-1"><BarChart3 className="h-3.5 w-3.5" />{groupSettings.allowPolls ? "Polls on" : "Polls off"}</span>
-                      <span className="inline-flex items-center gap-1"><Mic className="h-3.5 w-3.5" />{groupSettings.allowMedia ? "Voice on" : "Voice off"}</span>
-                      {groupSettings.announcementsOnly && <span className="inline-flex items-center gap-1"><ShieldCheck className="h-3.5 w-3.5" />Announcements only</span>}
+                    <div className="dl-study-group-feature-row flex flex-wrap gap-2 text-xs text-muted-foreground">
+                      <span className="dl-study-group-feature-chip inline-flex items-center gap-1"><BarChart3 className="h-3.5 w-3.5" />{groupSettings.allowPolls ? "Polls on" : "Polls off"}</span>
+                      <span className="dl-study-group-feature-chip inline-flex items-center gap-1"><Mic className="h-3.5 w-3.5" />{groupSettings.allowMedia ? "Voice on" : "Voice off"}</span>
+                      {groupSettings.announcementsOnly && <span className="dl-study-group-feature-chip inline-flex items-center gap-1"><ShieldCheck className="h-3.5 w-3.5" />Announcements only</span>}
                     </div>
                     {group.members && group.members.length > 0 && (() => {
                       const creator = group.members.find(member => member.id === group.creatorId) ?? group.members[0];
