@@ -16,7 +16,7 @@ export default function ManagerReviewQueueMobile(){
  const open=(row:QueueItem)=>{
   const target=String(row.href||"").toLowerCase(),type=String(row.type||"").toLowerCase();
   if(type==="teacher_application"||target.includes("teacher-cv")){
-    const match=String(row.href||"").match(/[?&]teacherId=(\\d+)/i);
+    const match=String(row.href||"").match(/[?&]teacherId=([0-9]+)/i);
     router.push({pathname:"/(manager)/teacher-cv-workspace",params:match?{teacherId:match[1]}:{}} as any);
   } else if(type==="transfer_request"||target.includes("transfer"))router.push("/(manager)/transfer-requests" as any);
   else if(type==="academic_report"||target.includes("reports/review"))router.push("/(manager)/academic-reports" as any);
