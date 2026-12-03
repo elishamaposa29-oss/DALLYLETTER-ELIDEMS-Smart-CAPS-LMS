@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import { getListClassesQueryKey, getListLessonsQueryKey, useDeleteClass, useDeleteLesson, useListClasses, useListLessons } from "@workspace/api-client-react";
+import { getApiUrl, getListClassesQueryKey, getListLessonsQueryKey, useDeleteClass, useDeleteLesson, useListClasses, useListLessons } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
@@ -14,7 +14,7 @@ import { useColors } from "@/hooks/useColors";
 type Tab="lessons"|"classes";
 export default function AdminAcademicHub(){
  const colors=useColors(),insets=useSafeAreaInsets();
- const {user}=useAuth();
+ const {user,token}=useAuth();
  const queryClient=useQueryClient();
  const [tab,setTab]=useState<Tab>("lessons"),[search,setSearch]=useState("");
  const {data:lessons,isLoading:lessonsLoading,refetch:refetchLessons}=useListLessons();
