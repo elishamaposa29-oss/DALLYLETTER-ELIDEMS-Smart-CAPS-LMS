@@ -411,7 +411,7 @@ function DrawBox({
   return (
     <div className="space-y-2">
       {!readOnly && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-background p-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-background p-2" data-draw-toolbar="">
           {(["pen", "paint", "eraser", "text", "pointer", "select"] as const).map((item) => (
             <Button
               key={item}
