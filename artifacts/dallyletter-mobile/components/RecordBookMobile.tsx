@@ -44,6 +44,7 @@ export default function RecordBookMobile() {
 
   const canView = !manager || permissions["recordbook.view"] === true || role === "owner" || role === "platform_owner";
   const canCreateReports = !manager || permissions["reports.create"] === true || role === "owner" || role === "platform_owner";
+  const canViewReports = !manager || permissions["reports.view"] === true || role === "owner" || role === "platform_owner";
   const selectedLearner = useMemo(() => learners.find(row => String(row.id) === learnerId), [learners, learnerId]);
 
   const load = useCallback(async () => {
@@ -232,6 +233,15 @@ export default function RecordBookMobile() {
       </View>}
       {recordRows.map(group=><View key={group.title} style={s.card}><Text style={s.section}>{group.title} ({group.rows.length})</Text>{group.rows.length===0?<Text style={s.muted}>No saved {group.title.toLowerCase()} in this record.</Text>:group.rows.map((row:Row,index:number)=><View key={String(row.submission_id||row.id||index)}><Text style={s.rowTitle}>{row.title || group.title.slice(0,-1)}</Text><Text style={s.muted}>{date(row.graded_at||row.marked_at||row.returned_at||row.completed_at||row.submitted_at)} · {group.actual(row) == null || group.possible(row) == null ? "Not fully marked" : String(group.actual(row))+" / "+String(group.possible(row))} · {String(row.status || "saved result")}</Text>{index!==group.rows.length-1&&<View style={s.divider}/>}</View>)}</View>)}
       {(record?.attendance || marks.attendance || snapshot?.factualRecords?.attendanceSummary) && <View style={s.card}><Text style={s.section}>Attendance</Text>{(record?.attendance || marks.attendance || []).length ? (record?.attendance || marks.attendance || []).map((row:Row,i:number)=><Text key={row.id||i} style={s.muted}>{date(row.date||row.createdAt)} · {row.status||row.state||"Recorded"}</Text>) : <Text style={s.muted}>No attendance records found.</Text>}</View>}
+      {(record?.awards || marks.awards || snapshot?.factualRecords?.awards) && <View style={s.card}>
+        <Text style={s.section}>Achievements</Text>
+        {(record?.awards || marks.awards || snapshot?.factualRecords?.awards || []).length ? (record?.awards || marks.awards || snapshot?.factualRecords?.awards || []).map((award:Row,index:number)=><Text key={award.id||index} style={s.muted}>{award.name || "Achievement"} · {date(award.earned_at)}</Text>) : <Text style={s.muted}>No saved achievements in this record.</Text>}
+      </View>}
+      {!!record && <View style={s.card}>
+        <Text style={s.section}>Record integrity</Text>
+        <Text style={s.muted}>Marks are taken from saved exercise, assignment and poll submissions. Poll results are listed separately and are not silently added to the exercise/assignment summary. Unmarked work is not counted as zero. No official weighting rules are assumed.</Text>
+        <TouchableOpacity disabled={loading} onPress={()=>void load()} style={[s.button,{backgroundColor:palette.surfaceRaised,borderWidth:1,borderColor:palette.border}]}><Text style={{color:palette.foreground,fontWeight:"800"}}>Refresh saved results</Text></TouchableOpacity>
+      </View>}
       {!loading && !staff && !record && <View style={s.card}><Text style={s.muted}>No academic record is currently available.</Text></View>}
     </ScrollView>
   </View>;
