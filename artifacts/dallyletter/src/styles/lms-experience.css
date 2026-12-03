@@ -1251,15 +1251,13 @@ body {
   border: 1px solid rgba(174,207,232,.34);
   box-shadow: 0 26px 76px rgba(0,0,0,.42), 0 0 0 1px rgba(231,198,108,.08), inset 0 1px 0 rgba(255,255,255,.06);
 }
-.dl-shell :is([role="dialog"],[data-slot="dialog-content"],[data-slot="sheet-content"])::before {
-  content: "";
-  display: block;
-  height: 2px;
-  margin: -1px 0 .65rem;
-  border-radius: 99px;
-  background: linear-gradient(90deg, transparent, rgba(105,190,235,.75), rgba(231,198,108,.9), transparent);
-  opacity: .72;
-  pointer-events: none;
+.dl-shell :is([role="dialog"],[data-slot="dialog-content"],[data-slot="sheet-content"]) {
+  background-image:
+    linear-gradient(90deg, transparent, rgba(105,190,235,.75), rgba(231,198,108,.9), transparent),
+    linear-gradient(145deg,#142d4c,#0b1d34);
+  background-repeat: no-repeat;
+  background-position: top center, center;
+  background-size: 100% 2px, 100% 100%;
 }
 
 /* Inputs, selects, toggles and keyboard focus share the same precision language. */
