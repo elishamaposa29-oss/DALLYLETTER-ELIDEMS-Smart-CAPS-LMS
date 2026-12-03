@@ -94,7 +94,7 @@ function AuthenticatedGroupCover({ url, name }: { url: string; name: string }) {
       .catch(() => { if (active) setSource(null); });
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [url]);
-  return <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-xl">{source ? <img src={source} alt="" className="h-full w-full object-cover" loading="lazy" /> : <div className="h-full w-full bg-gradient-to-br from-sky-900/30 via-indigo-900/20 to-slate-950/50" />}<div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/45 to-black/20" /></div>;
+  return <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-xl">{source ? <img src={source} alt="" className="h-full w-full object-cover" loading="lazy" /> : <div className="h-full w-full bg-gradient-to-br from-sky-900/30 via-indigo-900/20 to-slate-950/50" />}<div className="absolute inset-0 bg-gradient-to-t from-[#102b49]/65 via-[#102b49]/22 to-[#102b49]/5" /></div>;
 }
 
 const defaultSettings = (groupId: number): GroupSettings => ({
@@ -307,7 +307,7 @@ export default function StudentStudyGroups() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="dl-study-groups-page space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">{(user?.role === "owner" || user?.isManager === true) ? "Study Groups Management" : "Study Groups"}</h1>
@@ -417,19 +417,19 @@ export default function StudentStudyGroups() {
                const canChat = group.canChat === true || isMember || group.canManage === true;
               const groupSettings = group.settings ?? defaultSettings(group.id);
               return (
-                <Card key={group.id} className="relative flex h-full w-[min(88vw,360px)] shrink-0 snap-start flex-col overflow-hidden transition-shadow hover:shadow-md">
-                  <CardHeader className="relative z-10 text-white">
+                <Card key={group.id} className="dl-study-group-card relative flex h-full w-[min(88vw,360px)] shrink-0 snap-start flex-col overflow-hidden transition-shadow hover:shadow-md">
+                  <CardHeader className="dl-study-group-card-header relative z-10 text-white">
                     <button type="button" onClick={() => setProfileGroupId(group.id)} aria-label={`Open ${group.name} group hub`} className="block w-full text-left"><AuthenticatedGroupCover url={group.coverImageUrl || ""} name={group.name} /></button>
                     {(group.canManageSettings === true || group.canManage === true || group.members?.find(member => member.id === user?.id)?.control?.canManageSettings === true) && <div className="flex justify-end"><label className="inline-flex cursor-pointer items-center gap-2 rounded-md border bg-background/90 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm hover:bg-background"><ImagePlus className="h-3.5 w-3.5" />{group.coverImageUrl ? "Change cover" : "Upload cover"}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={`Upload cover for ${group.name}`} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadGroupCover(group.id, file); }} /></label></div>}
                     <div className="flex items-start justify-between gap-2">
                       <Badge variant="secondary">{group.subject}</Badge>
-                      <div className="flex items-center gap-1.5 rounded-full bg-muted px-2 py-1 text-sm text-muted-foreground"><Users className="h-3.5 w-3.5" /><span>{group.memberCount}/{groupSettings.maxMembers}</span></div>
+                      <div className="dl-study-group-capacity flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold"><Users className="h-3.5 w-3.5" /><span>{group.memberCount} / {groupSettings.maxMembers} members</span></div>
                     </div>
                     <div className="mt-2 flex items-center justify-between gap-2"><CardTitle className="text-xl"><button type="button" className="text-left hover:underline focus-visible:underline" onClick={() => { const role=String(user?.role||"").toLowerCase(); const base=role==="teacher"?"/teacher/chat":role==="owner"||role==="admin"||role==="platform_owner"?"/admin/chat":["manager","senior_manager","junior_manager"].includes(role)?"/manager/chat":"/student/chat"; window.location.href = `${base}?groupId=${group.id}`; }} disabled={!canChat}>{group.name}</button></CardTitle><Button type="button" size="icon" variant="outline" aria-label={`Open ${group.name} group profile`} title="Group profile" onClick={() => setProfileGroupId(group.id)}><UserRound className="h-4 w-4" /></Button></div>
-                    <CardDescription>Created by {group.creatorName}{group.grade ? ` · ${group.grade}` : ""}{group.topic ? ` · ${group.topic}` : ""}</CardDescription>
+                    <CardDescription className="dl-study-group-card-meta">Created by {group.creatorName}{group.grade ? ` · ${group.grade}` : ""}{group.topic ? ` · ${group.topic}` : ""}</CardDescription>
                     {isMember && <Badge className="mt-2 w-fit" variant="outline">Joined</Badge>}
                   </CardHeader>
-                  <CardContent className="relative z-10 flex-1 space-y-4 text-white">
+                  <CardContent className="dl-study-group-card-content relative z-10 flex-1 space-y-4">
                     <p className="text-sm text-muted-foreground">{group.description || "No description provided."}</p>
                     {isMember && groupSettings.rules && (
                       <div className="rounded-lg bg-muted/60 p-3">
@@ -486,7 +486,7 @@ export default function StudentStudyGroups() {
                       </div>;
                     })()}
                   </CardContent>
-                  <CardFooter className="relative z-10 flex flex-wrap gap-2 border-t border-white/20 bg-black/20 pt-4">
+                  <CardFooter className="dl-study-group-card-footer relative z-10 flex flex-wrap gap-2 border-t pt-4">
                     {(isOwner || group.canManage === true) && <Button type="button" variant="ghost" size="icon" aria-label={`Delete study group ${group.name}`} title="Delete group" className="h-8 w-8 shrink-0 border border-red-300 text-red-700 hover:border-red-500 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-600 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950" disabled={busyGroup === group.id} onClick={() => {
                       if (!window.confirm(`Permanently delete "${group.name}" and its members, messages, polls, settings and moderation records from Dallyletter? This cannot be undone.`)) return;
                       setBusyGroup(group.id);
