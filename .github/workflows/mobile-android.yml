@@ -208,6 +208,31 @@ jobs:
           debug_apk=app/build/outputs/apk/debug/app-debug.apk
           test -s "$debug_apk"
           cp "$debug_apk" ../apk-artifacts/dallyletter-data-v1.0.3-debug.apk
+      - name: Verify upgrade signing continuity with the published v1.0.2 APK
+        working-directory: artifacts/dallyletter-mobile/android
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          apksigner_bin="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          current_apk=app/build/outputs/apk/release/app-release.apk
+          previous_apk="$RUNNER_TEMP/dallyletter-v1.0.2.apk"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/mobile-v1.0.2/dallyletter-v1.0.2.apk" \
+            --output "$previous_apk"
+          current_cert="$("$apksigner_bin" verify --print-certs "$current_apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ { print tolower($2); exit }')"
+          previous_cert="$("$apksigner_bin" verify --print-certs "$previous_apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ { print tolower($2); exit }')"
+          if [ -z "$current_cert" ] || [ -z "$previous_cert" ]; then
+            echo "::error::Could not establish APK signing identity; refusing to publish an upgrade candidate."
+            exit 1
+          fi
+          if [ "$current_cert" != "$previous_cert" ]; then
+            echo "::error::The v1.0.3 APK is signed with a different certificate from the published v1.0.2 APK."
+            echo "::error::Do not publish: Android will reject an in-place upgrade and users may lose app-private data if told to uninstall."
+            echo "Previous certificate SHA-256: $previous_cert"
+            echo "Candidate certificate SHA-256: $current_cert"
+            exit 1
+          fi
+          echo "Verified stable Android signing certificate continuity: $current_cert"
       - name: Generate APK checksums and build metadata
         if: success()
         env:
