@@ -53,7 +53,7 @@ export default function StudentTabLayout() {
         },
         tabBarBackground: () => (
           <LinearGradient
-            colors={["#17304E", "#0B1D34", "#071426"]}
+            colors={["#294A6B", "#173653", "#10243D"]}
             locations={[0, 0.55, 1]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
