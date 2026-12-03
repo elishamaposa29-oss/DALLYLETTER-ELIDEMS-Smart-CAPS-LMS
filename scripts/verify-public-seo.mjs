@@ -6,8 +6,28 @@ import { educationSeoTags, getEducationSeoTagCounts, getPageSeoTags } from "./ed
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const root = path.join(repoRoot, "artifacts", "dallyletter", "dist", "public");
+const siteUrl = (process.env.PUBLIC_SITE_URL || "https://elishamaposa29-oss-dallyletter-elid-gamma.vercel.app").replace(/\/+$/, "");
 const appShellPath = path.join(root, "app.html");
 if (!fs.existsSync(appShellPath)) throw new Error("Authenticated SPA shell app.html is missing from the production build");
+const appShellHtml = fs.readFileSync(appShellPath, "utf8");
+const appShellOgImages = [...appShellHtml.matchAll(/<meta property="og:image" content="([^"]+)"/g)];
+const expectedSocialImages = [
+  "/social/dallyletter-user-social-preview.png?v=154",
+  "/favicon.svg",
+  "/brand/dallyletter-elidems-logo.svg",
+];
+if (appShellOgImages.length !== expectedSocialImages.length || appShellHtml.includes('rel="image_src"')) {
+  throw new Error("Authenticated app shell must advertise the uploaded artwork first, favicon second and latest brand logo third, without image_src overrides");
+}
+if (expectedSocialImages.some((suffix, index) => !appShellOgImages[index][1].endsWith(suffix))) {
+  throw new Error("Authenticated app shell social image priority order is incorrect");
+}
+for (const socialImageUrl of expectedSocialImages) {
+  const assetPath = new URL(socialImageUrl, siteUrl).pathname;
+  if (!fs.existsSync(path.join(root, assetPath.slice(1)))) {
+    throw new Error("Social preview alternative asset is missing from the production build: " + assetPath);
+  }
+}
 if (fs.existsSync(path.join(root, "index.html"))) throw new Error("Authenticated SPA shell must not occupy /index.html; Vercel needs the root path for the prerendered public homepage");
 const vercelConfig = JSON.parse(fs.readFileSync(path.join(repoRoot, "vercel.json"), "utf8"));
 const rootRewrite = (vercelConfig.rewrites || []).find((route) => route.source === "/");
@@ -18,7 +38,6 @@ const appRewrites = (vercelConfig.rewrites || []).filter((route) => route.destin
 if (appRewrites.length < 20 || (vercelConfig.rewrites || []).some((route) => route.destination === "/index.html")) {
   throw new Error("Vercel authenticated app routes must resolve to /app.html, not the public homepage or a missing /index.html");
 }
-const siteUrl = (process.env.PUBLIC_SITE_URL || "https://elishamaposa29-oss-dallyletter-elid-gamma.vercel.app").replace(/\/+$/, "");
 const siteOrigin = new URL(siteUrl).origin;
 const verificationToken = normalizeGoogleSiteVerificationToken(process.env.GOOGLE_SITE_VERIFICATION);
 // Enforce the HTML-tag token only for the permanent, canonical Vercel production project.
@@ -135,6 +154,18 @@ for (const url of urls) {
   const robots = html.match(/<meta name="robots" content="([^"]+)"/)?.[1];
   const ogImage = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
   const twitterImage = html.match(/<meta name="twitter:image" content="([^"]+)"/)?.[1];
+  const ogImages = [...html.matchAll(/<meta property="og:image" content="([^"]+)"/g)];
+  const expectedSocialImages = [
+    "/social/dallyletter-user-social-preview.png?v=154",
+    "/favicon.svg",
+    "/brand/dallyletter-elidems-logo.svg",
+  ];
+  if (ogImages.length !== expectedSocialImages.length || html.includes('rel="image_src"')) {
+    throw new Error("Public page must advertise uploaded artwork, favicon and latest brand logo in priority order, without image_src overrides: " + url);
+  }
+  if (expectedSocialImages.some((suffix, index) => !ogImages[index][1].endsWith(suffix))) {
+    throw new Error("Public page social image priority order is incorrect: " + url);
+  }
 
   if (!title || !description || !canonical || !robots || !ogImage || !twitterImage) {
     throw new Error("Missing required SEO or social metadata: " + url);
