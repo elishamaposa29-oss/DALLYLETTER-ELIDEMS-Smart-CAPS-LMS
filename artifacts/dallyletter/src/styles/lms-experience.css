@@ -984,3 +984,10 @@ body {
 @media (max-width: 640px) {
   .dl-study-groups-page { padding: 0; background: transparent; }
 }
+
+.dl-study-group-capacity-over {
+  color: #fff3e5 !important;
+  border-color: rgba(255,174,120,.7) !important;
+  background: linear-gradient(115deg, rgba(151,58,35,.82), rgba(111,42,35,.72)) !important;
+  box-shadow: 0 0 0 1px rgba(255,188,137,.16), 0 5px 15px rgba(58,18,10,.18), inset 0 1px 0 rgba(255,235,214,.2);
+}
