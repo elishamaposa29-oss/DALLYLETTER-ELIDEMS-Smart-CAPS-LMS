@@ -10,7 +10,7 @@ const imageChecks = [];
 const fail = (message) => errors.push(message);
 const warn = (message) => warnings.push(message);
 
-async function request(path, accept = "text/html,application/xml,text/plain,*/*", userAgent = "DallyletterPublicDiscoveryAudit/1.0 (+public-site-health-check)") {
+async function request(path, accept = "text/html,application/xml,text/plain,*/*", userAgent = "DallyletterPublicDiscoveryAudit/1.0 (+public-site-health-check)", expectedOrigin = base.origin) {
   const url = new URL(path, base);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -20,7 +20,7 @@ async function request(path, accept = "text/html,application/xml,text/plain,*/*"
       signal: controller.signal,
       headers: { "user-agent": userAgent, accept },
     });
-    if (new URL(response.url).origin !== base.origin) fail(`Unexpected cross-origin redirect for ${url.pathname}: ${response.url}`);
+    if (new URL(response.url).origin !== expectedOrigin) fail(`Unexpected cross-origin redirect for ${url.pathname}: ${response.url}`);
     return { response, body: await response.text(), url };
   } catch (error) {
     fail(`Request failed for ${url.pathname}: ${error.message}`);
@@ -109,11 +109,15 @@ if (imageSitemapResult) {
   const imageEntries = [...imageSitemapResult.body.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((match) => match[1]);
   const requiredImageEntries = [
     { page: "/", image: "/social/dallyletter-og.png" },
-    { page: "/", image: "/images/learner-dashboard-preview.svg" },
-    { page: "/", image: "/images/prefect-dashboard-preview.svg" },
+    { page: "/", image: "/favicon.svg" },
     { page: "/", image: "/founder/elisha-maposa-origin.jpg" },
     { page: "/founder-story/", image: "/founder/elisha-maposa-origin.jpg" },
   ];
+  const allowedRoleScreenshotUrls = new Set([
+    "https://raw.githubusercontent.com/elishamaposa29-oss/DALLYLETTER-ELIDEMS-Smart-CAPS-LMS/showcase-media/latest/learner-dashboard.png",
+    "https://raw.githubusercontent.com/elishamaposa29-oss/DALLYLETTER-ELIDEMS-Smart-CAPS-LMS/showcase-media/latest/prefect-dashboard.png",
+    "https://raw.githubusercontent.com/elishamaposa29-oss/DALLYLETTER-ELIDEMS-Smart-CAPS-LMS/showcase-media/latest/teacher-dashboard.png",
+  ]);
   for (const entry of requiredImageEntries) {
     const pageUrl = base.origin + entry.page;
     const imageUrl = base.origin + entry.image;
@@ -127,15 +131,17 @@ if (imageSitemapResult) {
     for (const match of xml.matchAll(/<image:loc>\s*([^<]+)\s*<\/image:loc>/gi)) {
       try {
         const imageUrl = new URL(match[1].trim());
-        if (imageUrl.origin !== base.origin) fail("Image sitemap contains a non-canonical image URL: " + imageUrl.href);
+        if (imageUrl.origin !== base.origin && !allowedRoleScreenshotUrls.has(imageUrl.href)) fail("Image sitemap contains an unapproved external image URL: " + imageUrl.href);
         else imageUrls.add(imageUrl.href);
       } catch {
         fail("Image sitemap contains an invalid image URL: " + match[1]);
       }
     }
   }
+  const externalRoleImageCount = [...imageUrls].filter((url) => new URL(url).origin !== base.origin).length;
+  if (externalRoleImageCount !== 0 && externalRoleImageCount !== 3) fail("Authenticated role screenshots must be published as a complete three-image set, never partially.");
   for (const imageUrl of imageUrls) {
-    const imageResult = await request(imageUrl, "image/avif,image/webp,image/jpeg,image/png,image/svg+xml,*/*", "Googlebot/2.1 (+http://www.google.com/bot.html)");
+    const imageResult = await request(imageUrl, "image/avif,image/webp,image/jpeg,image/png,image/svg+xml,*/*", "Googlebot/2.1 (+http://www.google.com/bot.html)", new URL(imageUrl).origin);
     if (!imageResult) continue;
     const contentType = imageResult.response.headers.get("content-type") || "";
     if (!imageResult.response.ok) fail("Googlebot image request returned HTTP " + imageResult.response.status + " for " + imageUrl);
