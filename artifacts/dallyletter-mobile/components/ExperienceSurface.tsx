@@ -11,18 +11,18 @@ type ExperienceSurfaceProps = {
 
 const surfaceVariants = {
   standard: {
-    borderColor: "rgba(174,194,218,0.2)",
-    gradient: ["rgba(24,49,79,0.62)", "rgba(10,27,51,0.18)"] as const,
+    borderColor: "rgba(198,216,237,0.24)",
+    gradient: ["rgba(43,72,104,0.48)", "rgba(17,39,64,0.14)"] as const,
     glow: "rgba(2,9,20,0.22)",
   },
   highlight: {
     borderColor: "rgba(231,198,108,0.48)",
-    gradient: ["rgba(231,198,108,0.12)", "rgba(16,35,61,0.42)"] as const,
+    gradient: ["rgba(231,198,108,0.09)", "rgba(25,54,83,0.32)"] as const,
     glow: "rgba(231,198,108,0.08)",
   },
   quiet: {
     borderColor: "rgba(174,194,218,0.12)",
-    gradient: ["rgba(23,43,69,0.36)", "rgba(7,20,38,0.12)"] as const,
+    gradient: ["rgba(32,59,87,0.28)", "rgba(7,20,38,0.12)"] as const,
     glow: "rgba(2,9,20,0.12)",
   },
 };
@@ -74,11 +74,11 @@ export function ExperienceSurface({
           borderRadius: 14,
           borderWidth: 1,
           borderColor: palette.borderColor,
-          backgroundColor: "#10233D",
+          backgroundColor: "#193653",
           shadowColor: palette.glow,
           shadowOffset: { width: 0, height: 8 },
-          shadowOpacity: 0.34,
-          shadowRadius: 18,
+          shadowOpacity: 0.22,
+          shadowRadius: 16,
           elevation: 2,
         },
         style,
