@@ -100,6 +100,20 @@ export function ExperienceSurface({
           style={{ flex: 1 }}
         />
       </Animated.View>
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          top: 0,
+          right: 0,
+          bottom: 0,
+          left: 0,
+          borderRadius: 14,
+          borderWidth: 1.25,
+          borderColor: variant === "highlight" ? "#F0D58A" : "#A9D7F0",
+          opacity: shimmer,
+        }}
+      />
     </Animated.View>
   );
 }
