@@ -148,7 +148,7 @@ export default function OwnerTools() {
 
   const s=StyleSheet.create({
     root:{flex:1,backgroundColor:colors.background},
-    header:{backgroundColor:colors.primary,paddingTop:insets.top+16,paddingHorizontal:18,paddingBottom:18},
+    header:{backgroundColor: "#0B1E3A",paddingTop:insets.top+16,paddingHorizontal:18,paddingBottom:18},
     title:{fontSize:22,fontFamily:"Inter_700Bold",color:"#fff"},
     subtitle:{fontSize:12,color:"rgba(255,255,255,.75)",marginTop:5},
     content:{padding:14,paddingBottom:110,gap:10},

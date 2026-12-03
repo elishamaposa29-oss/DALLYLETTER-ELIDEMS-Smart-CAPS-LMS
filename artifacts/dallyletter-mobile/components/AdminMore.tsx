@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import FeatureHub from "@/components/FeatureHub";
 import BreakElidemsShortcut from "@/components/BreakElidemsShortcut";
+import RecordBookShortcut from "@/components/RecordBookShortcut";
 
 export default function AdminMore() {
   const colors = useColors();
@@ -39,6 +40,7 @@ export default function AdminMore() {
       <View style={{flex:1}}><Text style={{fontSize:15,fontWeight:"700",color:colors.foreground}}>Achievements & Badges</Text><Text style={{fontSize:12,color:colors.mutedForeground,marginTop:3}}>Create learner badges and award achievements</Text></View>
       <Feather name="chevron-right" size={18} color={colors.mutedForeground}/>
     </TouchableOpacity> : null}
+    <RecordBookShortcut />
     <BreakElidemsShortcut />
     <View style={{flex:1}}><FeatureHub /></View>
   </View>;

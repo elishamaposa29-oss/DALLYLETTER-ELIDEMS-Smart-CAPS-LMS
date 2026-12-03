@@ -161,12 +161,12 @@ jobs:
           debug_apk=app/build/outputs/apk/debug/app-debug.apk
           test -s "$debug_apk"
           cp "$debug_apk" ../apk-artifacts/dallyletter-data-v1-debug.apk
-      - name: Generate version 1.0.2 for upgrade test
+      - name: Generate version 1.0.3 for upgrade test
         working-directory: artifacts/dallyletter-mobile
         run: |
-          node -e 'const fs=require("fs"); const p="app.json"; const j=JSON.parse(fs.readFileSync(p,"utf8")); j.expo.version="1.0.2"; j.expo.android.versionCode=3; fs.writeFileSync(p, JSON.stringify(j,null,2)+"\n");'
+          node -e 'const fs=require("fs"); const p="app.json"; const j=JSON.parse(fs.readFileSync(p,"utf8")); j.expo.version="1.0.3"; j.expo.android.versionCode=4; fs.writeFileSync(p, JSON.stringify(j,null,2)+"\n");'
           pnpm exec expo prebuild --platform android --no-install
-      - name: Enable embedded JavaScript bundle in CI debug variant after v1.0.2 prebuild
+      - name: Enable embedded JavaScript bundle in CI debug variant after v1.0.3 prebuild
         working-directory: artifacts/dallyletter-mobile/android
         shell: bash
         run: |
@@ -199,15 +199,40 @@ jobs:
           apksigner_bin="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$aapt_bin" && test -x "$apksigner_bin"
           badging="$("$aapt_bin" dump badging "$apk")"
-          grep -Fq "package: name='com.dallyletter.elidems' versionCode='3' versionName='1.0.2'" <<<"$badging"
+          grep -Fq "package: name='com.dallyletter.elidems' versionCode='4' versionName='1.0.3'" <<<"$badging"
           if grep -q "application-debuggable" <<<"$badging"; then echo "::error::Updated release APK must not be debuggable"; exit 1; fi
           "$apksigner_bin" verify --verbose "$apk"
-          cp "$apk" ../apk-artifacts/dallyletter-v1.0.2.apk
-          # Build the matching version 1.0.2 debug APK using the same CI debug
+          cp "$apk" ../apk-artifacts/dallyletter-v1.0.3.apk
+          # Build the matching version 1.0.3 debug APK using the same CI debug
           # signing key; the upgrade test installs it over the v1.0.0 debug twin.
           debug_apk=app/build/outputs/apk/debug/app-debug.apk
           test -s "$debug_apk"
-          cp "$debug_apk" ../apk-artifacts/dallyletter-data-v1.0.2-debug.apk
+          cp "$debug_apk" ../apk-artifacts/dallyletter-data-v1.0.3-debug.apk
+      - name: Verify upgrade signing continuity with the published v1.0.2 APK
+        working-directory: artifacts/dallyletter-mobile/android
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          apksigner_bin="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          current_apk=app/build/outputs/apk/release/app-release.apk
+          previous_apk="$RUNNER_TEMP/dallyletter-v1.0.2.apk"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/mobile-v1.0.2/dallyletter-v1.0.2.apk" \
+            --output "$previous_apk"
+          current_cert="$("$apksigner_bin" verify --print-certs "$current_apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ { print tolower($2); exit }')"
+          previous_cert="$("$apksigner_bin" verify --print-certs "$previous_apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ { print tolower($2); exit }')"
+          if [ -z "$current_cert" ] || [ -z "$previous_cert" ]; then
+            echo "::error::Could not establish APK signing identity; refusing to publish an upgrade candidate."
+            exit 1
+          fi
+          if [ "$current_cert" != "$previous_cert" ]; then
+            echo "::error::The v1.0.3 APK is signed with a different certificate from the published v1.0.2 APK."
+            echo "::error::Do not publish: Android will reject an in-place upgrade and users may lose app-private data if told to uninstall."
+            echo "Previous certificate SHA-256: $previous_cert"
+            echo "Candidate certificate SHA-256: $current_cert"
+            exit 1
+          fi
+          echo "Verified stable Android signing certificate continuity: $current_cert"
       - name: Generate APK checksums and build metadata
         if: success()
         env:
@@ -224,7 +249,7 @@ jobs:
               # standalone release APKs. Keep its checksum manifest scoped to
               # those exact files; CI-only debuggable APKs are uploaded separately
               # and must not make release publication fail with missing-file errors.
-              sha256sum dallyletter-v1.apk dallyletter-v1.0.2.apk > checksums.sha256
+              sha256sum dallyletter-v1.apk dallyletter-v1.0.3.apk > checksums.sha256
             )
           fi
           {
@@ -233,8 +258,8 @@ jobs:
             echo "application_id=com.dallyletter.elidems"
             echo "apk_v1_version=1.0.0"
             echo "apk_v1_versionCode=1"
-            echo "apk_v1.0.2_version=1.0.2"
-            echo "apk_v1.0.2_versionCode=3"
+            echo "apk_v1.0.3_version=1.0.3"
+            echo "apk_v1.0.3_versionCode=4"
           } > artifacts/dallyletter-mobile/apk-artifacts/build-metadata.txt
       - name: Upload candidate APKs for emulator smoke test
         if: success()
@@ -243,7 +268,7 @@ jobs:
           name: dallyletter-android-candidate-apk
           path: |
             artifacts/dallyletter-mobile/apk-artifacts/dallyletter-v1.apk
-            artifacts/dallyletter-mobile/apk-artifacts/dallyletter-v1.0.2.apk
+            artifacts/dallyletter-mobile/apk-artifacts/dallyletter-v1.0.3.apk
             artifacts/dallyletter-mobile/apk-artifacts/checksums.sha256
             artifacts/dallyletter-mobile/apk-artifacts/build-metadata.txt
           if-no-files-found: error
@@ -255,7 +280,7 @@ jobs:
           name: dallyletter-ci-upgrade-test-apks
           path: |
             artifacts/dallyletter-mobile/apk-artifacts/dallyletter-data-v1-debug.apk
-            artifacts/dallyletter-mobile/apk-artifacts/dallyletter-data-v1.0.2-debug.apk
+            artifacts/dallyletter-mobile/apk-artifacts/dallyletter-data-v1.0.3-debug.apk
           if-no-files-found: error
           retention-days: 1
   emulator-smoke:
@@ -364,8 +389,8 @@ jobs:
           mkdir -p artifacts/dallyletter-mobile/android/app/build/outputs/apk/release
           cp /tmp/dallyletter-apks/dallyletter-v1.apk /tmp/dallyletter-v1.apk
           cp /tmp/dallyletter-data-apks/dallyletter-data-v1-debug.apk /tmp/dallyletter-data-v1-debug.apk
-          cp /tmp/dallyletter-data-apks/dallyletter-data-v1.0.2-debug.apk /tmp/dallyletter-data-v1.0.2-debug.apk
-          cp /tmp/dallyletter-apks/dallyletter-v1.0.2.apk artifacts/dallyletter-mobile/android/app/build/outputs/apk/release/app-release.apk
+          cp /tmp/dallyletter-data-apks/dallyletter-data-v1.0.3-debug.apk /tmp/dallyletter-data-v1.0.3-debug.apk
+          cp /tmp/dallyletter-apks/dallyletter-v1.0.3.apk artifacts/dallyletter-mobile/android/app/build/outputs/apk/release/app-release.apk
       - name: Warm deployed API before authenticated emulator smoke tests
         env:
           API_BASE_URL: ${{ env.EXPO_PUBLIC_API_BASE_URL }}
@@ -487,11 +512,11 @@ jobs:
             /tmp/dallyletter-login-ready.xml
             /tmp/dallyletter-login-error.xml
             /tmp/dallyletter-ui-signup.xml
-            /tmp/dallyletter-ui-v1.0.2.xml
+            /tmp/dallyletter-ui-v1.0.3.xml
             /tmp/dallyletter-v1.png
             /tmp/dallyletter-login-error.png
             /tmp/dallyletter-signup.png
-            /tmp/dallyletter-v1.0.2.png
+            /tmp/dallyletter-v1.0.3.png
             /tmp/dallyletter-release-upgrade.xml
             /tmp/dallyletter-release-upgrade.png
           if-no-files-found: warn

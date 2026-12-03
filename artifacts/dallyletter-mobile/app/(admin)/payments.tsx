@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { ExperienceSurface } from "@/components/ExperienceSurface";
 import { useListPayments, useListUsers, useRecordPayment } from "@workspace/api-client-react";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
@@ -61,7 +62,7 @@ export default function AdminPayments() {
   const s = StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
-      backgroundColor: colors.primary,
+      backgroundColor: "#0B1E3A",
       paddingTop: top + 16,
       paddingBottom: 20,
       paddingHorizontal: 20,
@@ -152,7 +153,7 @@ export default function AdminPayments() {
         renderItem={({ item: p }) => {
           const col = statusColor[p.status] ?? "#9ca3af";
           return (
-            <View style={s.card}>
+            <ExperienceSurface style={s.card}>
               <View style={s.avatar}>
                 <Feather name="user" size={18} color={colors.primary} />
               </View>
@@ -166,7 +167,7 @@ export default function AdminPayments() {
                   <Text style={[s.statusText, { color: col }]}>{p.status.toUpperCase()}</Text>
                 </View>
               </View>
-            </View>
+            </ExperienceSurface>
           );
         }}
       />

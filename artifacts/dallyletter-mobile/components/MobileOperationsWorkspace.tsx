@@ -2,15 +2,15 @@ import { FeedbackMessage } from "@/components/FeedbackMessage";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, ActivityIndicator, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { getApiUrl } from "@workspace/api-client-react";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 
 type Row=Record<string,any>;
 type Tab="attendance"|"permissions"|"communities"|"notifications";
 export default function MobileOperationsWorkspace(){
- const colors=useColors();const {user,token,isLoading}=useAuth();const role=String(user?.role||"").toLowerCase();const student=["student","prefect"].includes(role);const staff=["owner","platform_owner","manager","senior_manager","junior_manager"].includes(role)||Boolean((user as any)?.isManager);const managerRole=["manager","senior_manager","junior_manager"].includes(role)||Boolean((user as any)?.isManager);
- const [tab,setTab]=useState<Tab>("attendance");const [loading,setLoading]=useState(false);const [error,setError]=useState("");
+ const colors=useColors();const params=useLocalSearchParams<{tab?:string}>();const {user,token,isLoading}=useAuth();const role=String(user?.role||"").toLowerCase();const student=["student","prefect"].includes(role);const staff=["owner","platform_owner","manager","senior_manager","junior_manager"].includes(role)||Boolean((user as any)?.isManager);const managerRole=["manager","senior_manager","junior_manager"].includes(role)||Boolean((user as any)?.isManager);
+ const [tab,setTab]=useState<Tab>(params.tab==="notifications"?"notifications":"attendance");const [loading,setLoading]=useState(false);const [error,setError]=useState("");
  const [classes,setClasses]=useState<Row[]>([]);const [classId,setClassId]=useState<number|null>(null);const [attendance,setAttendance]=useState<Row[]>([]);const [mine,setMine]=useState<Row[]>([]);const [myEnrollments,setMyEnrollments]=useState<Row[]>([]);const [attendanceStats,setAttendanceStats]=useState<Row|null>(null);
  const [incoming,setIncoming]=useState<Row[]>([]);const [requests,setRequests]=useState<Row[]>([]);const [reports,setReports]=useState<Row[]>([]);const [reportReviewNote,setReportReviewNote]=useState("");const [permissionLessons,setPermissionLessons]=useState<Row[]>([]);const [permissionExercises,setPermissionExercises]=useState<Row[]>([]);const [requestType,setRequestType]=useState<"lesson"|"exercise">("lesson");const [requestContentId,setRequestContentId]=useState("");const [requestAction,setRequestAction]=useState("edit");const [communities,setCommunities]=useState<Row[]>([]);const [groups,setGroups]=useState<Row[]>([]);
  const [name,setName]=useState("");const [description,setDescription]=useState("");const [communityId,setCommunityId]=useState<number|null>(null);const [groupId,setGroupId]=useState<number|null>(null);const requestActions=requestType==="lesson"?["edit","create_exercise","delete","notify"]:["edit","delete"];

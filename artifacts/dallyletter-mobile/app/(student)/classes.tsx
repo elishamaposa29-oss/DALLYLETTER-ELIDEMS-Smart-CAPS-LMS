@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { ExperienceSurface } from "@/components/ExperienceSurface";
 import { useListClasses, useRaiseHand } from "@workspace/api-client-react";
 import * as Haptics from "expo-haptics";
 import * as Linking from "expo-linking";
@@ -34,7 +35,7 @@ export default function StudentClasses() {
   const s = StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
-      backgroundColor: colors.primary,
+      backgroundColor: "#0B1E3A",
       paddingTop: top + 16,
       paddingBottom: 20,
       paddingHorizontal: 20,
@@ -114,7 +115,7 @@ export default function StudentClasses() {
           classes.map((cls: any) => {
             const col = statusColor[cls.status] ?? "#6b7280";
             return (
-              <View key={cls.id} style={s.card}>
+              <ExperienceSurface key={cls.id} style={s.card}>
                 <View style={s.cardTop}>
                   <Text style={s.classTitle} numberOfLines={2}>{cls.title}</Text>
                   <View style={[s.statusBadge, { backgroundColor: col + "20" }]}>
@@ -143,7 +144,7 @@ export default function StudentClasses() {
                     <Text style={{ fontSize: 18 }}>✋</Text>
                   </TouchableOpacity>
                 </View>
-              </View>
+              </ExperienceSurface>
             );
           })
         )}

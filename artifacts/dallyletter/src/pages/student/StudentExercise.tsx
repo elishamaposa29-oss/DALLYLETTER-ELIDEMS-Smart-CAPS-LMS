@@ -411,7 +411,7 @@ function DrawBox({
   return (
     <div className="space-y-2">
       {!readOnly && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-background p-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-background p-2" data-draw-toolbar="">
           {(["pen", "paint", "eraser", "text", "pointer", "select"] as const).map((item) => (
             <Button
               key={item}
@@ -618,7 +618,7 @@ export default function StudentExercise() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-5xl space-y-4 p-3 sm:p-4">
+      <div className="dl-student-exercise mx-auto max-w-5xl space-y-4 p-3 sm:p-4">
         <Card>
           <CardHeader>
             <CardTitle className="text-xl font-black text-[#0A1931] dark:text-[#FFF8E1]">{data.exercise.title}</CardTitle>

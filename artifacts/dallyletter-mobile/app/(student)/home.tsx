@@ -5,6 +5,7 @@ import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { ExperienceSurface } from "@/components/ExperienceSurface";
 
 export default function StudentHome() {
   const colors = useColors();
@@ -30,10 +31,12 @@ export default function StudentHome() {
   const s = StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
-      backgroundColor: colors.primary,
+      backgroundColor: "#0B1E3A",
+      borderBottomWidth: 1,
+      borderBottomColor: "rgba(231,198,108,0.32)",
       paddingTop: top + 16,
-      paddingBottom: 28,
-      paddingHorizontal: 20,
+      paddingBottom: 20,
+      paddingHorizontal: 16,
     },
     headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
     greeting: { fontSize: 13, color: "rgba(255,255,255,0.7)", fontFamily: "Inter_400Regular" },
@@ -56,22 +59,13 @@ export default function StudentHome() {
       backgroundColor: colors.accent,
     },
     scroll: { flex: 1 },
-    content: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 100, width: "100%", maxWidth: 1180, alignSelf: "center" },
+    content: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 100, width: "100%", maxWidth: 1180, alignSelf: "center" },
     sectionTitle: { fontSize: 16, fontFamily: "Inter_700Bold", color: colors.foreground, marginBottom: 12 },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginBottom: 24 },
     actionCard: {
-      width: "47%",
-      backgroundColor: colors.card,
-      borderRadius: colors.radius,
+      width: "100%",
       padding: 16,
       alignItems: "flex-start",
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.06,
-      shadowRadius: 4,
-      elevation: 2,
-      borderWidth: 1,
-      borderColor: colors.border,
     },
     actionIcon: {
       width: 40,
@@ -143,33 +137,35 @@ export default function StudentHome() {
         <Text style={s.sectionTitle}>Quick Access</Text>
         <View style={s.grid}>
           {quickActions.map((a) => (
-            <TouchableOpacity key={a.label} style={s.actionCard} onPress={() => router.push(a.route)}>
-              <View style={[s.actionIcon, { backgroundColor: a.color + "20" }]}>
-                <Feather name={a.icon} size={20} color={a.color} />
-              </View>
-              <Text style={s.actionLabel}>{a.label}</Text>
-            </TouchableOpacity>
+            <ExperienceSurface key={a.label} style={{ width: "47%" }} variant="highlight">
+              <TouchableOpacity accessibilityRole="button" style={s.actionCard} onPress={() => router.push(a.route)}>
+                <View style={[s.actionIcon, { backgroundColor: a.color + "20" }]}>
+                  <Feather name={a.icon} size={20} color={a.color} />
+                </View>
+                <Text style={s.actionLabel}>{a.label}</Text>
+              </TouchableOpacity>
+            </ExperienceSurface>
           ))}
         </View>
 
         <Text style={s.sectionTitle}>Overview</Text>
         <View style={s.statsRow}>
-          <View style={s.statCard}>
+          <ExperienceSurface style={s.statCard}>
             <Text style={s.statNum}>{stats?.totalLessons ?? "—"}</Text>
             <Text style={s.statLabel}>Lessons</Text>
-          </View>
-          <View style={s.statCard}>
+          </ExperienceSurface>
+          <ExperienceSurface style={s.statCard}>
             <Text style={s.statNum}>{stats?.totalClasses ?? "—"}</Text>
             <Text style={s.statLabel}>Live Classes</Text>
-          </View>
-          <View style={s.statCard}>
+          </ExperienceSurface>
+          <ExperienceSurface style={s.statCard}>
             <Text style={s.statNum}>{stats?.totalStudents ?? "—"}</Text>
             <Text style={s.statLabel}>Students</Text>
-          </View>
+          </ExperienceSurface>
         </View>
 
         <Text style={s.sectionTitle}>Notifications</Text>
-        <View style={s.notifCard}>
+        <ExperienceSurface style={s.notifCard}>
           {notifications && notifications.length > 0 ? (
             notifications.slice(0, 5).map((n: any) => (
               <View key={n.id} style={s.notifRow}>
@@ -180,7 +176,7 @@ export default function StudentHome() {
           ) : (
             <Text style={s.emptyText}>No notifications yet</Text>
           )}
-        </View>
+        </ExperienceSurface>
       </ScrollView>
     </View>
   );

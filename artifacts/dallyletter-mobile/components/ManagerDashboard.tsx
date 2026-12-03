@@ -59,7 +59,7 @@ export default function ManagerDashboard(){
  },[panel,request,allowed,permissionData]);
  useEffect(()=>{if(!permissionLoading&&allowed)void load();},[load,permissionLoading,allowed]);
  const s=StyleSheet.create({
-  root:{flex:1,backgroundColor:colors.background},header:{backgroundColor:colors.primary,paddingTop:insets.top+14,paddingHorizontal:18,paddingBottom:18},
+  root:{flex:1,backgroundColor:colors.background},header:{backgroundColor: "#0B1E3A",paddingTop:insets.top+14,paddingHorizontal:18,paddingBottom:18},
   title:{fontSize:23,fontFamily:"Inter_700Bold",color:"#fff"},subtitle:{fontSize:12,color:"rgba(255,255,255,.75)",marginTop:5},
   content:{padding:14,paddingBottom:110,gap:10},card:{backgroundColor:colors.card,borderColor:colors.border,borderWidth:1,borderRadius:12,padding:13,gap:5},
   row:{flexDirection:"row",alignItems:"center",gap:8},heading:{fontSize:15,fontFamily:"Inter_700Bold",color:colors.foreground},body:{fontSize:13,color:colors.foreground},muted:{fontSize:12,color:colors.mutedForeground,lineHeight:17},

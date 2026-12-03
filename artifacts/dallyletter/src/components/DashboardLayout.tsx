@@ -356,7 +356,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             <div key={item.href}>
               {sectionEl}
               <Link href={item.href} onClick={onNav}>
-                <div className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 group ${isActive ? "bg-white/15 text-white shadow-sm" : "text-white/60 hover:text-white hover:bg-white/10"}`}>
+                <div className={`dl-nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 group ${isActive ? "dl-nav-item-active bg-white/15 text-white shadow-sm" : "text-white/60 hover:text-white hover:bg-white/10"}`}>
                   <Icon className={`h-4 w-4 shrink-0 ${isActive ? "text-white" : item.accent ? item.accent + " opacity-80" : "text-white/50 group-hover:text-white/80"}`} />
                   <span className="truncate">{item.label}</span>
                   <DUnreadBadge count={unreadCount} />
@@ -434,7 +434,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen bg-background flex flex-col md:flex-row">
+    <div className="dl-shell min-h-screen bg-background flex flex-col md:flex-row">
       <header className="md:hidden flex items-center justify-between px-4 py-3 border-b bg-[#0a1628] sticky top-0 z-30">
         <div className="flex items-center gap-2">
           <img src="/favicon.svg" alt="Dallyletter Elidems logo" className="h-9 w-9 rounded-lg" />

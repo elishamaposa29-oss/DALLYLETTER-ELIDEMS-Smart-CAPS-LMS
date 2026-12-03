@@ -1,0 +1,1334 @@
+/* Dallyletter LMS experience system — additive, role-neutral visual foundations. */
+:root {
+  --dl-ink: #071326;
+  --dl-navy: #0a1b33;
+  --dl-panel: #102541;
+  --dl-panel-raised: #142d4c;
+  --dl-gold: #e7c66c;
+  --dl-gold-bright: #ffdf83;
+  --dl-silver: #c9d4e2;
+  --dl-line: rgba(201, 212, 226, .14);
+  --dl-glow: rgba(231, 198, 108, .16);
+  --dl-motion-fast: 160ms;
+  --dl-motion-base: 240ms;
+  --dl-motion-slow: 420ms;
+}
+html { scroll-behavior: smooth; }
+body {
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+:where(button, a, input, textarea, select, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--dl-gold-bright);
+  outline-offset: 3px;
+}
+:where(button, a, [role="button"]) {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(button, a, [role="button"]):not(:disabled) {
+  transition: transform var(--dl-motion-fast) ease, box-shadow var(--dl-motion-base) ease,
+    border-color var(--dl-motion-base) ease, background-color var(--dl-motion-base) ease;
+}
+:where(button, [role="button"]):not(:disabled):active {
+  transform: translateY(1px) scale(.985);
+}
+:where(input, textarea, select) {
+  transition: border-color var(--dl-motion-base) ease, box-shadow var(--dl-motion-base) ease;
+}
+:where(input, textarea, select):focus {
+  box-shadow: 0 0 0 3px var(--dl-glow);
+}
+/* Consistent depth for the existing dashboard surfaces without changing their content or routes. */
+[data-slot="card"], .dl-workspace-card, .dl-dashboard-card {
+  border-color: var(--dl-line);
+  box-shadow: 0 10px 30px rgba(2, 9, 20, .12);
+  transition: border-color var(--dl-motion-base) ease, box-shadow var(--dl-motion-base) ease,
+    transform var(--dl-motion-base) cubic-bezier(.2,.75,.25,1);
+}
+[data-slot="card"]:hover, .dl-workspace-card:hover, .dl-dashboard-card:hover {
+  border-color: rgba(231, 198, 108, .38);
+  box-shadow: 0 16px 38px rgba(2, 9, 20, .2), 0 0 22px rgba(231, 198, 108, .055);
+}
+:where(.dark) :where(input, textarea, select) {
+  border-color: rgba(201, 212, 226, .2);
+}
+::selection { background: rgba(231, 198, 108, .3); color: inherit; }
+/* Motion is informative, brief and never required to understand state. */
+@keyframes dl-soft-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.dl-motion-enter { animation: dl-soft-arrive var(--dl-motion-slow) both; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .dl-interactive-lift:hover { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+@media (max-width: 640px) {
+  :root { --dl-motion-slow: 280ms; }
+  body { overscroll-behavior-y: contain; }
+}
+
+/* App-wide advanced experience layer: compact, dark, tactile and legible. */
+html, body, #root { min-height: 100%; background: #071426; }
+body { background-image: radial-gradient(ellipse at 12% 0%, rgba(42, 91, 137, .17), transparent 38%), radial-gradient(ellipse at 88% 8%, rgba(231, 198, 108, .09), transparent 32%); background-attachment: fixed; }
+.bg-white, .bg-background\/95 { background-color: #10233d !important; }
+.text-black { color: #e8eef7 !important; }
+.border-gray-100, .border-gray-200, .border-slate-100, .border-slate-200 { border-color: rgba(174, 194, 218, .16) !important; }
+.shadow-sm, .shadow, .shadow-md { box-shadow: 0 8px 26px rgba(0, 7, 18, .2), inset 0 1px 0 rgba(255,255,255,.025) !important; }
+.p-6 { padding: 1rem !important; }
+.gap-6 { gap: 1rem !important; }
+.space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem !important; }
+.dl-panel, .dl-surface {
+  position: relative; isolation: isolate; overflow: hidden;
+  border: 1px solid rgba(201, 212, 226, .16);
+  border-radius: 1rem;
+  background: linear-gradient(145deg, rgba(20, 45, 76, .96), rgba(10, 27, 49, .98));
+  box-shadow: 0 12px 32px rgba(0, 7, 18, .24), inset 0 1px 0 rgba(255,255,255,.035);
+}
+.dl-panel::before, .dl-surface::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(231,198,108,.62), rgba(201,212,226,.18), transparent);
+}
+.dl-glass {
+  border: 1px solid rgba(201,212,226,.18);
+  background: rgba(10, 27, 49, .76);
+  box-shadow: 0 12px 32px rgba(0, 7, 18, .24);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+}
+.dl-action-glow { box-shadow: 0 0 0 1px rgba(231,198,108,.28), 0 0 24px rgba(231,198,108,.13); }
+.dl-section-heading { color: #f1e5c2; letter-spacing: .025em; }
+.dl-compact { gap: .625rem !important; }
+.dl-motion-enter { animation: dl-soft-arrive 320ms cubic-bezier(.2,.75,.25,1) both; }
+@keyframes dl-gold-scan { 0% { transform: translateX(-120%); opacity: 0; } 25% { opacity: .45; } 100% { transform: translateX(220%); opacity: 0; } }
+.dl-animated-edge { position: relative; overflow: hidden; }
+.dl-animated-edge::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(231,198,108,.13), transparent);
+  animation: dl-gold-scan 5.5s ease-in-out infinite; pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-animated-edge::after { animation: none !important; }
+}
+
+/* Focused marking-centre skin. Keep learner answer canvases as white paper for accurate annotation contrast. */
+.dl-shell [data-marking-toolbar] {
+  border-color: rgba(231,198,108,.38);
+  background: linear-gradient(135deg, rgba(8,24,45,.98), rgba(17,43,70,.97));
+}
+.dl-shell [data-marking-toolbar] button {
+  border-radius: .65rem;
+  min-height: 2.1rem;
+}
+.dl-shell [data-marking-toolbar] button[aria-pressed="true"],
+.dl-shell [data-marking-toolbar] button[data-state="on"] {
+  box-shadow: 0 0 0 1px rgba(231,198,108,.45), 0 0 18px rgba(231,198,108,.16);
+}
+.dl-marking-workspace :is(input, textarea, select) {
+  color: #edf3fb;
+  border-color: rgba(165,188,215,.28);
+  background-color: #10233d;
+}
+.dl-marking-workspace :is(input, textarea, select)::placeholder { color: #9eafc3; }
+.dl-marking-workspace canvas.bg-white { background: #fff !important; }
+.dl-marking-workspace [class*="bg-amber-50"],
+.dl-marking-workspace [class*="bg-emerald-50"],
+.dl-marking-workspace [class*="bg-green-50"],
+.dl-marking-workspace [class*="bg-red-50"] {
+  background-color: #142d4c !important;
+  color: #e8eef7 !important;
+  border-color: rgba(201,212,226,.2) !important;
+}
+.dl-marking-workspace [class*="text-amber-8"],
+.dl-marking-workspace [class*="text-emerald-9"],
+.dl-marking-workspace [class*="text-green-8"],
+.dl-marking-workspace [class*="text-red-8"] { color: #e8eef7 !important; }
+.dl-shell [data-marking-surface] {
+  border-color: rgba(231,198,108,.3);
+  box-shadow: 0 10px 26px rgba(0,7,18,.2);
+}
+.dl-marking-workspace .sticky { border-color: rgba(231,198,108,.24); }
+@media (max-width: 640px) {
+  .dl-marking-workspace { padding-inline: .65rem; }
+  .dl-shell [data-marking-toolbar] { top: .5rem; max-height: 42vh; overflow-y: auto; }
+}
+
+/* No blanket conversion of utility colours or spacing. Component semantics are styled
+   within .dl-shell below; feature-owned paper, status, and media surfaces remain intact. */
+
+/* Shared role-shell polish: clearer active location, compact surfaces and layered overlays. */
+.dl-shell { color: #e8f0f8; }
+.dl-shell main > div { background-color: #0d2340; }
+.dl-shell aside { border-right: 1px solid rgba(201,212,226,.12); }
+.dl-shell header { border-bottom-color: rgba(231,198,108,.25) !important; box-shadow: 0 8px 24px rgba(0,7,18,.2); }
+.dl-nav-item { position: relative; min-height: 2.5rem; }
+.dl-nav-item-active {
+  background: linear-gradient(100deg, rgba(231,198,108,.2), rgba(231,198,108,.055)) !important;
+  color: #fff4d6 !important;
+  box-shadow: inset 2px 0 0 #e7c66c, 0 5px 18px rgba(0,7,18,.16) !important;
+}
+.dl-nav-item-active svg { color: #f1d88f !important; }
+.dl-shell [role="dialog"], .dl-shell [data-slot="dialog-content"],
+.dl-shell [data-slot="sheet-content"], .dl-shell [data-radix-popper-content-wrapper] > * {
+  border-color: rgba(201,212,226,.18);
+}
+.dl-shell [data-slot="dialog-content"], .dl-shell [data-slot="sheet-content"] {
+  background: linear-gradient(145deg, #142d4c, #0b1d34) !important;
+  color: #e8eef7;
+  box-shadow: 0 24px 70px rgba(0,0,0,.45);
+}
+.dl-shell :where(button, a, [role="button"]) { transition-timing-function: cubic-bezier(.2,.75,.25,1); }
+.dl-shell :where(button, a, [role="button"]):focus-visible {
+  outline-color: #ffdf83;
+  box-shadow: 0 0 0 3px rgba(231,198,108,.18);
+}
+
+
+/* Shared component treatment: scope to the authenticated LMS shell so public pages,
+   paper canvases, embedded media and third-party content keep their own semantics. */
+.dl-shell [data-slot="button"] {
+  border-radius: .72rem;
+  transition: transform var(--dl-motion-fast) cubic-bezier(.2,.75,.25,1),
+    box-shadow var(--dl-motion-base) ease, border-color var(--dl-motion-base) ease,
+    background-color var(--dl-motion-base) ease;
+}
+.dl-shell [data-slot="button"]:not(:disabled):active { transform: translateY(1px) scale(.985); }
+.dl-shell [data-slot="button"]:focus-visible {
+  outline: 2px solid var(--dl-gold-bright);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(231,198,108,.14);
+}
+.dl-shell [data-slot="card"] {
+  border-color: rgba(177,205,230,.22);
+  background-color: #173653;
+  background-image:
+    radial-gradient(ellipse at 8% 0%, rgba(111,174,218,.13), transparent 48%),
+    linear-gradient(145deg, rgba(35,73,105,.78), rgba(15,39,65,.94));
+  box-shadow: 0 12px 30px rgba(0,8,22,.18), inset 0 1px 0 rgba(255,255,255,.07);
+}
+.dl-shell [data-slot="card"]:hover {
+  border-color: rgba(231,198,108,.34);
+  box-shadow: 0 16px 38px rgba(2,9,20,.24), 0 0 20px rgba(231,198,108,.06);
+}
+.dl-shell :is([data-slot="dialog-content"],[data-slot="sheet-content"],
+  [data-slot="popover-content"],[data-slot="dropdown-menu-content"],
+  [data-slot="select-content"],[data-slot="command"]) {
+  border: 1px solid rgba(201,212,226,.2);
+  border-radius: 1rem;
+  background: linear-gradient(145deg,#142d4c,#0b1d34);
+  color: #e8eef7;
+  box-shadow: 0 24px 70px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.035);
+}
+.dl-shell :is(input,textarea,select,[role="combobox"]) {
+  border-color: rgba(174,194,218,.24);
+  border-radius: .68rem;
+}
+.dl-shell :is(input,textarea,select,[role="combobox"]):focus-visible {
+  border-color: rgba(231,198,108,.72);
+  outline: 2px solid rgba(255,223,131,.52);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(231,198,108,.12);
+}
+.dl-shell [data-slot="tabs-list"] {
+  border: 1px solid rgba(201,212,226,.13);
+  border-radius: .85rem;
+  background: rgba(5,17,32,.56);
+  padding: .25rem;
+}
+.dl-shell [data-slot="tabs-trigger"][data-state="active"] {
+  border: 1px solid rgba(231,198,108,.28);
+  border-radius: .65rem;
+  background: linear-gradient(120deg,rgba(231,198,108,.2),rgba(231,198,108,.07));
+  color: #fff1c9;
+  box-shadow: 0 4px 14px rgba(0,0,0,.16);
+}
+.dl-shell [role="progressbar"] {
+  border: 1px solid rgba(201,212,226,.12);
+  background: rgba(201,212,226,.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.dl-shell :is([data-slot="badge"],.dl-status-pill) {
+  border: 1px solid rgba(201,212,226,.2);
+  border-radius: 999px;
+  letter-spacing: .015em;
+}
+.dl-shell :is([data-slot="table"],table) thead {
+  color: #f1e5c2;
+  background: rgba(231,198,108,.055);
+}
+.dl-shell :is([data-slot="table"],table) tbody tr {
+  border-color: rgba(201,212,226,.1);
+  transition: background-color var(--dl-motion-fast) ease;
+}
+.dl-shell :is([data-slot="table"],table) tbody tr:hover { background: rgba(231,198,108,.045); }
+.dl-shell [role="alert"],.dl-shell [data-sonner-toast] {
+  border-color: rgba(201,212,226,.2);
+  background: linear-gradient(145deg,#142d4c,#0b1d34);
+  color: #e8eef7;
+  box-shadow: 0 14px 36px rgba(0,0,0,.3);
+}
+.dl-shell :is([data-slot="skeleton"],.dl-skeleton) {
+  background: linear-gradient(100deg,rgba(201,212,226,.06) 20%,rgba(201,212,226,.13) 38%,rgba(201,212,226,.06) 56%);
+  background-size: 220% 100%;
+  animation: dl-skeleton-shift 1.8s ease-in-out infinite;
+}
+@keyframes dl-skeleton-shift { to { background-position-x: -220%; } }
+@media (prefers-reduced-motion: reduce) {
+  .dl-shell :is([data-slot="skeleton"],.dl-skeleton) { animation: none !important; }
+}
+@media (max-width: 640px) {
+  .dl-shell [data-slot="button"] { min-height: 2.5rem; }
+  .dl-shell :is([data-slot="dialog-content"],[data-slot="sheet-content"]) { max-width: calc(100vw - 1rem); }
+}
+
+
+/* Semantic coverage for common Radix/shadcn, native HTML and media surfaces.
+   Keep this inside the authenticated shell; paper canvases are intentionally excluded. */
+.dl-shell :is([role="menu"],[role="listbox"],[role="tree"],[data-radix-menu-content],
+  [data-radix-select-content],[data-radix-context-menu-content]) {
+  border: 1px solid rgba(201,212,226,.2);
+  border-radius: .9rem;
+  background: linear-gradient(150deg,#142d4c,#091a30);
+  color: #e8eef7;
+  box-shadow: 0 22px 56px rgba(0,0,0,.4);
+  padding: .35rem;
+}
+.dl-shell :is([role="menuitem"],[role="option"],[role="treeitem"]) {
+  border-radius: .55rem;
+  transition: background-color var(--dl-motion-fast) ease, color var(--dl-motion-fast) ease;
+}
+.dl-shell :is([role="menuitem"],[role="option"],[role="treeitem"]):is(:hover,[data-highlighted],[aria-selected="true"]) {
+  background: rgba(231,198,108,.12);
+  color: #fff1c9;
+}
+.dl-shell :is([role="tablist"],[data-slot="tabs-list"]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  border: 1px solid rgba(201,212,226,.13);
+  border-radius: .85rem;
+  background: rgba(5,17,32,.56);
+  padding: .25rem;
+}
+.dl-shell :is([role="tab"],[data-slot="tabs-trigger"]) {
+  border-radius: .62rem;
+  transition: background-color var(--dl-motion-fast) ease, color var(--dl-motion-fast) ease;
+}
+.dl-shell :is([role="tab"],[data-slot="tabs-trigger"])[aria-selected="true"],
+.dl-shell [data-slot="tabs-trigger"][data-state="active"] {
+  background: linear-gradient(120deg,rgba(231,198,108,.2),rgba(231,198,108,.07));
+  color: #fff1c9;
+  box-shadow: inset 0 0 0 1px rgba(231,198,108,.24);
+}
+.dl-shell :is([role="tooltip"],[data-slot="tooltip-content"]) {
+  border: 1px solid rgba(201,212,226,.2);
+  border-radius: .55rem;
+  background: #091a30;
+  color: #e8eef7;
+  box-shadow: 0 10px 28px rgba(0,0,0,.3);
+}
+.dl-shell :is(input[type="text"],input[type="email"],input[type="password"],input[type="search"],
+  input[type="number"],input[type="url"],input[type="date"],input[type="time"],
+  textarea,select,[contenteditable="true"]) {
+  background-color: rgba(5,17,32,.56);
+  color: #e8eef7;
+  border-color: rgba(174,194,218,.24);
+}
+.dl-shell input::placeholder,.dl-shell textarea::placeholder { color: #9eafc3; opacity: 1; }
+.dl-shell input[type="file"]::file-selector-button {
+  margin-right: .7rem;
+  border: 1px solid rgba(231,198,108,.34);
+  border-radius: .55rem;
+  padding: .45rem .7rem;
+  background: rgba(231,198,108,.12);
+  color: #fff1c9;
+  font-weight: 650;
+  cursor: pointer;
+}
+.dl-shell :is([data-slot="dropzone"],[data-dropzone],.dropzone,[class*="upload-zone"]) {
+  border: 1px dashed rgba(231,198,108,.42);
+  border-radius: .9rem;
+  background: linear-gradient(145deg,rgba(231,198,108,.055),rgba(16,35,61,.35));
+  transition: border-color var(--dl-motion-base) ease, background-color var(--dl-motion-base) ease;
+}
+.dl-shell :is([data-slot="dropzone"],[data-dropzone],.dropzone,[class*="upload-zone"]):is(:hover,[data-dragging="true"]) {
+  border-color: rgba(255,223,131,.82);
+  background-color: rgba(231,198,108,.08);
+}
+.dl-shell :is(.recharts-wrapper,.recharts-responsive-container,[data-chart]) {
+  color: #c9d4e2;
+}
+.dl-shell :is(.recharts-cartesian-grid line,.recharts-polar-grid-concentric-polygon) {
+  stroke: rgba(201,212,226,.13);
+}
+.dl-shell :is(.recharts-cartesian-axis-tick-value,.recharts-legend-item-text) { fill: #b9c7d8; color: #b9c7d8; }
+.dl-shell :is(.recharts-tooltip-wrapper,.recharts-default-tooltip) {
+  border-color: rgba(201,212,226,.2) !important;
+  border-radius: .7rem;
+  background: #0b1d34 !important;
+  color: #e8eef7 !important;
+}
+.dl-shell details {
+  border: 1px solid rgba(201,212,226,.13);
+  border-radius: .8rem;
+  background: rgba(16,35,61,.42);
+}
+.dl-shell details > summary {
+  cursor: pointer;
+  padding: .75rem .9rem;
+  color: #f1e5c2;
+  font-weight: 650;
+}
+.dl-shell details[open] > summary { border-bottom: 1px solid rgba(201,212,226,.12); }
+.dl-shell :is(video,audio) { max-width: 100%; border-radius: .75rem; }
+.dl-shell video { background: #030a13; }
+.dl-shell :is([data-slot="alert"],[role="alert"]) {
+  border-radius: .8rem;
+  border-color: rgba(201,212,226,.2);
+  background: linear-gradient(145deg,rgba(20,45,76,.94),rgba(9,26,48,.96));
+  color: #e8eef7;
+}
+.dl-shell :is([data-slot="progress"],[role="progressbar"]) {
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(201,212,226,.13);
+}
+.dl-shell :is([data-slot="progress-indicator"],[role="progressbar"] > *) {
+  border-radius: inherit;
+  background: linear-gradient(90deg,#a87919,#e7c66c,#ffdf83);
+}
+.dl-shell :is(.dl-section-heading,[data-section-heading]) {
+  color: #f1e5c2;
+  letter-spacing: .015em;
+  text-wrap: balance;
+}
+.dl-shell :is(.dl-empty-state,[data-empty-state]) {
+  border: 1px dashed rgba(201,212,226,.2);
+  border-radius: .9rem;
+  background: rgba(16,35,61,.3);
+  padding: clamp(1rem,3vw,1.5rem);
+  text-align: center;
+}
+.dl-shell :is(.dl-live-indicator,[data-live="true"])::before {
+  content: "";
+  display: inline-block;
+  width: .48rem;
+  height: .48rem;
+  margin-right: .4rem;
+  border-radius: 50%;
+  background: #5ad6a0;
+  box-shadow: 0 0 0 3px rgba(90,214,160,.12), 0 0 12px rgba(90,214,160,.35);
+}
+@media (max-width: 640px) {
+  .dl-shell :is([role="tablist"],[data-slot="tabs-list"]) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .dl-shell :is([role="tablist"],[data-slot="tabs-list"])::-webkit-scrollbar { display: none; }
+  .dl-shell :is(input,textarea,select,[contenteditable="true"]) { font-size: 16px; }
+  .dl-shell :is([role="dialog"],[data-slot="dialog-content"]) { max-height: min(88dvh, 760px); overflow-y: auto; }
+}
+
+
+/* Marking Centre: protect white learner paper while giving teacher controls a coherent dark workspace. */
+.dl-shell [data-marking-surface] {
+  border: 1px solid rgba(201,212,226,.28);
+  border-radius: .85rem;
+  box-shadow: 0 12px 28px rgba(0,0,0,.22);
+}
+.dl-shell [data-marking-surface] canvas,
+.dl-marking-workspace canvas.bg-white { background: #fff !important; }
+.dl-marking-workspace :is(.bg-amber-50,.bg-yellow-50) {
+  background: linear-gradient(145deg,rgba(231,198,108,.14),rgba(20,45,76,.88)) !important;
+  color: #f4e9c9 !important;
+  border-color: rgba(231,198,108,.32) !important;
+}
+.dl-marking-workspace :is(.bg-emerald-50,.bg-green-50) {
+  background: rgba(24,96,75,.28) !important;
+  color: #c7f5df !important;
+  border-color: rgba(90,214,160,.3) !important;
+}
+.dl-marking-workspace :is(.bg-red-50,.bg-rose-50) {
+  background: rgba(117,40,57,.28) !important;
+  color: #ffd4dc !important;
+  border-color: rgba(248,113,113,.32) !important;
+}
+.dl-marking-workspace :is(.text-slate-900,.text-amber-900,.text-emerald-800,.text-red-800) {
+  color: #e8eef7 !important;
+}
+.dl-marking-workspace :is(.border-amber-300,.border-slate-300) { border-color: rgba(201,212,226,.24) !important; }
+.dl-marking-workspace :is(button,[role="button"]):not(:disabled):hover {
+  border-color: rgba(255,223,131,.62);
+  box-shadow: 0 5px 16px rgba(0,0,0,.2), 0 0 14px rgba(231,198,108,.08);
+}
+.dl-marking-workspace :is(input,textarea) {
+  color: #e8eef7;
+  background-color: rgba(5,17,32,.62);
+  border-color: rgba(174,194,218,.25);
+}
+.dl-shell [data-marking-surface] :is(img,video) { max-width: 100%; }
+
+
+/* Feature-level UX: exercise authoring, learner-facing previews and academic records. */
+.dl-shell .dl-exercise-builder,
+.dl-shell .dl-recordbook-workspace {
+  border: 1px solid rgba(231,198,108,.22) !important;
+  background: linear-gradient(145deg,rgba(16,37,63,.98),rgba(7,20,38,.99)) !important;
+  box-shadow: 0 18px 48px rgba(0,5,15,.3), inset 0 1px 0 rgba(255,255,255,.035) !important;
+}
+.dl-shell .dl-exercise-builder [data-slot="card-header"],
+.dl-shell .dl-recordbook-workspace [data-slot="card-header"] {
+  background: linear-gradient(100deg,rgba(231,198,108,.09),rgba(15,37,62,.6)) !important;
+  border-bottom: 1px solid rgba(231,198,108,.18);
+}
+.dl-shell .dl-exercise-builder [data-slot="card-content"],
+.dl-shell .dl-recordbook-workspace [data-slot="card-content"] { gap: .85rem; }
+.dl-shell .dl-exercise-builder :is(.rounded-xl.border,.rounded-lg.border),
+.dl-shell .dl-recordbook-workspace :is(.rounded-xl.border,.rounded-lg.border) {
+  border-color: rgba(174,194,218,.2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.018);
+}
+.dl-shell .dl-exercise-builder :is(button,[role="button"]):not(:disabled):hover,
+.dl-shell .dl-recordbook-workspace :is(button,[role="button"]):not(:disabled):hover {
+  border-color: rgba(255,223,131,.55);
+}
+.dl-shell .dl-exercise-builder [aria-label="Learner exercise preview"],
+.dl-shell .dl-exercise-builder [aria-label="Learner exercise preview"] article {
+  border-color: rgba(231,198,108,.3);
+  background: linear-gradient(145deg,rgba(20,45,76,.82),rgba(9,26,48,.9));
+}
+.dl-shell .dl-exercise-builder [aria-label="Learner exercise preview"] article { padding: .9rem; }
+.dl-shell .dl-exercise-builder .bg-\\[\\#fffdf7\\] {
+  background: #fffdf7 !important;
+  color: #152238 !important;
+  border-color: rgba(231,198,108,.55);
+  box-shadow: 0 16px 38px rgba(0,0,0,.22), inset 0 0 0 1px rgba(255,255,255,.7);
+}
+.dl-shell .dl-exercise-builder .bg-\\[\\#fffdf7\\] :is(input,textarea,[contenteditable="true"]) {
+  color: #152238;
+  background: #fff;
+}
+.dl-shell .dl-recordbook-workspace table tbody tr:nth-child(even) { background: rgba(201,212,226,.025); }
+.dl-shell .dl-recordbook-workspace table tbody tr:hover { background: rgba(231,198,108,.07); }
+.dl-shell .dl-recordbook-workspace [role="status"] {
+  border-color: rgba(231,198,108,.28);
+  background: rgba(231,198,108,.07);
+}
+@media (max-width: 640px) {
+  .dl-shell .dl-exercise-builder [data-slot="card-header"] { position: sticky; top: 0; }
+  .dl-shell .dl-exercise-builder [class*="min-h-[720px]"] { min-height: 540px; }
+  .dl-shell .dl-recordbook-workspace table { min-width: 38rem; }
+}
+
+
+/* Dallyletter luminous metallic refinement: lift the surfaces slightly and
+   add polished reflections without washing out text or learner work. */
+:root {
+  --dl-ink: #0b1d33;
+  --dl-navy: #102844;
+  --dl-panel: #193653;
+  --dl-panel-raised: #204362;
+  --dl-line: rgba(211, 225, 241, .22);
+  --dl-glow: rgba(231, 198, 108, .12);
+}
+html, body, #root { background-color: #0b1d33; }
+body {
+  background-image:
+    radial-gradient(ellipse at 14% 0%, rgba(75, 133, 183, .22), transparent 42%),
+    radial-gradient(ellipse at 88% 5%, rgba(231, 198, 108, .12), transparent 36%),
+    linear-gradient(145deg, rgba(255,255,255,.025), transparent 48%);
+}
+.dl-panel, .dl-surface {
+  background:
+    linear-gradient(132deg, rgba(255,255,255,.075), transparent 34%),
+    linear-gradient(145deg, rgba(31, 62, 94, .94), rgba(13, 34, 58, .96));
+  border-color: rgba(211,225,241,.23);
+  box-shadow: 0 14px 36px rgba(0,7,18,.19),
+    inset 0 1px 0 rgba(255,255,255,.10),
+    inset 0 -1px 0 rgba(231,198,108,.07);
+}
+.dl-panel::before, .dl-surface::before {
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.62), rgba(255,223,131,.78), rgba(201,212,226,.28), transparent);
+}
+.dl-glass {
+  background: rgba(20, 43, 68, .68);
+  border-color: rgba(220,232,246,.25);
+  box-shadow: 0 14px 34px rgba(0,7,18,.18), inset 0 1px 0 rgba(255,255,255,.10);
+}
+.dl-action-glow {
+  box-shadow: 0 0 0 1px rgba(255,223,131,.35),
+    0 0 18px rgba(231,198,108,.11),
+    inset 0 1px 0 rgba(255,255,255,.16);
+}
+.dl-shell [data-slot="card"] {
+  background-image:
+    linear-gradient(135deg, rgba(255,255,255,.055), transparent 48%),
+    linear-gradient(145deg, rgba(31,58,88,.28), rgba(10,29,50,.12));
+  border-color: rgba(211,225,241,.20);
+  box-shadow: 0 10px 28px rgba(0,7,18,.16), inset 0 1px 0 rgba(255,255,255,.055);
+}
+.dl-shell [data-slot="card"]:hover {
+  border-color: rgba(255,223,131,.46);
+  box-shadow: 0 14px 34px rgba(0,7,18,.18), 0 0 20px rgba(231,198,108,.075),
+    inset 0 1px 0 rgba(255,255,255,.12);
+}
+.dl-nav-item-active {
+  background: linear-gradient(105deg, rgba(255,223,131,.22), rgba(231,198,108,.075)) !important;
+  box-shadow: inset 2px 0 0 #ffdf83, 0 5px 18px rgba(0,7,18,.12),
+    inset 0 1px 0 rgba(255,255,255,.14) !important;
+}
+.dl-animated-edge::after {
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.11), rgba(255,223,131,.17), transparent);
+  animation-duration: 7s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-animated-edge::after { animation: none !important; }
+}
+
+
+/* PR 150 workflow polish: luminous, high-clarity workspaces. The drawing paper
+   deliberately stays white so learner strokes and teacher annotations remain true. */
+.dl-exercise-builder,
+.dl-student-exercise > [data-slot="card"],
+.dl-marking-workspace > [data-slot="card"] {
+  border-color: rgba(198,216,237,.28);
+  background-image: linear-gradient(135deg, rgba(255,255,255,.075), transparent 38%),
+    linear-gradient(145deg, rgba(31,62,94,.96), rgba(17,42,68,.97));
+  box-shadow: 0 16px 38px rgba(0,8,20,.17), inset 0 1px 0 rgba(255,255,255,.12),
+    0 0 0 1px rgba(231,198,108,.045);
+}
+.dl-exercise-builder [data-slot="card-header"],
+.dl-student-exercise [data-slot="card-header"],
+.dl-marking-workspace [data-slot="card-header"] {
+  border-color: rgba(198,216,237,.18);
+  background-image: linear-gradient(105deg, rgba(255,255,255,.07), transparent 62%);
+}
+.dl-exercise-builder [data-slot="card-title"],
+.dl-marking-workspace [data-slot="card-title"] { color: #f5e8c5; text-shadow: 0 1px 12px rgba(231,198,108,.12); }
+.dl-exercise-builder :is(input,textarea,select),
+.dl-marking-workspace :is(input,textarea,select) {
+  border-color: rgba(184,204,228,.3);
+  background-color: rgba(245,248,252,.97);
+  color: #172b43;
+  box-shadow: inset 0 1px 2px rgba(13,35,58,.045);
+}
+.dl-exercise-builder :is(input,textarea,select):focus,
+.dl-marking-workspace :is(input,textarea,select):focus {
+  border-color: #d8b65e;
+  box-shadow: 0 0 0 3px rgba(231,198,108,.18), 0 0 18px rgba(231,198,108,.08);
+}
+.dl-exercise-builder [data-slot="card-content"] > :is(div,section),
+.dl-shell [data-marking-surface] {
+  border-color: rgba(198,216,237,.24);
+}
+.dl-student-exercise [data-slot="card"] {
+  border-color: rgba(198,216,237,.24);
+  box-shadow: 0 12px 30px rgba(0,8,20,.13), inset 0 1px 0 rgba(255,255,255,.07);
+}
+.dl-student-exercise [data-slot="card"]:hover,
+.dl-marking-workspace [data-slot="card"]:hover {
+  border-color: rgba(231,198,108,.42);
+  box-shadow: 0 16px 34px rgba(0,8,20,.17), 0 0 18px rgba(231,198,108,.07);
+}
+.dl-marking-workspace .bg-amber-50 { background: linear-gradient(120deg,#fff8e6,#f6edcf) !important; }
+.dl-marking-workspace .bg-violet-50\/70 { background: linear-gradient(120deg,#f6f1ff,#eee8ff) !important; }
+.dl-marking-workspace canvas,
+.dl-student-exercise canvas { background: #fff !important; }
+.dl-exercise-builder .sticky { backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+@media (prefers-reduced-motion: no-preference) {
+  .dl-exercise-builder [data-slot="card"], .dl-student-exercise [data-slot="card"],
+  .dl-marking-workspace [data-slot="card"] { transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-exercise-builder *, .dl-student-exercise *, .dl-marking-workspace * { animation: none !important; transition: none !important; }
+}
+
+
+/* Study Groups — bright, intelligent community cards (without changing actions or data flow). */
+.dl-study-groups-page {
+  --dl-group-ink: #f5f8fc;
+  --dl-group-muted: #d2deec;
+}
+.dl-study-groups-page > .grid > section > div:first-child h2 {
+  color: #f3e5bd;
+  letter-spacing: .015em;
+}
+.dl-study-group-card {
+  isolation: isolate;
+  border: 1px solid rgba(190,214,240,.32) !important;
+  border-radius: 24px !important;
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(114,174,220,.18), transparent 42%),
+    linear-gradient(145deg, #244968 0%, #1a3857 48%, #152e4a 100%) !important;
+  box-shadow: 0 18px 42px rgba(0,8,22,.24),
+    inset 0 1px 0 rgba(255,255,255,.19),
+    inset 0 -1px 0 rgba(231,198,108,.16) !important;
+  transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+.dl-study-group-card::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0 12% auto;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.85), rgba(255,223,131,.8), transparent);
+}
+.dl-study-group-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255,224,151,.62) !important;
+  box-shadow: 0 24px 48px rgba(0,8,22,.28),
+    0 0 24px rgba(231,198,108,.12),
+    inset 0 1px 0 rgba(255,255,255,.22) !important;
+}
+.dl-study-group-card-header {
+  min-height: 190px;
+  padding: 1.25rem !important;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.13), transparent 52%),
+    linear-gradient(180deg, rgba(26,65,99,.24), rgba(14,37,62,.18));
+  border-bottom: 1px solid rgba(206,224,243,.19);
+}
+.dl-study-group-card-header > button:first-child {
+  border-radius: 18px;
+}
+.dl-study-group-card-header > button:first-child > div {
+  border-radius: 18px;
+}
+.dl-study-group-card-header > button:first-child img {
+  filter: saturate(1.12) brightness(1.12);
+  transform: scale(1.015);
+}
+.dl-study-group-card-header > div:first-of-type > div {
+  background: rgba(236,244,252,.92);
+  color: #173653;
+  border: 1px solid rgba(255,255,255,.72);
+  box-shadow: 0 4px 14px rgba(0,10,25,.16), inset 0 1px 0 #fff;
+}
+.dl-study-group-card-header [data-slot="badge"] {
+  border: 1px solid rgba(255,231,174,.42);
+  background: linear-gradient(110deg, rgba(255,225,151,.26), rgba(255,255,255,.12));
+  color: #fff3d4;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
+}
+.dl-study-group-capacity {
+  color: #eaf2fa;
+  border: 1px solid rgba(216,230,246,.26);
+  background: rgba(12,34,57,.48);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
+}
+.dl-study-group-card-header [data-slot="card-title"] {
+  color: #fff8e8;
+  font-weight: 750;
+  letter-spacing: -.025em;
+  text-shadow: 0 2px 14px rgba(0,12,26,.35);
+}
+.dl-study-group-card-meta {
+  color: rgba(237,244,252,.88) !important;
+  line-height: 1.55;
+}
+.dl-study-group-card-header [data-slot="card-description"] {
+  color: rgba(237,244,252,.88) !important;
+}
+.dl-study-group-card-content {
+  padding: 1.25rem !important;
+  color: #edf4fb !important;
+}
+.dl-study-group-card-content > p:first-child {
+  color: #d9e5f1 !important;
+  line-height: 1.65;
+}
+.dl-study-group-card-content .text-muted-foreground {
+  color: #c6d5e5 !important;
+}
+.dl-study-group-card-content .rounded-lg.bg-muted\/60 {
+  background: rgba(231,240,250,.09) !important;
+  border: 1px solid rgba(214,230,246,.18);
+}
+.dl-study-group-card-content .border-t {
+  border-color: rgba(213,229,246,.18) !important;
+}
+.dl-study-group-card-content [aria-label="Group members preview"] > * {
+  border: 2px solid #244968;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgba(255,222,143,.48), 0 5px 14px rgba(0,8,20,.2);
+}
+.dl-study-group-card-content details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: .75rem 1rem;
+  border: 1px solid rgba(213,229,246,.28);
+  border-radius: 14px;
+  color: #fff2d2;
+  background: linear-gradient(110deg, rgba(255,255,255,.09), rgba(231,198,108,.08));
+  letter-spacing: .045em;
+}
+.dl-study-group-card-content details > summary::after {
+  content: "＋";
+  color: #ffdf83;
+  font-size: 1.1rem;
+}
+.dl-study-group-card-content details[open] > summary::after { content: "−"; }
+.dl-study-group-card-content details > div {
+  padding: .85rem;
+  border: 1px solid rgba(213,229,246,.16);
+  border-radius: 14px;
+  background: rgba(8,25,44,.22);
+}
+.dl-study-group-card-content details > div a {
+  color: #f5e8c5 !important;
+}
+.dl-study-group-card-footer {
+  padding: 1rem 1.25rem 1.25rem !important;
+  border-color: rgba(211,228,246,.2) !important;
+  background: linear-gradient(110deg, rgba(8,25,44,.28), rgba(255,255,255,.035));
+}
+.dl-study-group-card-footer button {
+  min-height: 42px;
+  border-radius: 13px;
+  border-color: rgba(213,229,246,.3);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
+}
+.dl-study-group-card-footer button:not([data-variant="ghost"]) {
+  background: linear-gradient(135deg, #e5c778, #c9a64e);
+  border-color: rgba(255,237,188,.72);
+  color: #152d47;
+  font-weight: 700;
+  box-shadow: 0 5px 16px rgba(0,8,20,.16), inset 0 1px 0 rgba(255,255,255,.55);
+}
+.dl-study-group-card-footer button:not([data-variant="ghost"]):hover {
+  background: linear-gradient(135deg, #f2d995, #d9b85f);
+  box-shadow: 0 7px 20px rgba(0,8,20,.2), 0 0 15px rgba(255,223,131,.14);
+}
+.dl-study-group-card-footer button[data-variant="outline"],
+.dl-study-group-card-footer button[data-variant="ghost"] {
+  color: #f0f5fb;
+  background: rgba(226,238,250,.09);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-study-group-card { transition: none; }
+  .dl-study-group-card:hover { transform: none; }
+}
+@media (max-width: 640px) {
+  .dl-study-group-card { border-radius: 21px !important; }
+  .dl-study-group-card-header { min-height: 176px; padding: 1rem !important; }
+  .dl-study-group-card-content { padding: 1rem !important; }
+  .dl-study-group-card-footer { padding: .85rem 1rem 1rem !important; }
+}
+
+
+/* Study Groups v2 — luminous, legible and genuinely layered.
+   This specifically corrects the excessive black overlay visible in the
+   December 3 mobile preview. Keep all group actions/data contracts unchanged. */
+.dl-study-groups-page {
+  --dl-group-muted: #dce9f6;
+}
+.dl-study-group-card {
+  background:
+    radial-gradient(ellipse at 10% 0%, rgba(118,184,232,.24), transparent 43%),
+    radial-gradient(ellipse at 92% 12%, rgba(245,211,130,.13), transparent 34%),
+    linear-gradient(145deg, #2a5275 0%, #203f60 48%, #193653 100%) !important;
+  border-color: rgba(202,224,246,.42) !important;
+  box-shadow: 0 18px 42px rgba(0,8,22,.19),
+    inset 0 1px 0 rgba(255,255,255,.26),
+    inset 0 -1px 0 rgba(231,198,108,.22) !important;
+}
+.dl-study-group-card-header {
+  min-height: 204px;
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(147,197,231,.25), transparent 56%),
+    linear-gradient(125deg, rgba(255,255,255,.14), rgba(255,255,255,.025) 55%, rgba(231,198,108,.08)),
+    linear-gradient(180deg, rgba(30,69,103,.18), rgba(21,49,77,.06)) !important;
+  border-bottom-color: rgba(218,233,248,.25) !important;
+}
+.dl-study-group-cover img {
+  filter: saturate(1.16) brightness(1.19) contrast(1.025);
+  transform: scale(1.025);
+}
+.dl-study-group-cover > div:last-child {
+  background: linear-gradient(115deg,
+    rgba(15,42,67,.12) 0%,
+    rgba(15,42,67,.035) 46%,
+    rgba(15,42,67,.22) 100%) !important;
+}
+.dl-study-group-card-header [data-slot="card-title"] {
+  color: #fff9e9 !important;
+  font-size: clamp(1.25rem, 4vw, 1.55rem);
+  line-height: 1.2;
+  text-shadow: 0 2px 10px rgba(4,17,31,.24), 0 0 20px rgba(255,230,170,.12);
+}
+.dl-study-group-card-header [data-slot="card-description"] {
+  color: #e3edf7 !important;
+  font-weight: 500;
+}
+.dl-study-group-card-header .dl-study-group-card-meta {
+  color: #e0ebf7 !important;
+}
+.dl-study-group-card-header [data-slot="badge"] {
+  color: #fff7df !important;
+  background: linear-gradient(115deg, rgba(244,216,151,.25), rgba(255,255,255,.11)) !important;
+  border-color: rgba(255,232,178,.55) !important;
+  box-shadow: 0 4px 14px rgba(4,17,31,.12), inset 0 1px 0 rgba(255,255,255,.2);
+}
+.dl-study-group-card-content {
+  color: #f5f8fc !important;
+  background: linear-gradient(135deg, rgba(255,255,255,.045), transparent 58%);
+}
+.dl-study-group-card-content > p:first-child,
+.dl-study-group-card-content .text-muted-foreground {
+  color: #d9e6f3 !important;
+}
+.dl-study-group-card-content details > summary {
+  min-height: 52px;
+  border-color: rgba(218,233,248,.36);
+  color: #fff3d4;
+  background: linear-gradient(110deg, rgba(255,255,255,.12), rgba(231,198,108,.11));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 5px 15px rgba(0,8,20,.08);
+}
+.dl-study-group-capacity {
+  background: linear-gradient(120deg, rgba(231,242,252,.17), rgba(255,255,255,.07)) !important;
+  border-color: rgba(224,237,249,.38) !important;
+  color: #f4f8fd !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 5px 15px rgba(0,8,20,.08);
+}
+.dl-study-group-card-footer {
+  background: linear-gradient(110deg, rgba(11,31,51,.14), rgba(255,255,255,.055)) !important;
+  border-color: rgba(218,233,248,.27) !important;
+}
+.dl-study-group-card-footer button:not([data-variant="ghost"]) {
+  background: linear-gradient(115deg, #f5dfa0 0%, #dfbd68 48%, #cda64e 100%) !important;
+  color: #142e49 !important;
+  border-color: rgba(255,244,207,.8) !important;
+  box-shadow: 0 7px 18px rgba(5,19,34,.18), inset 0 1px 0 rgba(255,255,255,.7) !important;
+}
+.dl-study-group-card-footer button[data-variant="outline"],
+.dl-study-group-card-footer button[data-variant="ghost"] {
+  color: #f3f7fc !important;
+  background: linear-gradient(125deg, rgba(227,240,253,.16), rgba(255,255,255,.07)) !important;
+  border-color: rgba(216,232,248,.34) !important;
+}
+.dl-study-group-card-footer button:focus-visible,
+.dl-study-group-card button:focus-visible {
+  outline: 2px solid #f4d783;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px rgba(244,215,131,.18);
+}
+@media (max-width: 640px) {
+  .dl-study-group-card-header { min-height: 190px; }
+  .dl-study-group-card-footer button { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-study-group-card, .dl-study-group-card * { transition-duration: 0s !important; }
+}
+
+
+/* The page itself should read as a premium sapphire workspace, not a black panel. */
+.dl-study-groups-page {
+  padding: clamp(.25rem, 1.2vw, .85rem);
+  border-radius: 26px;
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(108,168,211,.12), transparent 42%),
+    radial-gradient(ellipse at 94% 10%, rgba(224,190,112,.075), transparent 34%);
+}
+.dl-study-group-card {
+  background:
+    radial-gradient(ellipse at 10% 0%, rgba(150,202,238,.22), transparent 45%),
+    linear-gradient(145deg, #35658a 0%, #2b5275 46%, #234664 100%) !important;
+}
+.dl-study-group-card-header {
+  background:
+    linear-gradient(130deg, rgba(255,255,255,.16), rgba(255,255,255,.035) 54%, rgba(231,198,108,.09)),
+    linear-gradient(180deg, rgba(57,103,139,.12), rgba(29,62,94,.04)) !important;
+}
+.dl-study-group-feature-row { align-items: center; }
+.dl-study-group-feature-chip {
+  min-height: 30px;
+  padding: .35rem .65rem;
+  border-radius: 999px;
+  color: #f2f7fc !important;
+  background: linear-gradient(115deg, rgba(218,235,250,.15), rgba(255,255,255,.07));
+  border: 1px solid rgba(222,237,250,.25);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14);
+  font-weight: 600;
+  letter-spacing: .01em;
+}
+.dl-study-group-card-content [aria-label="Group members preview"] a,
+.dl-study-group-card-content [aria-label="Group members preview"] button {
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px rgba(242,216,151,.72), 0 7px 16px rgba(5,19,34,.2);
+}
+.dl-study-group-card-content details > div {
+  background: linear-gradient(135deg, rgba(227,240,252,.09), rgba(255,255,255,.035)) !important;
+  border-color: rgba(220,236,250,.23) !important;
+}
+@media (max-width: 640px) {
+  .dl-study-groups-page { padding: 0; background: transparent; }
+}
+
+.dl-study-group-capacity-over {
+  color: #fff3e5 !important;
+  border-color: rgba(255,174,120,.7) !important;
+  background: linear-gradient(115deg, rgba(151,58,35,.82), rgba(111,42,35,.72)) !important;
+  box-shadow: 0 0 0 1px rgba(255,188,137,.16), 0 5px 15px rgba(58,18,10,.18), inset 0 1px 0 rgba(255,235,214,.2);
+}
+
+
+/* Futuristic perimeter system — optically thin, slow, and feature-safe.
+   Applied to existing feature cards inside the authenticated shell; no DOM,
+   event, data, canvas, or API behaviour is changed. */
+@property --dl-edge-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes dl-edge-orbit {
+  to { --dl-edge-angle: 360deg; }
+}
+@keyframes dl-edge-breathe {
+  0%, 100% { opacity: .24; }
+  50% { opacity: .62; }
+}
+.dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card),
+.dl-shell [data-marking-surface],
+.dl-study-group-card {
+  --dl-edge-angle: 0deg;
+  position: relative;
+  isolation: isolate;
+  border-color: rgba(157, 198, 228, .34);
+}
+.dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card)::before,
+.dl-shell [data-marking-surface]::before,
+.dl-study-group-card::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  padding: 1.25px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--dl-edge-angle),
+    rgba(105, 180, 226, .08) 0deg,
+    rgba(105, 180, 226, .08) 205deg,
+    rgba(231, 198, 108, .82) 242deg,
+    rgba(226, 244, 255, .92) 258deg,
+    rgba(104, 207, 224, .72) 276deg,
+    rgba(105, 180, 226, .08) 316deg,
+    rgba(105, 180, 226, .08) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: .42;
+  animation: dl-edge-orbit 18s linear infinite, dl-edge-breathe 7s ease-in-out infinite;
+}
+.dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card) > *,
+.dl-shell [data-marking-surface] > *,
+.dl-study-group-card > * {
+  position: relative;
+  z-index: 1;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card):hover::before,
+  .dl-shell [data-marking-surface]:hover::before,
+  .dl-study-group-card:hover::before {
+    opacity: .88;
+    animation-duration: 9s, 3.8s;
+  }
+}
+.dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card):focus-within::before,
+.dl-shell [data-marking-surface]:focus-within::before,
+.dl-study-group-card:focus-within::before {
+  opacity: .82;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card)::before,
+  .dl-shell [data-marking-surface]::before,
+  .dl-study-group-card::before {
+    animation: none !important;
+    opacity: .5;
+  }
+}
+
+
+/* ── DALLYLETTER FUTURE INTERFACE / feature-frame layer ────────────────────
+   Extends the perimeter language to working surfaces and controls. Decorative
+   layers never intercept input; drawing paper/canvas pixels remain untouched. */
+:root {
+  --dl-frame-blue: rgba(105, 190, 235, .72);
+  --dl-frame-cyan: rgba(94, 222, 232, .72);
+  --dl-frame-foil: rgba(231, 198, 108, .82);
+  --dl-frame-hairline: rgba(177, 211, 235, .25);
+  --dl-frame-glow: rgba(91, 177, 226, .16);
+}
+@keyframes dl-control-orbit {
+  0%,100% { box-shadow: 0 0 0 1px rgba(105,190,235,.16), inset 0 1px 0 rgba(255,255,255,.055); }
+  50% { box-shadow: 0 0 0 1px rgba(231,198,108,.34), 0 0 16px rgba(91,177,226,.12), inset 0 1px 0 rgba(255,255,255,.09); }
+}
+@keyframes dl-frame-scan {
+  0% { background-position: 180% 50%; }
+  100% { background-position: -180% 50%; }
+}
+@keyframes dl-focus-pulse {
+  0%,100% { box-shadow: 0 0 0 3px rgba(105,190,235,.10), 0 0 12px rgba(105,190,235,.12); }
+  50% { box-shadow: 0 0 0 3px rgba(231,198,108,.16), 0 0 19px rgba(105,190,235,.18); }
+}
+
+/* Dashboard / page command deck: defined hierarchy, luminous separators. */
+.dl-shell > :is(header,nav,aside),
+.dl-shell main > :is(section,div),
+.dl-shell main [data-dashboard-section] {
+  --dl-frame-local: 1;
+}
+.dl-shell main > div,
+.dl-shell main > section,
+.dl-student-exercise,
+.dl-marking-workspace,
+.dl-exercise-builder {
+  position: relative;
+}
+.dl-shell main > section,
+.dl-shell main [data-dashboard-section] {
+  border-color: var(--dl-frame-hairline);
+}
+.dl-shell main > section + section,
+.dl-shell main [data-dashboard-section] + [data-dashboard-section] {
+  margin-top: .9rem;
+}
+.dl-shell header {
+  background: linear-gradient(105deg, rgba(13,35,61,.94), rgba(20,48,76,.86), rgba(13,35,61,.94));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.dl-shell aside, .dl-shell nav {
+  background: linear-gradient(180deg, rgba(9,27,48,.97), rgba(12,34,58,.96));
+}
+.dl-shell .dl-nav-item {
+  border: 1px solid transparent;
+  border-radius: .78rem;
+  transition: color 180ms ease, background 220ms ease, border-color 220ms ease, box-shadow 220ms ease, transform 180ms ease;
+}
+.dl-shell .dl-nav-item:hover {
+  border-color: rgba(105,190,235,.24);
+  background: linear-gradient(100deg, rgba(105,190,235,.11), rgba(231,198,108,.045));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 5px 16px rgba(0,8,22,.16);
+  transform: translateX(2px);
+}
+.dl-shell .dl-nav-item-active {
+  border-color: rgba(231,198,108,.3);
+  background: linear-gradient(100deg, rgba(231,198,108,.18), rgba(105,190,235,.075)) !important;
+  box-shadow: inset 2px 0 0 #e7c66c, 0 0 18px rgba(105,190,235,.09), inset 0 1px 0 rgba(255,255,255,.06) !important;
+}
+
+/* Buttons: tactile metallic edge, differentiated by state, without changing variants. */
+.dl-shell :where(button,[role="button"],a[role="button"]),
+.dl-student-exercise :where(button,[role="button"]),
+.dl-marking-workspace :where(button,[role="button"]),
+.dl-exercise-builder :where(button,[role="button"]) {
+  position: relative;
+  border-color: rgba(174,207,232,.28);
+  transition: transform 160ms cubic-bezier(.2,.75,.25,1), border-color 200ms ease,
+    box-shadow 220ms ease, filter 220ms ease, background-color 220ms ease;
+}
+.dl-shell :where(button,[role="button"]):not(:disabled):hover,
+.dl-student-exercise :where(button,[role="button"]):not(:disabled):hover,
+.dl-marking-workspace :where(button,[role="button"]):not(:disabled):hover,
+.dl-exercise-builder :where(button,[role="button"]):not(:disabled):hover {
+  border-color: rgba(231,198,108,.58);
+  box-shadow: 0 0 0 1px rgba(105,190,235,.13), 0 5px 18px rgba(0,8,22,.18), inset 0 1px 0 rgba(255,255,255,.07);
+  filter: brightness(1.045);
+}
+.dl-shell :where(button,[role="button"]):not(:disabled):active,
+.dl-student-exercise :where(button,[role="button"]):not(:disabled):active,
+.dl-marking-workspace :where(button,[role="button"]):not(:disabled):active,
+.dl-exercise-builder :where(button,[role="button"]):not(:disabled):active {
+  transform: translateY(1px) scale(.975);
+  box-shadow: inset 0 2px 7px rgba(0,0,0,.2);
+}
+.dl-shell :where(button,[role="button"])[aria-pressed="true"],
+.dl-shell :where(button,[role="button"])[data-state="on"],
+.dl-shell [data-marking-toolbar] button[aria-pressed="true"],
+.dl-shell [data-marking-toolbar] button[data-state="on"] {
+  border-color: rgba(244,216,151,.76) !important;
+  background-image: linear-gradient(125deg, rgba(231,198,108,.2), rgba(105,190,235,.12));
+  box-shadow: 0 0 0 1px rgba(231,198,108,.22), 0 0 17px rgba(105,190,235,.12), inset 0 1px 0 rgba(255,255,255,.09);
+}
+.dl-shell :where(button,[role="button"]):disabled { filter: saturate(.55); }
+
+/* Feature workspaces: instrument-panel framing around the working area. */
+.dl-student-exercise,
+.dl-marking-workspace,
+.dl-exercise-builder {
+  border: 1px solid rgba(142,190,224,.25);
+  border-radius: 1.15rem;
+  background:
+    radial-gradient(ellipse at 4% 0%, rgba(88,165,215,.12), transparent 42%),
+    linear-gradient(145deg, rgba(17,43,70,.54), rgba(7,22,40,.3));
+  box-shadow: 0 16px 42px rgba(0,7,18,.18), inset 0 1px 0 rgba(255,255,255,.045);
+}
+.dl-student-exercise > [data-slot="card"],
+.dl-marking-workspace > [data-slot="card"],
+.dl-exercise-builder [data-slot="card"] {
+  border-color: rgba(160,201,230,.28);
+}
+.dl-student-exercise [data-slot="card-header"],
+.dl-marking-workspace [data-slot="card-header"],
+.dl-exercise-builder [data-slot="card-header"] {
+  border-bottom: 1px solid rgba(160,201,230,.13);
+  background: linear-gradient(100deg, rgba(105,190,235,.07), transparent 65%);
+}
+.dl-shell [data-marking-toolbar],
+.dl-exercise-builder [data-draw-toolbar],
+.dl-student-exercise [data-draw-toolbar] {
+  border: 1px solid rgba(231,198,108,.32);
+  border-radius: .9rem;
+  background: linear-gradient(120deg, rgba(10,29,51,.97), rgba(23,53,81,.96));
+  box-shadow: 0 10px 28px rgba(0,7,18,.24), inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter: blur(14px);
+}
+.dl-shell [data-marking-toolbar] button,
+.dl-exercise-builder [data-draw-toolbar] button,
+.dl-student-exercise [data-draw-toolbar] button {
+  min-width: 2.35rem;
+  min-height: 2.35rem;
+  border-radius: .68rem;
+}
+.dl-shell :is([data-marking-surface],[data-answer-surface]),
+.dl-student-exercise :is([data-answer-surface],[data-draw-surface]),
+.dl-exercise-builder :is([data-draw-surface],[data-preview-surface]) {
+  border: 1px solid rgba(231,198,108,.3);
+  border-radius: .9rem;
+  box-shadow: 0 0 0 4px rgba(105,190,235,.045), 0 14px 34px rgba(0,7,18,.18);
+}
+/* Canvas remains true-to-colour paper; only its frame is metallic. */
+.dl-shell [data-marking-surface] canvas:not(.pointer-events-none):not(.absolute),
+.dl-student-exercise canvas:not(.pointer-events-none):not(.absolute),
+.dl-exercise-builder canvas:not(.pointer-events-none):not(.absolute) {
+  border: 1px solid rgba(189,207,220,.9);
+  border-radius: .42rem;
+  box-shadow: 0 0 0 4px rgba(105,190,235,.07), 0 9px 25px rgba(0,7,18,.2);
+}
+.dl-shell [data-marking-surface] canvas:focus-visible,
+.dl-student-exercise canvas:focus-visible,
+.dl-exercise-builder canvas:focus-visible {
+  outline: 2px solid #e7c66c;
+  outline-offset: 5px;
+}
+
+/* Display areas, media previews, tables and progress become deliberate UI surfaces. */
+.dl-shell :is([data-slot="table"],table) {
+  border: 1px solid rgba(160,201,230,.2);
+  border-radius: .85rem;
+  overflow: clip;
+  background: linear-gradient(145deg, rgba(18,45,72,.62), rgba(10,28,49,.72));
+}
+.dl-shell :is([data-slot="table"],table) :is(th,thead) {
+  border-bottom: 1px solid rgba(231,198,108,.2);
+}
+.dl-shell :is(img,video,iframe):not([data-avatar]) {
+  border-color: rgba(160,201,230,.18);
+}
+.dl-shell :is([role="progressbar"],progress) {
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.22), 0 0 10px rgba(105,190,235,.08);
+}
+.dl-shell [role="progressbar"] > *,
+.dl-shell progress::-webkit-progress-value {
+  background-image: linear-gradient(90deg, #5ba9d8, #8edce6 55%, #e7c66c);
+}
+
+/* Overlays and popovers: floating glass with a clear metallic perimeter. */
+.dl-shell :is([role="dialog"],[data-slot="dialog-content"],[data-slot="sheet-content"],
+ [data-slot="popover-content"],[data-slot="dropdown-menu-content"],
+ [data-slot="select-content"],[data-slot="command"],[data-radix-popper-content-wrapper] > *) {
+  border: 1px solid rgba(174,207,232,.34);
+  box-shadow: 0 26px 76px rgba(0,0,0,.42), 0 0 0 1px rgba(231,198,108,.08), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.dl-shell :is([role="dialog"],[data-slot="dialog-content"],[data-slot="sheet-content"]) {
+  background-image:
+    linear-gradient(90deg, transparent, rgba(105,190,235,.75), rgba(231,198,108,.9), transparent),
+    linear-gradient(145deg,#142d4c,#0b1d34);
+  background-repeat: no-repeat;
+  background-position: top center, center;
+  background-size: 100% 2px, 100% 100%;
+}
+
+/* Inputs, selects, toggles and keyboard focus share the same precision language. */
+.dl-shell :is(input,textarea,select,[role="combobox"],[contenteditable="true"]),
+.dl-student-exercise :is(input,textarea,select,[role="combobox"],[contenteditable="true"]),
+.dl-marking-workspace :is(input,textarea,select,[role="combobox"],[contenteditable="true"]),
+.dl-exercise-builder :is(input,textarea,select,[role="combobox"],[contenteditable="true"]) {
+  border-color: rgba(160,201,230,.3);
+  background-image: linear-gradient(115deg, rgba(105,190,235,.035), transparent 52%);
+}
+.dl-shell :is(input,textarea,select,[role="combobox"],[contenteditable="true"]):focus,
+.dl-student-exercise :is(input,textarea,select,[role="combobox"],[contenteditable="true"]):focus,
+.dl-marking-workspace :is(input,textarea,select,[role="combobox"],[contenteditable="true"]):focus,
+.dl-exercise-builder :is(input,textarea,select,[role="combobox"],[contenteditable="true"]):focus {
+  border-color: rgba(231,198,108,.78);
+  animation: dl-focus-pulse 2.8s ease-in-out infinite;
+}
+.dl-shell :is([role="switch"],[role="checkbox"],[role="radio"]) {
+  border-color: rgba(160,201,230,.48);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+.dl-shell :is([role="switch"],[role="checkbox"],[role="radio"])[aria-checked="true"],
+.dl-shell :is([role="checkbox"],[role="radio"])[data-state="checked"] {
+  border-color: rgba(231,198,108,.8);
+  box-shadow: 0 0 0 3px rgba(231,198,108,.12), 0 0 14px rgba(105,190,235,.12);
+}
+.dl-shell :is([data-slot="tabs-list"],[role="tablist"]) {
+  border-color: rgba(160,201,230,.22);
+  background: linear-gradient(110deg, rgba(5,18,33,.78), rgba(20,46,72,.65));
+}
+.dl-shell :is([data-slot="tabs-trigger"],[role="tab"]) {
+  border: 1px solid transparent;
+  transition: color 180ms ease, background 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+.dl-shell :is([data-slot="tabs-trigger"],[role="tab"])[aria-selected="true"],
+.dl-shell :is([data-slot="tabs-trigger"],[role="tab"])[data-state="active"] {
+  border-color: rgba(231,198,108,.36);
+  box-shadow: 0 0 15px rgba(105,190,235,.1), inset 0 1px 0 rgba(255,255,255,.06);
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .dl-shell :where(button,[role="button"],a[role="button"]):not(:disabled):hover {
+    animation: dl-control-orbit 2.8s ease-in-out infinite;
+  }
+}
+@media (max-width: 640px) {
+  .dl-student-exercise,.dl-marking-workspace,.dl-exercise-builder { border-radius: .9rem; }
+  .dl-shell [data-marking-toolbar],
+  .dl-exercise-builder [data-draw-toolbar],
+  .dl-student-exercise [data-draw-toolbar] { max-width: 100%; }
+  .dl-shell :where(button,[role="button"]) { min-height: 2.65rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-shell :where(button,[role="button"],a[role="button"]),
+  .dl-student-exercise :where(button,[role="button"]),
+  .dl-marking-workspace :where(button,[role="button"]),
+  .dl-exercise-builder :where(button,[role="button"]) { animation: none !important; }
+}
+
+
+/* Public/authentication surfaces use the same interaction language without
+   inheriting authenticated-shell colours or changing their button variants. */
+:where(button,a[role="button"],[role="button"]) {
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 180ms ease, box-shadow 220ms ease, transform 160ms ease, filter 180ms ease;
+}
+:where(button,a[role="button"],[role="button"]):not(:disabled):hover {
+  border-color: rgba(231,198,108,.48);
+  box-shadow: 0 0 0 1px rgba(105,190,235,.1), 0 5px 16px rgba(0,8,22,.14);
+}
+:where(button,a[role="button"],[role="button"]):focus-visible {
+  outline: 2px solid #ffdf83;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(105,190,235,.14);
+}

@@ -48,7 +48,7 @@ export default function PublicProfilePreview() {
   const roleLabel = profile?.is_prefect ? "Prefect" : String(profile?.role||"").toLowerCase()==="student" ? "Learner" : profile?.role||"Profile";
   const s = StyleSheet.create({
     screen:{flex:1,backgroundColor:colors.background},
-    header:{backgroundColor:colors.primary,paddingTop:insets.top+12,paddingHorizontal:18,paddingBottom:24},
+    header:{backgroundColor: "#0B1E3A",paddingTop:insets.top+12,paddingHorizontal:18,paddingBottom:24},
     back:{flexDirection:"row",alignItems:"center",gap:8,paddingVertical:10,alignSelf:"flex-start"},
     backText:{fontSize:14,color:"#fff",fontWeight:"600"},
     identity:{flexDirection:"row",alignItems:"center",gap:14,marginTop:12},
