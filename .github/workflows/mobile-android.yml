@@ -166,7 +166,7 @@ jobs:
         run: |
           node -e 'const fs=require("fs"); const p="app.json"; const j=JSON.parse(fs.readFileSync(p,"utf8")); j.expo.version="1.0.3"; j.expo.android.versionCode=4; fs.writeFileSync(p, JSON.stringify(j,null,2)+"\n");'
           pnpm exec expo prebuild --platform android --no-install
-      - name: Enable embedded JavaScript bundle in CI debug variant after v1.0.2 prebuild
+      - name: Enable embedded JavaScript bundle in CI debug variant after v1.0.3 prebuild
         working-directory: artifacts/dallyletter-mobile/android
         shell: bash
         run: |
@@ -487,11 +487,11 @@ jobs:
             /tmp/dallyletter-login-ready.xml
             /tmp/dallyletter-login-error.xml
             /tmp/dallyletter-ui-signup.xml
-            /tmp/dallyletter-ui-v1.0.2.xml
+            /tmp/dallyletter-ui-v1.0.3.xml
             /tmp/dallyletter-v1.png
             /tmp/dallyletter-login-error.png
             /tmp/dallyletter-signup.png
-            /tmp/dallyletter-v1.0.2.png
+            /tmp/dallyletter-v1.0.3.png
             /tmp/dallyletter-release-upgrade.xml
             /tmp/dallyletter-release-upgrade.png
           if-no-files-found: warn
