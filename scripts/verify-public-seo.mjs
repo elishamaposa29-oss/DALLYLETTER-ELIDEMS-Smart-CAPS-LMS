@@ -6,6 +6,7 @@ import { educationSeoTags, getEducationSeoTagCounts, getPageSeoTags } from "./ed
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const root = path.join(repoRoot, "artifacts", "dallyletter", "dist", "public");
+const siteUrl = (process.env.PUBLIC_SITE_URL || "https://elishamaposa29-oss-dallyletter-elid-gamma.vercel.app").replace(/\/+$/, "");
 const appShellPath = path.join(root, "app.html");
 if (!fs.existsSync(appShellPath)) throw new Error("Authenticated SPA shell app.html is missing from the production build");
 const appShellHtml = fs.readFileSync(appShellPath, "utf8");
@@ -37,7 +38,6 @@ const appRewrites = (vercelConfig.rewrites || []).filter((route) => route.destin
 if (appRewrites.length < 20 || (vercelConfig.rewrites || []).some((route) => route.destination === "/index.html")) {
   throw new Error("Vercel authenticated app routes must resolve to /app.html, not the public homepage or a missing /index.html");
 }
-const siteUrl = (process.env.PUBLIC_SITE_URL || "https://elishamaposa29-oss-dallyletter-elid-gamma.vercel.app").replace(/\/+$/, "");
 const siteOrigin = new URL(siteUrl).origin;
 const verificationToken = normalizeGoogleSiteVerificationToken(process.env.GOOGLE_SITE_VERIFICATION);
 // Enforce the HTML-tag token only for the permanent, canonical Vercel production project.
