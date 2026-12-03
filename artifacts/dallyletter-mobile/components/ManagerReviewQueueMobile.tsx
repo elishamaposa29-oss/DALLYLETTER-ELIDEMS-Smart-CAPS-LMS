@@ -20,7 +20,7 @@ export default function ManagerReviewQueueMobile(){
   else if(type.includes("report")||target.includes("report"))router.push("/(manager)/academic-reports" as any);
   else if(type.includes("award")||target.includes("achievement"))router.push("/(manager)/achievement-recommendations" as any);
   else if(type.includes("content")||type.includes("moderation")||target.includes("safety"))router.push("/(manager)/safety" as any);
-  else router.push("/operations" as any);
+  else router.push({pathname:"/operations",params:{tab:"notifications"}} as any);
  };
  const card={backgroundColor:colors.card,borderColor:colors.border,borderWidth:1,borderRadius:13,padding:13,gap:7} as const;
  return <View style={{flex:1,backgroundColor:colors.background}}>
