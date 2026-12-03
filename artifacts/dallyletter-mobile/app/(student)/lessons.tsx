@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getApiUrl, useListLessons } from "@workspace/api-client-react";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
-import { AppState, Modal, Platform, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { AppState, Image, Modal, Platform, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import AuthenticatedMediaPreview from "@/components/AuthenticatedMediaPreview";
@@ -44,7 +44,7 @@ function collectMediaReferences(value: unknown, out = new Set<string>(), depth =
   return [...out];
 }
 
-function RichLessonText({ value, colors }: { value: unknown; colors: any }) {
+function RichLessonText({ value, colors, numberOfLines }: { value: unknown; colors: any; numberOfLines?: number }) {
   const source = String(value ?? "");
   const tokens = source.match(/<[^>]*>|[^<]+/g) ?? [source];
   const nodes: any[] = [];
@@ -77,7 +77,7 @@ function RichLessonText({ value, colors }: { value: unknown; colors: any }) {
     if (link) { style.color = colors.primary; style.textDecorationLine = "underline"; }
     nodes.push(<Text key={"rich-" + index} style={style} onPress={link ? () => void Linking.openURL(link as string) : undefined}>{text}</Text>);
   }
-  return <Text style={{ color: colors.foreground, fontSize: 15, lineHeight: 24 }}>{nodes}</Text>;
+  return <Text numberOfLines={numberOfLines} ellipsizeMode="tail" style={{ color: colors.foreground, fontSize: 15, lineHeight: 24 }}>{nodes}</Text>;
 }
 
 export default function StudentLessons() {
@@ -86,6 +86,7 @@ export default function StudentLessons() {
   const insets = useSafeAreaInsets();
   const { data: lessons, isLoading, refetch } = useListLessons();
   const [search, setSearch] = useState("");
+  const [expandedLessonIds, setExpandedLessonIds] = useState<Record<string, boolean>>({});
   const [showSavedOnly, setShowSavedOnly] = useState(false);
   const [savedBundles, setSavedBundles] = useState<Record<string, any>>({});
   const [lessonExerciseMap, setLessonExerciseMap] = useState<Record<string, any[]>>({});
@@ -377,15 +378,17 @@ export default function StudentLessons() {
               </View>
               <TouchableOpacity accessibilityRole="button" onPress={() => openLesson(lesson)} style={{ marginBottom: 10 }}>
                 <Text style={{ color: colors.primary, fontSize: 19, lineHeight: 25, fontFamily: "Inter_700Bold" }}>{lesson.title}</Text>
-                <Text style={s.meta}>{lesson.teacherName ? "by " + lesson.teacherName + " · " : ""}{lesson.grade ? "Grade " + lesson.grade : ""}{lesson.createdAt ? " · " + new Date(lesson.createdAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : ""}</Text>
+                <View style={{flexDirection:"row",alignItems:"center",gap:7,marginTop:4}}>{(lesson as any).teacherAvatarUrl ? <Image source={{uri:/^https?:\/\//i.test(String((lesson as any).teacherAvatarUrl))?String((lesson as any).teacherAvatarUrl):getApiUrl(String((lesson as any).teacherAvatarUrl)),headers:token?{Authorization:"Bearer "+token}:undefined}} style={{width:26,height:26,borderRadius:13,backgroundColor:colors.border}}/> : null}<Text style={s.meta}>{lesson.teacherName ? "by " + lesson.teacherName + " · " : ""}{lesson.grade ? "Grade " + lesson.grade : ""}{lesson.createdAt ? " · " + new Date(lesson.createdAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }) : ""}</Text></View>
               </TouchableOpacity>
               {hasMedia ? <View style={{ marginBottom: 12 }}><AuthenticatedMediaPreview url={String(lesson.mediaUrl)} height={210} accessibilityLabel={String(lesson.title || "Lesson media")} /></View> : null}
               {lesson.content ? <View style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background, padding: 13, marginBottom: 10 }}>
                 <Text style={{ color: colors.mutedForeground, fontSize: 10, letterSpacing: 1, fontFamily: "Inter_700Bold", marginBottom: 7 }}>LESSON NOTES</Text>
-                <RichLessonText value={lesson.content} colors={colors} />
+                <RichLessonText value={lesson.content} colors={colors} numberOfLines={expandedLessonIds["content:"+String(lesson.id)] ? undefined : 5} />
+                {String(lesson.content).replace(/<[^>]*>/g," ").trim().length > 180 ? <TouchableOpacity accessibilityRole="button" accessibilityState={{expanded:Boolean(expandedLessonIds["content:"+String(lesson.id)])}} onPress={() => setExpandedLessonIds(current => ({...current,["content:"+String(lesson.id)]:!current["content:"+String(lesson.id)]}))} style={{alignSelf:"flex-start",paddingVertical:5}}><Text style={{color:colors.primary,fontFamily:"Inter_600SemiBold",fontSize:13}}>{expandedLessonIds["content:"+String(lesson.id)]?"Show less":"Read more"}</Text></TouchableOpacity> : null}
               </View> : null}
               <View style={{ borderRadius: 10, backgroundColor: colors.background, padding: 12, marginBottom: exercises.length ? 12 : 0 }}>
-                <Text style={{ color: colors.mutedForeground, fontSize: 13, lineHeight: 20 }}>{lesson.description || "No description provided."}</Text>
+                <Text numberOfLines={expandedLessonIds["description:"+String(lesson.id)] ? undefined : 4} ellipsizeMode="tail" style={{ color: colors.mutedForeground, fontSize: 13, lineHeight: 20 }}>{lesson.description || "No description provided."}</Text>
+                {String(lesson.description||"").replace(/<[^>]*>/g," ").trim().length > 150 ? <TouchableOpacity accessibilityRole="button" accessibilityState={{expanded:Boolean(expandedLessonIds["description:"+String(lesson.id)])}} onPress={() => setExpandedLessonIds(current => ({...current,["description:"+String(lesson.id)]:!current["description:"+String(lesson.id)]}))} style={{alignSelf:"flex-start",paddingVertical:5}}><Text style={{color:colors.primary,fontFamily:"Inter_600SemiBold",fontSize:13}}>{expandedLessonIds["description:"+String(lesson.id)]?"Show less":"Read more"}</Text></TouchableOpacity> : null}
               </View>
               {exercises.length ? <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12, marginTop: 2, gap: 8 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Feather name="clipboard" size={16} color={colors.primary} /><Text style={{ color: colors.foreground, fontSize: 14, fontFamily: "Inter_700Bold" }}>Exercises ({exercises.length})</Text></View>

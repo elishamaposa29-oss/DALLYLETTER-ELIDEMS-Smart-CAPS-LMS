@@ -1,5 +1,6 @@
 import { ACADEMIC_GRADE_OPTIONS } from "@workspace/api-client-react/academic-grades";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import UserProfileLink from "@/components/UserProfileLink";
 import { useAuth } from "@/contexts/AuthContext";
 import { useListLessons, useCreateLesson, useUpdateLesson, useDeleteLesson, getApiUrl } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -37,6 +38,8 @@ export default function TeacherLessons() {
   const { data: lessons, isLoading } = useListLessons();
   const { user } = useAuth();
   const [showAllTeachers, setShowAllTeachers] = useState(false);
+  const [expandedLessonIds, setExpandedLessonIds] = useState<number[]>([]);
+  const [expandedDescriptionIds, setExpandedDescriptionIds] = useState<number[]>([]);
   const [sortMode, setSortMode] = useState<"newest"|"oldest"|"subject">("newest");
   const visibleLessons = [...(lessons ?? [])]
     .filter((lesson) => user?.role !== "teacher" || showAllTeachers || lesson.teacherId === user.id)
@@ -388,7 +391,10 @@ export default function TeacherLessons() {
                         {uploadedFile && selectedLessonType === "video" && <video className="mt-2 max-h-48 w-full rounded-md bg-black" src={uploadedFile.previewUrl} controls />}
                         {uploadedFile && selectedLessonType === "audio" && <audio className="mt-2 w-full" src={uploadedFile.previewUrl} controls />}
                         {uploadedFile && selectedLessonType === "image" && <img className="mt-2 max-h-48 w-full rounded-md object-contain" src={uploadedFile.previewUrl} alt="Lesson preview" />}
-                        {uploadedFile && selectedLessonType === "notes" && uploadedFile.mimeType === "application/pdf" && <iframe className="mt-2 h-48 w-full rounded-md border" src={uploadedFile.previewUrl} title="Document preview" />}
+                        {uploadedFile && selectedLessonType === "notes" && uploadedFile.mimeType === "application/pdf" && <div className="mt-3 space-y-2 rounded-2xl border border-white/30 bg-transparent p-3 shadow-inner backdrop-blur-xl dark:border-white/10">
+                          <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-muted-foreground">PDF preview · first page</span><a href={uploadedFile.previewUrl} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground">Open uploaded PDF</a></div>
+                          <div className="overflow-hidden rounded-xl border border-white/25 bg-transparent"><iframe className="h-64 w-full border-0 bg-transparent" src={`${uploadedFile.previewUrl}#page=1&toolbar=0&navpanes=0&scrollbar=0`} title="First page of uploaded PDF" /></div>
+                        </div>}
                         <p className="text-xs text-muted-foreground">Paste a URL for an external lesson, or upload media to keep playback inside Elidems.</p>
                         <FormMessage />
                       </FormItem>
@@ -484,12 +490,20 @@ export default function TeacherLessons() {
                         {getTypeIcon(lesson.type)}
                       </div>
                     </div>
-                    <CardTitle className="text-lg mt-2 line-clamp-2">{lesson.title}</CardTitle>
+                    <div className="mt-2 flex items-center gap-2"><UserProfileLink userId={lesson.teacherId} name={lesson.teacherName||user?.name||"Teacher"} avatarUrl={(lesson as any).teacherAvatarUrl} className="text-xs" /></div><CardTitle className="text-lg mt-2 line-clamp-2">{lesson.title}</CardTitle>
                   </CardHeader>
                   <CardContent className="mt-auto flex-1">
-                    <p className="text-sm text-muted-foreground line-clamp-3 mb-4">
-                      {lesson.description ? <span dangerouslySetInnerHTML={{ __html: sanitizeRichText(lesson.description) }} /> : "No description provided."}
-                    </p>
+                    <div className="mb-4">
+                      <p className={`text-sm text-muted-foreground ${expandedDescriptionIds.includes(lesson.id) ? "whitespace-pre-wrap" : "line-clamp-3"}`}>
+                        {lesson.description ? <span dangerouslySetInnerHTML={{ __html: sanitizeRichText(lesson.description) }} /> : "No description provided."}
+                      </p>
+                      {Boolean(String(lesson.description ?? "").replace(/<[^>]*>/g, " ").trim().length > 180) && (
+                        <Button type="button" variant="link" size="sm" className="mt-1 h-auto px-0 py-1 text-xs" aria-expanded={expandedDescriptionIds.includes(lesson.id)} onClick={() => setExpandedDescriptionIds(ids => ids.includes(lesson.id) ? ids.filter(id => id !== lesson.id) : [...ids, lesson.id])}>
+                          {expandedDescriptionIds.includes(lesson.id) ? "Show less" : "Read more"}
+                        </Button>
+                      )}
+                      {lesson.content && <div className="mt-2 rounded-lg border bg-background/70 p-3"><p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Content note</p><p className={`text-sm text-muted-foreground ${expandedLessonIds.includes(lesson.id) ? "whitespace-pre-wrap" : "line-clamp-3"}`} dangerouslySetInnerHTML={{__html:sanitizeRichText(lesson.content)}} />{Boolean(String(lesson.content).replace(/<[^>]*>/g," ").trim().length>180) && <Button type="button" variant="link" size="sm" className="mt-1 h-auto px-0 py-1 text-xs" aria-expanded={expandedLessonIds.includes(lesson.id)} onClick={() => setExpandedLessonIds(ids => ids.includes(lesson.id) ? ids.filter(id => id !== lesson.id) : [...ids, lesson.id])}>{expandedLessonIds.includes(lesson.id) ? "Show less" : "Read more"}</Button>}</div>}
+                    </div>
                     <div className="text-xs text-muted-foreground">
                       Added on {new Date(lesson.createdAt).toLocaleDateString()}
                     </div>

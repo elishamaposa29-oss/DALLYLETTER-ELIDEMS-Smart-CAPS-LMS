@@ -93,7 +93,7 @@ function ReturnedMediaAnnotations({ data }: { data: Record<string, unknown> | nu
       ctx.globalAlpha = Number(tick.opacity ?? 0.95);
       ctx.fillStyle = String(tick.color ?? "#16a34a");
       ctx.font = `900 ${Math.max(22, Number(tick.size ?? 34))}px sans-serif`;
-      ctx.fillText("✓", Number(tick.x ?? 0), Number(tick.y ?? 0));
+      ctx.fillText("✓", Number(tick.x ?? 0), Number(tick.y ?? 0));ctx.font="bold 13px sans-serif";ctx.fillText(String(Number(tick.mark??1)),Number(tick.x??0)+28,Number(tick.y??0));
       ctx.restore();
     }
     const pointers = Array.isArray(source.pointers) ? source.pointers as Array<Record<string, unknown>> : [];
@@ -136,6 +136,8 @@ function DrawBox({
   const [width, setWidth] = useState(3);
   const [opacity, setOpacity] = useState(1);
   const [magnify, setMagnify] = useState(1);
+  const [magnifierOpen, setMagnifierOpen] = useState(false);
+  const actionZoomLimit = tool === "pointer" ? 6 : tool === "text" ? 4 : 8;
   const [labelText, setLabelText] = useState("");
   const [pointerId, setPointerId] = useState<string | null>(null);
   const [eraseTarget, setEraseTarget] = useState<"pen" | "paint" | "both">("both");
@@ -191,14 +193,46 @@ function DrawBox({
       ctx.restore();
     };
 
-    for (const stroke of teacherPaintStrokes()) drawStroke(stroke, 0.72);
-    for (const stroke of teacherStrokes()) drawStroke(stroke, 0.72);
-    for (const stroke of paintStrokes()) drawStroke(stroke, 0.3);
-    for (const stroke of strokes()) drawStroke(stroke, 1);
+    const drawStrokeRun = (items: Stroke[], alpha: number) => {
+      let run: Stroke[] = [];
+      const flush = () => {
+        if (!run.length) return;
+        const first = run[0];
+        ctx.save();
+        ctx.globalAlpha = Number(first.opacity ?? alpha);
+        ctx.strokeStyle = first.color ?? "#111827";
+        ctx.lineWidth = Number(first.width ?? 3);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(Number(first.px ?? first.x), Number(first.py ?? first.y));
+        for (const segment of run) ctx.lineTo(Number(segment.x), Number(segment.y));
+        ctx.stroke();
+        ctx.restore();
+        run = [];
+      };
+      for (const segment of items) {
+        const previous = run[run.length - 1];
+        const connected = previous
+          && Number(previous.x) === Number(segment.px ?? segment.x)
+          && Number(previous.y) === Number(segment.py ?? segment.y)
+          && previous.color === segment.color
+          && Number(previous.width ?? 3) === Number(segment.width ?? 3)
+          && Number(previous.opacity ?? alpha) === Number(segment.opacity ?? alpha);
+        if (!connected) flush();
+        run.push(segment);
+      }
+      flush();
+    };
+    drawStrokeRun(paintStrokes(), 0.3);
+    drawStrokeRun(strokes(), 1);
+    // Keep the educator reference layer above learner ink so it remains visible in review and returned results.
+    drawStrokeRun(teacherPaintStrokes(), 0.72);
+    drawStrokeRun(teacherStrokes(), 0.72);
     const teacherMediaStrokes = Array.isArray(teacherDrawing?.mediaStrokes) ? teacherDrawing.mediaStrokes as Stroke[] : [];
-    for (const stroke of teacherMediaStrokes) drawStroke(stroke, 0.98);
+    drawStrokeRun(teacherMediaStrokes, 0.98);
 
-    for (const pointer of [...teacherPointers(), ...pointers()]) {
+    for (const pointer of [...pointers(), ...teacherPointers()]) {
       const x = Number(pointer.x);
       const y = Number(pointer.y);
       const length = Number(pointer.length ?? 90);
@@ -225,7 +259,7 @@ function DrawBox({
       ctx.restore();
     }
 
-    for (const label of [...teacherLabels(), ...labels()]) {
+    for (const label of [...labels(), ...teacherLabels()]) {
       ctx.save();
       ctx.globalAlpha = Number(label.opacity ?? 1);
       ctx.fillStyle = label.color ?? "#111827";
@@ -248,8 +282,9 @@ function DrawBox({
   };
 
   useEffect(() => redraw(), [value, teacherDrawing]);
+  useEffect(() => setMagnify(current => Math.min(current, actionZoomLimit)), [actionZoomLimit]);
 
-  const point = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const point = (event: { clientX: number; clientY: number }) => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
@@ -313,43 +348,58 @@ function DrawBox({
 
   const handleMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drawing.current) return;
-    const position = point(event);
-    if (!position || !last.current) return;
+    const native = event.nativeEvent;
+    const coalesced = typeof native.getCoalescedEvents === "function" ? native.getCoalescedEvents() : [];
+    const samples = coalesced.length ? coalesced : [native];
+    const positions = samples.map(sample => point({ clientX: sample.clientX, clientY: sample.clientY })).filter((item): item is {x:number;y:number} => Boolean(item));
+    if (!positions.length || !last.current) return;
 
     if (tool === "pointer" && pointerId) {
-      const dx = position.x - last.current.x;
-      const dy = position.y - last.current.y;
-      const current = pointers().find((item) => item.id === pointerId);
-      if (current) updatePointer(pointerId, { x: Number(current.x) + dx, y: Number(current.y) + dy });
-      last.current = position;
+      let current = pointers().find((item) => item.id === pointerId);
+      if (!current) return;
+      let dx = 0, dy = 0;
+      for (const position of positions) {
+        dx += position.x - (last.current?.x ?? position.x);
+        dy += position.y - (last.current?.y ?? position.y);
+        last.current = position;
+      }
+      updatePointer(pointerId, { x: Number(current.x) + dx, y: Number(current.y) + dy });
       return;
     }
 
-    if (tool === "eraser") {
-      const radius = Math.max(8, width * 3);
-      const near = (stroke: Stroke) => distanceToDrawingSegment(position, stroke as unknown as Record<string,unknown>) <= radius;
-      onChange({
-        ...value,
-        strokes: eraseTarget === "paint" ? strokes() : strokes().filter((stroke) => !near(stroke)),
-        paintStrokes: eraseTarget === "pen" ? paintStrokes() : paintStrokes().filter((stroke) => !near(stroke)),
-      });
-      last.current = position;
-      return;
+    let nextStrokes = strokes();
+    let nextPaintStrokes = paintStrokes();
+    let changed = false;
+    for (const position of positions) {
+      const previous: { x: number; y: number } | null = last.current;
+      if (!previous) break;
+      const distance = Math.hypot(position.x - previous.x, position.y - previous.y);
+      const steps = Math.max(1, Math.min(64, Math.ceil(distance / Math.max(2, width * 0.65))));
+      for (let step = 1; step <= steps; step++) {
+        const sample: { x: number; y: number } = {
+          x: previous.x + (position.x - previous.x) * step / steps,
+          y: previous.y + (position.y - previous.y) * step / steps,
+        };
+        if (tool === "eraser") {
+          const radius = Math.max(8, width * 3);
+          const near = (stroke: Stroke) => distanceToDrawingSegment(sample, stroke as unknown as Record<string,unknown>) <= radius;
+          if (eraseTarget !== "paint") nextStrokes = nextStrokes.filter(stroke => !near(stroke));
+          if (eraseTarget !== "pen") nextPaintStrokes = nextPaintStrokes.filter(stroke => !near(stroke));
+          changed = true;
+        } else {
+          const stroke: Stroke = {
+            x: sample.x, y: sample.y, px: last.current?.x ?? previous.x, py: last.current?.y ?? previous.y,
+            color, width: tool === "paint" ? Math.max(width * 2, width + 8) : width,
+            opacity: tool === "paint" ? Math.min(opacity, 0.45) : opacity, tool,
+          };
+          if (tool === "paint") nextPaintStrokes = [...nextPaintStrokes, stroke];
+          else nextStrokes = [...nextStrokes, stroke];
+          changed = true;
+        }
+        last.current = sample;
+      }
     }
-
-    const stroke: Stroke = {
-      x: position.x,
-      y: position.y,
-      px: last.current.x,
-      py: last.current.y,
-      color,
-      width: tool === "paint" ? Math.max(width * 2, width + 8) : width,
-      opacity: tool === "paint" ? Math.min(opacity, 0.45) : opacity,
-      tool,
-    };
-    const key = tool === "paint" ? "paintStrokes" : "strokes";
-    onChange({ ...value, [key]: [...(((value?.[key] as Stroke[] | undefined) ?? [])), stroke] });
-    last.current = position;
+    if (changed) onChange({ ...value, strokes: nextStrokes, paintStrokes: nextPaintStrokes });
   };
 
   const clear = () => {
@@ -378,7 +428,7 @@ function DrawBox({
           <label className="flex items-center gap-1 text-xs">Colour <input type="color" value={color} onChange={(event) => setColor(event.target.value)} className="h-7 w-8" /></label>
           <label className="flex items-center gap-1 text-xs">Size <input type="range" min="1" max="24" value={width} onChange={(event) => setWidth(Number(event.target.value))} /></label>
           <label className="flex items-center gap-1 text-xs">Opacity <input type="range" min="0.1" max="1" step="0.05" value={opacity} onChange={(event) => setOpacity(Number(event.target.value))} /></label>
-          <label className="flex items-center gap-1 text-xs" title="Magnifier">⌕ <input type="range" min="1" max="2.5" step="0.1" value={magnify} onChange={(event) => setMagnify(Number(event.target.value))} /> <span>×{magnify.toFixed(1)}</span></label>
+          <button type="button" aria-label="Open magnifier controls" title="Magnifier" onClick={() => setMagnifierOpen(open => !open)} className="grid h-11 w-11 place-items-center rounded-full border border-slate-300 bg-white p-0 text-lg font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-primary" aria-expanded={magnifierOpen}><span aria-hidden="true">⌕</span></button>{magnifierOpen && <div className="flex min-w-[190px] items-center gap-2 rounded-full border bg-background px-3 py-2 shadow-lg"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border bg-muted text-xs font-bold tabular-nums">{magnify.toFixed(1)}×</span><input aria-label="Magnification level" className="min-w-0 flex-1" type="range" min="1" max={actionZoomLimit} step="0.1" value={Math.min(magnify,actionZoomLimit)} onChange={event => setMagnify(Number(event.target.value))}/><span className="min-w-10 text-xs tabular-nums">{magnify.toFixed(1)}×</span><button type="button" className="rounded-full px-2 py-1 text-xs hover:bg-muted" onClick={()=>setMagnify(1)}>1×</button></div>}
           {tool === "eraser" && (
             <select value={eraseTarget} onChange={(event) => setEraseTarget(event.target.value as "pen" | "paint" | "both")} className="h-8 rounded-md border bg-background px-2 text-xs">
               <option value="both">Erase both</option><option value="pen">Erase pen</option><option value="paint">Erase paint</option>
@@ -406,13 +456,13 @@ function DrawBox({
         </div>
       )}
 
-      <div className="overflow-auto rounded-lg border bg-white">
+      <div className="max-h-[70vh] max-w-full overflow-auto rounded-lg border bg-white" aria-label="Scrollable drawing workspace">
         <canvas
           ref={canvasRef}
           width={1200}
           height={700}
-          style={{ transform: `scale(${magnify})`, transformOrigin: "top left" }}
-          className="h-[320px] w-full touch-none"
+          style={{ width: `${magnify * 100}%`, height: "auto", maxWidth: "none", aspectRatio: "12 / 7" }}
+          className={`min-w-full ${magnify > 1 && tool === "select" ? "touch-pan-x touch-pan-y" : "touch-none"}`}
           onPointerDown={handleDown}
           onPointerMove={handleMove}
           onPointerUp={() => { drawing.current = false; last.current = null; }}
@@ -657,10 +707,10 @@ export default function StudentExercise() {
                 {question.type === "drawbox" && (
                   <DrawBox
                     value={answers[question.id]?.drawData}
-                    teacherDrawing={(question.config?.teacherDrawing as DrawValue | undefined)}
+                    teacherDrawing={(isLocked || (question.config?.drawPermissions as { preview?: boolean } | undefined)?.preview ? question.config?.teacherDrawing : undefined) as DrawValue | undefined}
                     permissions={(question.config?.drawPermissions as { preview?: boolean; allowClear?: boolean; allowModify?: boolean; allowRewrite?: boolean } | undefined)}
                     readOnly={isLocked}
-                    onChange={(drawData) => updateAnswer(question.id, { drawData })}
+                    onChange={(drawData) => updateAnswer(question.id, { drawData: { ...drawData, coordinateSpace: "web-1200x700" } })}
                   />
                 )}
               </CardContent>

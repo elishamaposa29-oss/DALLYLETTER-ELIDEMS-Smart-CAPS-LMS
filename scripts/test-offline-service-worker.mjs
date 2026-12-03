@@ -110,12 +110,13 @@ async function runOutboxAcrossWorkerRestart() {
   // Model IndexedDB as durable storage shared by two distinct service-worker
   // execution contexts. The first request reaches the server, but its response
   // is lost; the worker is then restarted before the retry.
+  const createdAt = Date.now();
   const outbox = new Map([["restart-op", {
     id: "restart-op", idempotencyKey: "dl-restart-exactly-once", scope: "user:11",
-    createdAt: Date.now(), url: "/api/assignments/91/submit", method: "POST",
+    createdAt, url: "/api/assignments/91/submit", method: "POST",
     body: JSON.stringify({ content: "saved before restart" }), draftKey: "assignment:91",
   }]]);
-  const drafts = new Map([["user:11:assignment:91", { updatedAt: Date.now(), body: "saved before restart" }]]);
+  const drafts = new Map([["user:11:assignment:91", { updatedAt: createdAt, body: "saved before restart" }]]);
   const acceptedKeys = new Set();
   const events = [];
   let requestAttempts = 0;
