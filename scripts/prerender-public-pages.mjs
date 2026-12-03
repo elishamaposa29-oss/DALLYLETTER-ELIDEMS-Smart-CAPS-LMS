@@ -103,7 +103,7 @@ function render(page) {
  if (!fs.existsSync(publishedFounderImagePath) && fs.existsSync(suppliedFounderImagePath)) fs.copyFileSync(suppliedFounderImagePath, publishedFounderImagePath);
  const founderImage = siteUrl + founderImagePath;
  const hasFounderImage = fs.existsSync(publishedFounderImagePath);
- const logo = siteUrl + "/favicon.svg";
+ const logo = siteUrl + "/icons/icon-512.png";
  const sections = page.slug === "" ? "" : page.sections.map(s => "<section><h2>"+esc(s[0])+"</h2><p>"+esc(s[1])+"</p></section>").join("");
  const keywordTags = getPageSeoTags(page.slug);
  // Keywords are page metadata only; do not render a keyword cloud or clutter the landing page.
