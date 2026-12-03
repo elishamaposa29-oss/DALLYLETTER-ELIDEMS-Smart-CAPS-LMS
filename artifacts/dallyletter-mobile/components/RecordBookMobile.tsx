@@ -43,7 +43,7 @@ export default function RecordBookMobile() {
   }, [token]);
 
   const canView = !manager || permissions["recordbook.view"] === true || role === "owner" || role === "platform_owner";
-  const canCreateReports = !manager || permissions["reports.create"] === true || role === "owner" || role === "platform_owner";
+  const canCreateReports = !manager || (permissions["recordbook.view"] === true && permissions["reports.create"] === true) || role === "owner" || role === "platform_owner";
   const canViewReports = !manager || permissions["reports.view"] === true || role === "owner" || role === "platform_owner";
   const selectedLearner = useMemo(() => learners.find(row => String(row.id) === learnerId), [learners, learnerId]);
 
