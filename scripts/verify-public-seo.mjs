@@ -10,11 +10,16 @@ const appShellPath = path.join(root, "app.html");
 if (!fs.existsSync(appShellPath)) throw new Error("Authenticated SPA shell app.html is missing from the production build");
 const appShellHtml = fs.readFileSync(appShellPath, "utf8");
 const appShellOgImages = [...appShellHtml.matchAll(/<meta property="og:image" content="([^"]+)"/g)];
-if (appShellOgImages.length !== 1 || appShellHtml.includes('rel="image_src"')) {
-  throw new Error("Authenticated app shell must advertise exactly one Open Graph image and no competing image_src hint");
+const expectedSocialImages = [
+  "/social/dallyletter-user-social-preview.png?v=154",
+  "/favicon.svg",
+  "/brand/dallyletter-elidems-logo.svg",
+];
+if (appShellOgImages.length !== expectedSocialImages.length || appShellHtml.includes('rel="image_src"')) {
+  throw new Error("Authenticated app shell must advertise the uploaded artwork first, favicon second and latest brand logo third, without image_src overrides");
 }
-if (!appShellOgImages[0][1].includes("/social/dallyletter-user-social-preview.png")) {
-  throw new Error("Authenticated app shell must use the uploaded Dallyletter welcome artwork for social sharing");
+if (expectedSocialImages.some((suffix, index) => !appShellOgImages[index][1].endsWith(suffix))) {
+  throw new Error("Authenticated app shell social image priority order is incorrect");
 }
 if (fs.existsSync(path.join(root, "index.html"))) throw new Error("Authenticated SPA shell must not occupy /index.html; Vercel needs the root path for the prerendered public homepage");
 const vercelConfig = JSON.parse(fs.readFileSync(path.join(repoRoot, "vercel.json"), "utf8"));
@@ -144,11 +149,16 @@ for (const url of urls) {
   const ogImage = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
   const twitterImage = html.match(/<meta name="twitter:image" content="([^"]+)"/)?.[1];
   const ogImages = [...html.matchAll(/<meta property="og:image" content="([^"]+)"/g)];
-  if (ogImages.length !== 1 || html.includes('rel="image_src"')) {
-    throw new Error("Public page must advertise exactly one Open Graph image and no competing image_src hint: " + url);
+  const expectedSocialImages = [
+    "/social/dallyletter-user-social-preview.png?v=154",
+    "/favicon.svg",
+    "/brand/dallyletter-elidems-logo.svg",
+  ];
+  if (ogImages.length !== expectedSocialImages.length || html.includes('rel="image_src"')) {
+    throw new Error("Public page must advertise uploaded artwork, favicon and latest brand logo in priority order, without image_src overrides: " + url);
   }
-  if (!ogImages[0][1].includes("/social/dallyletter-user-social-preview.png")) {
-    throw new Error("Public page must use the uploaded Dallyletter welcome artwork for social sharing: " + url);
+  if (expectedSocialImages.some((suffix, index) => !ogImages[index][1].endsWith(suffix))) {
+    throw new Error("Public page social image priority order is incorrect: " + url);
   }
 
   if (!title || !description || !canonical || !robots || !ogImage || !twitterImage) {
