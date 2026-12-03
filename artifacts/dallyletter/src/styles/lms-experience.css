@@ -998,7 +998,7 @@ body {
 .dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card),
 .dl-marking-workspace [data-marking-surface],
 .dl-study-group-card {
-  --dl-edge-radius: inherit;
+  --dl-edge-angle: 0deg;
   position: relative;
   isolation: isolate;
   border-color: rgba(157, 198, 228, .34);
@@ -1011,7 +1011,7 @@ body {
   z-index: 0;
   inset: 0;
   padding: 1.25px;
-  border-radius: var(--dl-edge-radius);
+  border-radius: inherit;
   pointer-events: none;
   background: conic-gradient(
     from var(--dl-edge-angle),
