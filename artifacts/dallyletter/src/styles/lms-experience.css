@@ -602,3 +602,61 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .dl-animated-edge::after { animation: none !important; }
 }
+
+
+/* PR 150 workflow polish: luminous, high-clarity workspaces. The drawing paper
+   deliberately stays white so learner strokes and teacher annotations remain true. */
+.dl-exercise-builder,
+.dl-student-exercise > [data-slot="card"],
+.dl-marking-workspace > [data-slot="card"] {
+  border-color: rgba(198,216,237,.28);
+  background-image: linear-gradient(135deg, rgba(255,255,255,.075), transparent 38%),
+    linear-gradient(145deg, rgba(31,62,94,.96), rgba(17,42,68,.97));
+  box-shadow: 0 16px 38px rgba(0,8,20,.17), inset 0 1px 0 rgba(255,255,255,.12),
+    0 0 0 1px rgba(231,198,108,.045);
+}
+.dl-exercise-builder [data-slot="card-header"],
+.dl-student-exercise [data-slot="card-header"],
+.dl-marking-workspace [data-slot="card-header"] {
+  border-color: rgba(198,216,237,.18);
+  background-image: linear-gradient(105deg, rgba(255,255,255,.07), transparent 62%);
+}
+.dl-exercise-builder [data-slot="card-title"],
+.dl-marking-workspace [data-slot="card-title"] { color: #f5e8c5; text-shadow: 0 1px 12px rgba(231,198,108,.12); }
+.dl-exercise-builder :is(input,textarea,select),
+.dl-marking-workspace :is(input,textarea,select) {
+  border-color: rgba(184,204,228,.3);
+  background-color: rgba(245,248,252,.97);
+  color: #172b43;
+  box-shadow: inset 0 1px 2px rgba(13,35,58,.045);
+}
+.dl-exercise-builder :is(input,textarea,select):focus,
+.dl-marking-workspace :is(input,textarea,select):focus {
+  border-color: #d8b65e;
+  box-shadow: 0 0 0 3px rgba(231,198,108,.18), 0 0 18px rgba(231,198,108,.08);
+}
+.dl-exercise-builder [data-slot="card-content"] > :is(div,section),
+.dl-marking-workspace [data-marking-surface] {
+  border-color: rgba(198,216,237,.24);
+}
+.dl-student-exercise [data-slot="card"] {
+  border-color: rgba(198,216,237,.24);
+  box-shadow: 0 12px 30px rgba(0,8,20,.13), inset 0 1px 0 rgba(255,255,255,.07);
+}
+.dl-student-exercise [data-slot="card"]:hover,
+.dl-marking-workspace [data-slot="card"]:hover {
+  border-color: rgba(231,198,108,.42);
+  box-shadow: 0 16px 34px rgba(0,8,20,.17), 0 0 18px rgba(231,198,108,.07);
+}
+.dl-marking-workspace .bg-amber-50 { background: linear-gradient(120deg,#fff8e6,#f6edcf) !important; }
+.dl-marking-workspace .bg-violet-50\/70 { background: linear-gradient(120deg,#f6f1ff,#eee8ff) !important; }
+.dl-marking-workspace canvas,
+.dl-student-exercise canvas { background: #fff !important; }
+.dl-exercise-builder .sticky { backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+@media (prefers-reduced-motion: no-preference) {
+  .dl-exercise-builder [data-slot="card"], .dl-student-exercise [data-slot="card"],
+  .dl-marking-workspace [data-slot="card"] { transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-exercise-builder *, .dl-student-exercise *, .dl-marking-workspace * { animation: none !important; transition: none !important; }
+}
