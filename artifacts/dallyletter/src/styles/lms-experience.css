@@ -159,29 +159,12 @@ body { background-image: radial-gradient(ellipse at 12% 0%, rgba(42, 91, 137, .1
   .dl-marking-workspace [data-marking-toolbar] { top: .5rem; max-height: 42vh; overflow-y: auto; }
 }
 
-/* Neutralise legacy light utility surfaces throughout authenticated web workspaces. */
-.bg-slate-50, .bg-gray-50, .bg-zinc-50, .bg-neutral-50 { background-color: #091a2e !important; }
-.bg-white { background-color: #10233d !important; }
-canvas.bg-white { background-color: #fff !important; }
-.text-slate-900, .text-gray-900, .text-zinc-900, .text-neutral-900,
-.text-slate-800, .text-gray-800, .text-zinc-800, .text-neutral-800 { color: #e8eef7 !important; }
-.border-slate-200, .border-gray-200, .border-zinc-200, .border-neutral-200 { border-color: rgba(174,194,218,.18) !important; }
-.bg-blue-50, .bg-indigo-50, .bg-violet-50, .bg-purple-50, .bg-amber-50,
-.bg-yellow-50, .bg-emerald-50, .bg-green-50, .bg-red-50, .bg-rose-50,
-.bg-orange-50, .bg-teal-50, .bg-cyan-50 {
-  background-color: #142d4c !important;
-  border-color: rgba(201,212,226,.2) !important;
-}
-.text-blue-800, .text-indigo-800, .text-violet-800, .text-purple-800,
-.text-amber-800, .text-yellow-800, .text-emerald-800, .text-green-800,
-.text-red-800, .text-rose-800, .text-orange-800, .text-teal-800,
-.text-cyan-800, .text-blue-900, .text-indigo-900, .text-amber-900,
-.text-emerald-900, .text-red-900 { color: #e8eef7 !important; }
-.p-8 { padding: 1.25rem !important; }
-.gap-8 { gap: 1.25rem !important; }
-.space-y-8 > :not([hidden]) ~ :not([hidden]) { margin-top: 1.25rem !important; }
+/* No blanket conversion of utility colours or spacing. Component semantics are styled
+   within .dl-shell below; feature-owned paper, status, and media surfaces remain intact. */
 
 /* Shared role-shell polish: clearer active location, compact surfaces and layered overlays. */
+.dl-shell { color: #e8f0f8; }
+.dl-shell main > div { background-color: #0d2340; }
 .dl-shell aside { border-right: 1px solid rgba(201,212,226,.12); }
 .dl-shell header { border-bottom-color: rgba(231,198,108,.25) !important; box-shadow: 0 8px 24px rgba(0,7,18,.2); }
 .dl-nav-item { position: relative; min-height: 2.5rem; }
@@ -222,8 +205,12 @@ canvas.bg-white { background-color: #fff !important; }
   box-shadow: 0 0 0 4px rgba(231,198,108,.14);
 }
 .dl-shell [data-slot="card"] {
-  border-color: rgba(201,212,226,.15);
-  background-image: linear-gradient(145deg, rgba(20,45,76,.18), rgba(7,20,38,.08));
+  border-color: rgba(177,205,230,.22);
+  background-color: #173653;
+  background-image:
+    radial-gradient(ellipse at 8% 0%, rgba(111,174,218,.13), transparent 48%),
+    linear-gradient(145deg, rgba(35,73,105,.78), rgba(15,39,65,.94));
+  box-shadow: 0 12px 30px rgba(0,8,22,.18), inset 0 1px 0 rgba(255,255,255,.07);
 }
 .dl-shell [data-slot="card"]:hover {
   border-color: rgba(231,198,108,.34);
