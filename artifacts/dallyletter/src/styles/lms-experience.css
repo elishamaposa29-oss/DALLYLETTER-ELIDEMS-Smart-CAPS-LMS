@@ -118,16 +118,16 @@ body { background-image: radial-gradient(ellipse at 12% 0%, rgba(42, 91, 137, .1
 }
 
 /* Focused marking-centre skin. Keep learner answer canvases as white paper for accurate annotation contrast. */
-.dl-marking-workspace [data-marking-toolbar] {
+.dl-shell [data-marking-toolbar] {
   border-color: rgba(231,198,108,.38);
   background: linear-gradient(135deg, rgba(8,24,45,.98), rgba(17,43,70,.97));
 }
-.dl-marking-workspace [data-marking-toolbar] button {
+.dl-shell [data-marking-toolbar] button {
   border-radius: .65rem;
   min-height: 2.1rem;
 }
-.dl-marking-workspace [data-marking-toolbar] button[aria-pressed="true"],
-.dl-marking-workspace [data-marking-toolbar] button[data-state="on"] {
+.dl-shell [data-marking-toolbar] button[aria-pressed="true"],
+.dl-shell [data-marking-toolbar] button[data-state="on"] {
   box-shadow: 0 0 0 1px rgba(231,198,108,.45), 0 0 18px rgba(231,198,108,.16);
 }
 .dl-marking-workspace :is(input, textarea, select) {
@@ -149,14 +149,14 @@ body { background-image: radial-gradient(ellipse at 12% 0%, rgba(42, 91, 137, .1
 .dl-marking-workspace [class*="text-emerald-9"],
 .dl-marking-workspace [class*="text-green-8"],
 .dl-marking-workspace [class*="text-red-8"] { color: #e8eef7 !important; }
-.dl-marking-workspace [data-marking-surface] {
+.dl-shell [data-marking-surface] {
   border-color: rgba(231,198,108,.3);
   box-shadow: 0 10px 26px rgba(0,7,18,.2);
 }
 .dl-marking-workspace .sticky { border-color: rgba(231,198,108,.24); }
 @media (max-width: 640px) {
   .dl-marking-workspace { padding-inline: .65rem; }
-  .dl-marking-workspace [data-marking-toolbar] { top: .5rem; max-height: 42vh; overflow-y: auto; }
+  .dl-shell [data-marking-toolbar] { top: .5rem; max-height: 42vh; overflow-y: auto; }
 }
 
 /* No blanket conversion of utility colours or spacing. Component semantics are styled
@@ -435,12 +435,12 @@ body { background-image: radial-gradient(ellipse at 12% 0%, rgba(42, 91, 137, .1
 
 
 /* Marking Centre: protect white learner paper while giving teacher controls a coherent dark workspace. */
-.dl-marking-workspace [data-marking-surface] {
+.dl-shell [data-marking-surface] {
   border: 1px solid rgba(201,212,226,.28);
   border-radius: .85rem;
   box-shadow: 0 12px 28px rgba(0,0,0,.22);
 }
-.dl-marking-workspace [data-marking-surface] canvas,
+.dl-shell [data-marking-surface] canvas,
 .dl-marking-workspace canvas.bg-white { background: #fff !important; }
 .dl-marking-workspace :is(.bg-amber-50,.bg-yellow-50) {
   background: linear-gradient(145deg,rgba(231,198,108,.14),rgba(20,45,76,.88)) !important;
@@ -470,7 +470,7 @@ body { background-image: radial-gradient(ellipse at 12% 0%, rgba(42, 91, 137, .1
   background-color: rgba(5,17,32,.62);
   border-color: rgba(174,194,218,.25);
 }
-.dl-marking-workspace [data-marking-surface] :is(img,video) { max-width: 100%; }
+.dl-shell [data-marking-surface] :is(img,video) { max-width: 100%; }
 
 
 /* Feature-level UX: exercise authoring, learner-facing previews and academic records. */
@@ -623,7 +623,7 @@ body {
   box-shadow: 0 0 0 3px rgba(231,198,108,.18), 0 0 18px rgba(231,198,108,.08);
 }
 .dl-exercise-builder [data-slot="card-content"] > :is(div,section),
-.dl-marking-workspace [data-marking-surface] {
+.dl-shell [data-marking-surface] {
   border-color: rgba(198,216,237,.24);
 }
 .dl-student-exercise [data-slot="card"] {
@@ -996,7 +996,7 @@ body {
   50% { opacity: .62; }
 }
 .dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card),
-.dl-marking-workspace [data-marking-surface],
+.dl-shell [data-marking-surface],
 .dl-study-group-card {
   --dl-edge-angle: 0deg;
   position: relative;
@@ -1004,7 +1004,7 @@ body {
   border-color: rgba(157, 198, 228, .34);
 }
 .dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card)::before,
-.dl-marking-workspace [data-marking-surface]::before,
+.dl-shell [data-marking-surface]::before,
 .dl-study-group-card::before {
   content: "";
   position: absolute;
@@ -1031,27 +1031,27 @@ body {
   animation: dl-edge-orbit 18s linear infinite, dl-edge-breathe 7s ease-in-out infinite;
 }
 .dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card) > *,
-.dl-marking-workspace [data-marking-surface] > *,
+.dl-shell [data-marking-surface] > *,
 .dl-study-group-card > * {
   position: relative;
   z-index: 1;
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card):hover::before,
-  .dl-marking-workspace [data-marking-surface]:hover::before,
+  .dl-shell [data-marking-surface]:hover::before,
   .dl-study-group-card:hover::before {
     opacity: .88;
     animation-duration: 9s, 3.8s;
   }
 }
 .dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card):focus-within::before,
-.dl-marking-workspace [data-marking-surface]:focus-within::before,
+.dl-shell [data-marking-surface]:focus-within::before,
 .dl-study-group-card:focus-within::before {
   opacity: .82;
 }
 @media (prefers-reduced-motion: reduce) {
   .dl-shell :where([data-slot="card"], .dl-dashboard-card, .dl-workspace-card)::before,
-  .dl-marking-workspace [data-marking-surface]::before,
+  .dl-shell [data-marking-surface]::before,
   .dl-study-group-card::before {
     animation: none !important;
     opacity: .5;
@@ -1155,8 +1155,8 @@ body {
 }
 .dl-shell :where(button,[role="button"])[aria-pressed="true"],
 .dl-shell :where(button,[role="button"])[data-state="on"],
-.dl-marking-workspace [data-marking-toolbar] button[aria-pressed="true"],
-.dl-marking-workspace [data-marking-toolbar] button[data-state="on"] {
+.dl-shell [data-marking-toolbar] button[aria-pressed="true"],
+.dl-shell [data-marking-toolbar] button[data-state="on"] {
   border-color: rgba(244,216,151,.76) !important;
   background-image: linear-gradient(125deg, rgba(231,198,108,.2), rgba(105,190,235,.12));
   box-shadow: 0 0 0 1px rgba(231,198,108,.22), 0 0 17px rgba(105,190,235,.12), inset 0 1px 0 rgba(255,255,255,.09);
@@ -1185,7 +1185,7 @@ body {
   border-bottom: 1px solid rgba(160,201,230,.13);
   background: linear-gradient(100deg, rgba(105,190,235,.07), transparent 65%);
 }
-.dl-marking-workspace [data-marking-toolbar],
+.dl-shell [data-marking-toolbar],
 .dl-exercise-builder [data-draw-toolbar],
 .dl-student-exercise [data-draw-toolbar] {
   border: 1px solid rgba(231,198,108,.32);
@@ -1194,14 +1194,14 @@ body {
   box-shadow: 0 10px 28px rgba(0,7,18,.24), inset 0 1px 0 rgba(255,255,255,.06);
   backdrop-filter: blur(14px);
 }
-.dl-marking-workspace [data-marking-toolbar] button,
+.dl-shell [data-marking-toolbar] button,
 .dl-exercise-builder [data-draw-toolbar] button,
 .dl-student-exercise [data-draw-toolbar] button {
   min-width: 2.35rem;
   min-height: 2.35rem;
   border-radius: .68rem;
 }
-.dl-marking-workspace :is([data-marking-surface],[data-answer-surface]),
+.dl-shell :is([data-marking-surface],[data-answer-surface]),
 .dl-student-exercise :is([data-answer-surface],[data-draw-surface]),
 .dl-exercise-builder :is([data-draw-surface],[data-preview-surface]) {
   border: 1px solid rgba(231,198,108,.3);
@@ -1209,14 +1209,14 @@ body {
   box-shadow: 0 0 0 4px rgba(105,190,235,.045), 0 14px 34px rgba(0,7,18,.18);
 }
 /* Canvas remains true-to-colour paper; only its frame is metallic. */
-.dl-marking-workspace canvas:not(.pointer-events-none):not(.absolute),
+.dl-shell [data-marking-surface] canvas:not(.pointer-events-none):not(.absolute),
 .dl-student-exercise canvas:not(.pointer-events-none):not(.absolute),
 .dl-exercise-builder canvas:not(.pointer-events-none):not(.absolute) {
   border: 1px solid rgba(189,207,220,.9);
   border-radius: .42rem;
   box-shadow: 0 0 0 4px rgba(105,190,235,.07), 0 9px 25px rgba(0,7,18,.2);
 }
-.dl-marking-workspace canvas:focus-visible,
+.dl-shell [data-marking-surface] canvas:focus-visible,
 .dl-student-exercise canvas:focus-visible,
 .dl-exercise-builder canvas:focus-visible {
   outline: 2px solid #e7c66c;
@@ -1304,7 +1304,7 @@ body {
 }
 @media (max-width: 640px) {
   .dl-student-exercise,.dl-marking-workspace,.dl-exercise-builder { border-radius: .9rem; }
-  .dl-marking-workspace [data-marking-toolbar],
+  .dl-shell [data-marking-toolbar],
   .dl-exercise-builder [data-draw-toolbar],
   .dl-student-exercise [data-draw-toolbar] { max-width: 100%; }
   .dl-shell :where(button,[role="button"]) { min-height: 2.65rem; }
