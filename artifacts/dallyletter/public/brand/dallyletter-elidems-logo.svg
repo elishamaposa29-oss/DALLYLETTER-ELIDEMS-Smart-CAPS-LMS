@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="190" viewBox="0 0 920 190" role="img" aria-labelledby="title desc">
+<title id="title">Dallyletter Elidems logo</title><desc id="desc">Gold and platinum D monogram beside the Dallyletter Elidems wordmark.</desc>
+<defs><linearGradient id="navy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#102e5b"/><stop offset="1" stop-color="#06152f"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff1b6"/><stop offset=".5" stop-color="#d8b24f"/><stop offset="1" stop-color="#9a6b16"/></linearGradient><linearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#9db4d3"/></linearGradient></defs>
+<rect x="5" y="5" width="180" height="180" rx="42" fill="url(#navy)" stroke="#d8b65b" stroke-width="2"/>
+<path d="M59 42H94C126 42 148 64 148 95S126 148 94 148H59V42Z" fill="none" stroke="url(#gold)" stroke-width="10" stroke-linejoin="round"/><path d="M59 42V148" stroke="url(#silver)" stroke-width="5"/><path d="M75 75H118M75 95H108M75 115H114" stroke="url(#silver)" stroke-width="5" stroke-linecap="round"/><path d="M116 57L132 41L148 57" fill="none" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/>
+<text x="220" y="91" fill="#0b2143" font-family="Arial,Helvetica,sans-serif" font-size="51" font-weight="800" letter-spacing="1.2">DALLYLETTER</text><text x="222" y="143" fill="#b58a2d" font-family="Arial,Helvetica,sans-serif" font-size="37" font-weight="700" letter-spacing="7">ELIDEMS</text>
+</svg>
