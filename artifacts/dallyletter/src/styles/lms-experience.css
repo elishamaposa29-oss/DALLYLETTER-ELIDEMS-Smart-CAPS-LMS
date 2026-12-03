@@ -1057,3 +1057,264 @@ body {
     opacity: .5;
   }
 }
+
+
+/* ── DALLYLETTER FUTURE INTERFACE / feature-frame layer ────────────────────
+   Extends the perimeter language to working surfaces and controls. Decorative
+   layers never intercept input; drawing paper/canvas pixels remain untouched. */
+:root {
+  --dl-frame-blue: rgba(105, 190, 235, .72);
+  --dl-frame-cyan: rgba(94, 222, 232, .72);
+  --dl-frame-foil: rgba(231, 198, 108, .82);
+  --dl-frame-hairline: rgba(177, 211, 235, .25);
+  --dl-frame-glow: rgba(91, 177, 226, .16);
+}
+@keyframes dl-control-orbit {
+  0%,100% { box-shadow: 0 0 0 1px rgba(105,190,235,.16), inset 0 1px 0 rgba(255,255,255,.055); }
+  50% { box-shadow: 0 0 0 1px rgba(231,198,108,.34), 0 0 16px rgba(91,177,226,.12), inset 0 1px 0 rgba(255,255,255,.09); }
+}
+@keyframes dl-frame-scan {
+  0% { background-position: 180% 50%; }
+  100% { background-position: -180% 50%; }
+}
+@keyframes dl-focus-pulse {
+  0%,100% { box-shadow: 0 0 0 3px rgba(105,190,235,.10), 0 0 12px rgba(105,190,235,.12); }
+  50% { box-shadow: 0 0 0 3px rgba(231,198,108,.16), 0 0 19px rgba(105,190,235,.18); }
+}
+
+/* Dashboard / page command deck: defined hierarchy, luminous separators. */
+.dl-shell > :is(header,nav,aside),
+.dl-shell main > :is(section,div),
+.dl-shell main [data-dashboard-section] {
+  --dl-frame-local: 1;
+}
+.dl-shell main > div,
+.dl-shell main > section,
+.dl-student-exercise,
+.dl-marking-workspace,
+.dl-exercise-builder {
+  position: relative;
+}
+.dl-shell main > section,
+.dl-shell main [data-dashboard-section] {
+  border-color: var(--dl-frame-hairline);
+}
+.dl-shell main > section + section,
+.dl-shell main [data-dashboard-section] + [data-dashboard-section] {
+  margin-top: .9rem;
+}
+.dl-shell header {
+  background: linear-gradient(105deg, rgba(13,35,61,.94), rgba(20,48,76,.86), rgba(13,35,61,.94));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.dl-shell aside, .dl-shell nav {
+  background: linear-gradient(180deg, rgba(9,27,48,.97), rgba(12,34,58,.96));
+}
+.dl-shell .dl-nav-item {
+  border: 1px solid transparent;
+  border-radius: .78rem;
+  transition: color 180ms ease, background 220ms ease, border-color 220ms ease, box-shadow 220ms ease, transform 180ms ease;
+}
+.dl-shell .dl-nav-item:hover {
+  border-color: rgba(105,190,235,.24);
+  background: linear-gradient(100deg, rgba(105,190,235,.11), rgba(231,198,108,.045));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 5px 16px rgba(0,8,22,.16);
+  transform: translateX(2px);
+}
+.dl-shell .dl-nav-item-active {
+  border-color: rgba(231,198,108,.3);
+  background: linear-gradient(100deg, rgba(231,198,108,.18), rgba(105,190,235,.075)) !important;
+  box-shadow: inset 2px 0 0 #e7c66c, 0 0 18px rgba(105,190,235,.09), inset 0 1px 0 rgba(255,255,255,.06) !important;
+}
+
+/* Buttons: tactile metallic edge, differentiated by state, without changing variants. */
+.dl-shell :where(button,[role="button"],a[role="button"]),
+.dl-student-exercise :where(button,[role="button"]),
+.dl-marking-workspace :where(button,[role="button"]),
+.dl-exercise-builder :where(button,[role="button"]) {
+  position: relative;
+  border-color: rgba(174,207,232,.28);
+  transition: transform 160ms cubic-bezier(.2,.75,.25,1), border-color 200ms ease,
+    box-shadow 220ms ease, filter 220ms ease, background-color 220ms ease;
+}
+.dl-shell :where(button,[role="button"]):not(:disabled):hover,
+.dl-student-exercise :where(button,[role="button"]):not(:disabled):hover,
+.dl-marking-workspace :where(button,[role="button"]):not(:disabled):hover,
+.dl-exercise-builder :where(button,[role="button"]):not(:disabled):hover {
+  border-color: rgba(231,198,108,.58);
+  box-shadow: 0 0 0 1px rgba(105,190,235,.13), 0 5px 18px rgba(0,8,22,.18), inset 0 1px 0 rgba(255,255,255,.07);
+  filter: brightness(1.045);
+}
+.dl-shell :where(button,[role="button"]):not(:disabled):active,
+.dl-student-exercise :where(button,[role="button"]):not(:disabled):active,
+.dl-marking-workspace :where(button,[role="button"]):not(:disabled):active,
+.dl-exercise-builder :where(button,[role="button"]):not(:disabled):active {
+  transform: translateY(1px) scale(.975);
+  box-shadow: inset 0 2px 7px rgba(0,0,0,.2);
+}
+.dl-shell :where(button,[role="button"])[aria-pressed="true"],
+.dl-shell :where(button,[role="button"])[data-state="on"],
+.dl-marking-workspace [data-marking-toolbar] button[aria-pressed="true"],
+.dl-marking-workspace [data-marking-toolbar] button[data-state="on"] {
+  border-color: rgba(244,216,151,.76) !important;
+  background-image: linear-gradient(125deg, rgba(231,198,108,.2), rgba(105,190,235,.12));
+  box-shadow: 0 0 0 1px rgba(231,198,108,.22), 0 0 17px rgba(105,190,235,.12), inset 0 1px 0 rgba(255,255,255,.09);
+}
+.dl-shell :where(button,[role="button"]):disabled { filter: saturate(.55); }
+
+/* Feature workspaces: instrument-panel framing around the working area. */
+.dl-student-exercise,
+.dl-marking-workspace,
+.dl-exercise-builder {
+  border: 1px solid rgba(142,190,224,.25);
+  border-radius: 1.15rem;
+  background:
+    radial-gradient(ellipse at 4% 0%, rgba(88,165,215,.12), transparent 42%),
+    linear-gradient(145deg, rgba(17,43,70,.54), rgba(7,22,40,.3));
+  box-shadow: 0 16px 42px rgba(0,7,18,.18), inset 0 1px 0 rgba(255,255,255,.045);
+}
+.dl-student-exercise > [data-slot="card"],
+.dl-marking-workspace > [data-slot="card"],
+.dl-exercise-builder [data-slot="card"] {
+  border-color: rgba(160,201,230,.28);
+}
+.dl-student-exercise [data-slot="card-header"],
+.dl-marking-workspace [data-slot="card-header"],
+.dl-exercise-builder [data-slot="card-header"] {
+  border-bottom: 1px solid rgba(160,201,230,.13);
+  background: linear-gradient(100deg, rgba(105,190,235,.07), transparent 65%);
+}
+.dl-marking-workspace [data-marking-toolbar],
+.dl-exercise-builder [data-draw-toolbar],
+.dl-student-exercise [data-draw-toolbar] {
+  border: 1px solid rgba(231,198,108,.32);
+  border-radius: .9rem;
+  background: linear-gradient(120deg, rgba(10,29,51,.97), rgba(23,53,81,.96));
+  box-shadow: 0 10px 28px rgba(0,7,18,.24), inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter: blur(14px);
+}
+.dl-marking-workspace [data-marking-toolbar] button,
+.dl-exercise-builder [data-draw-toolbar] button,
+.dl-student-exercise [data-draw-toolbar] button {
+  min-width: 2.35rem;
+  min-height: 2.35rem;
+  border-radius: .68rem;
+}
+.dl-marking-workspace :is([data-marking-surface],[data-answer-surface]),
+.dl-student-exercise :is([data-answer-surface],[data-draw-surface]),
+.dl-exercise-builder :is([data-draw-surface],[data-preview-surface]) {
+  border: 1px solid rgba(231,198,108,.3);
+  border-radius: .9rem;
+  box-shadow: 0 0 0 4px rgba(105,190,235,.045), 0 14px 34px rgba(0,7,18,.18);
+}
+/* Canvas remains true-to-colour paper; only its frame is metallic. */
+.dl-marking-workspace canvas,
+.dl-student-exercise canvas,
+.dl-exercise-builder canvas {
+  border: 1px solid rgba(189,207,220,.9);
+  border-radius: .42rem;
+  box-shadow: 0 0 0 4px rgba(105,190,235,.07), 0 9px 25px rgba(0,7,18,.2);
+  background-color: #fff !important;
+}
+.dl-marking-workspace canvas:focus-visible,
+.dl-student-exercise canvas:focus-visible,
+.dl-exercise-builder canvas:focus-visible {
+  outline: 2px solid #e7c66c;
+  outline-offset: 5px;
+}
+
+/* Display areas, media previews, tables and progress become deliberate UI surfaces. */
+.dl-shell :is([data-slot="table"],table) {
+  border: 1px solid rgba(160,201,230,.2);
+  border-radius: .85rem;
+  overflow: clip;
+  background: linear-gradient(145deg, rgba(18,45,72,.62), rgba(10,28,49,.72));
+}
+.dl-shell :is([data-slot="table"],table) :is(th,thead) {
+  border-bottom: 1px solid rgba(231,198,108,.2);
+}
+.dl-shell :is(img,video,iframe):not([data-avatar]) {
+  border-color: rgba(160,201,230,.18);
+}
+.dl-shell :is([role="progressbar"],progress) {
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.22), 0 0 10px rgba(105,190,235,.08);
+}
+.dl-shell [role="progressbar"] > *,
+.dl-shell progress::-webkit-progress-value {
+  background-image: linear-gradient(90deg, #5ba9d8, #8edce6 55%, #e7c66c);
+}
+
+/* Overlays and popovers: floating glass with a clear metallic perimeter. */
+.dl-shell :is([role="dialog"],[data-slot="dialog-content"],[data-slot="sheet-content"],
+ [data-slot="popover-content"],[data-slot="dropdown-menu-content"],
+ [data-slot="select-content"],[data-slot="command"],[data-radix-popper-content-wrapper] > *) {
+  border: 1px solid rgba(174,207,232,.34);
+  box-shadow: 0 26px 76px rgba(0,0,0,.42), 0 0 0 1px rgba(231,198,108,.08), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.dl-shell :is([role="dialog"],[data-slot="dialog-content"],[data-slot="sheet-content"])::before {
+  content: "";
+  display: block;
+  height: 2px;
+  margin: -1px 0 .65rem;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, rgba(105,190,235,.75), rgba(231,198,108,.9), transparent);
+  opacity: .72;
+  pointer-events: none;
+}
+
+/* Inputs, selects, toggles and keyboard focus share the same precision language. */
+.dl-shell :is(input,textarea,select,[role="combobox"],[contenteditable="true"]),
+.dl-student-exercise :is(input,textarea,select,[role="combobox"],[contenteditable="true"]),
+.dl-marking-workspace :is(input,textarea,select,[role="combobox"],[contenteditable="true"]),
+.dl-exercise-builder :is(input,textarea,select,[role="combobox"],[contenteditable="true"]) {
+  border-color: rgba(160,201,230,.3);
+  background-image: linear-gradient(115deg, rgba(105,190,235,.035), transparent 52%);
+}
+.dl-shell :is(input,textarea,select,[role="combobox"],[contenteditable="true"]):focus,
+.dl-student-exercise :is(input,textarea,select,[role="combobox"],[contenteditable="true"]):focus,
+.dl-marking-workspace :is(input,textarea,select,[role="combobox"],[contenteditable="true"]):focus,
+.dl-exercise-builder :is(input,textarea,select,[role="combobox"],[contenteditable="true"]):focus {
+  border-color: rgba(231,198,108,.78);
+  animation: dl-focus-pulse 2.8s ease-in-out infinite;
+}
+.dl-shell :is([role="switch"],[role="checkbox"],[role="radio"]) {
+  border-color: rgba(160,201,230,.48);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+.dl-shell :is([role="switch"],[role="checkbox"],[role="radio"])[aria-checked="true"],
+.dl-shell :is([role="checkbox"],[role="radio"])[data-state="checked"] {
+  border-color: rgba(231,198,108,.8);
+  box-shadow: 0 0 0 3px rgba(231,198,108,.12), 0 0 14px rgba(105,190,235,.12);
+}
+.dl-shell :is([data-slot="tabs-list"],[role="tablist"]) {
+  border-color: rgba(160,201,230,.22);
+  background: linear-gradient(110deg, rgba(5,18,33,.78), rgba(20,46,72,.65));
+}
+.dl-shell :is([data-slot="tabs-trigger"],[role="tab"]) {
+  border: 1px solid transparent;
+  transition: color 180ms ease, background 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+.dl-shell :is([data-slot="tabs-trigger"],[role="tab"])[aria-selected="true"],
+.dl-shell :is([data-slot="tabs-trigger"],[role="tab"])[data-state="active"] {
+  border-color: rgba(231,198,108,.36);
+  box-shadow: 0 0 15px rgba(105,190,235,.1), inset 0 1px 0 rgba(255,255,255,.06);
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .dl-shell :where(button,[role="button"],a[role="button"]):not(:disabled):hover {
+    animation: dl-control-orbit 2.8s ease-in-out infinite;
+  }
+}
+@media (max-width: 640px) {
+  .dl-student-exercise,.dl-marking-workspace,.dl-exercise-builder { border-radius: .9rem; }
+  .dl-marking-workspace [data-marking-toolbar],
+  .dl-exercise-builder [data-draw-toolbar],
+  .dl-student-exercise [data-draw-toolbar] { max-width: 100%; }
+  .dl-shell :where(button,[role="button"]) { min-height: 2.65rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-shell :where(button,[role="button"],a[role="button"]),
+  .dl-student-exercise :where(button,[role="button"]),
+  .dl-marking-workspace :where(button,[role="button"]),
+  .dl-exercise-builder :where(button,[role="button"]) { animation: none !important; }
+}
