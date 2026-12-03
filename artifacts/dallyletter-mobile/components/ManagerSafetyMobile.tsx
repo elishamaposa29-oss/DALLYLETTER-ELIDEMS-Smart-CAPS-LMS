@@ -36,14 +36,14 @@ export default function ManagerSafetyMobile(){
   if(!token){setLoading(false);return;}
   setLoading(true);setError("");
   try{
-   let grants=permissions;
+   let grants:Record<string,boolean>={};
    if(!owner){const access=await request("/api/manager-permissions/me");grants=access?.permissions||{};setPermissions(grants);}
    setPermissionReady(true);
    if(owner||grants["moderation.view"]===true){const rows=await request("/api/content-flags");setFlags(Array.isArray(rows)?rows:[]);}
    else setFlags([]);
   }catch(e){setError(e instanceof Error?e.message:"Could not load content safety records.");}
   finally{setLoading(false);}
- },[token,owner,permissions,request]);
+ },[token,owner,request]);
  useEffect(()=>{void load();},[load]);
  const filtered=useMemo(()=>filter==="all"?flags:flags.filter(flag=>flag.status===filter),[flags,filter]);
  const counts=useMemo(()=>({total:flags.length,pending:flags.filter(f=>f.status==="pending").length,critical:flags.filter(f=>f.severity==="critical").length,high:flags.filter(f=>f.severity==="high").length}),[flags]);
