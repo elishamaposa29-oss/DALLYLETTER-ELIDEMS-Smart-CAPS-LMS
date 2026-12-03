@@ -15,11 +15,14 @@ export default function ManagerReviewQueueMobile(){
  const counts=data?.reviewCounts||{};
  const open=(row:QueueItem)=>{
   const target=String(row.href||"").toLowerCase(),type=String(row.type||"").toLowerCase();
-  if(type.includes("teacher_application")||target.includes("teacher-cv"))router.push("/(manager)/teacher-cv-workspace" as any);
-  else if(type.includes("transfer")||target.includes("transfer"))router.push("/(manager)/transfer-requests" as any);
-  else if(type.includes("report")||target.includes("report"))router.push("/(manager)/academic-reports" as any);
-  else if(type.includes("award")||target.includes("achievement"))router.push("/(manager)/achievement-recommendations" as any);
-  else if(type.includes("content")||type.includes("moderation")||target.includes("safety"))router.push("/(manager)/safety" as any);
+  if(type==="teacher_application"||target.includes("teacher-cv")){
+    const match=String(row.href||"").match(/[?&]teacherId=(\\d+)/i);
+    router.push({pathname:"/(manager)/teacher-cv-workspace",params:match?{teacherId:match[1]}:{}} as any);
+  } else if(type==="transfer_request"||target.includes("transfer"))router.push("/(manager)/transfer-requests" as any);
+  else if(type==="academic_report"||target.includes("reports/review"))router.push("/(manager)/academic-reports" as any);
+  else if(type==="achievement_award"||type.includes("award")||target.includes("achievement"))router.push("/(manager)/achievement-recommendations" as any);
+  else if(type==="qualification_verification"||target.includes("qualifications"))router.push("/(manager)/qualifications" as any);
+  else if(type==="content_moderation"||type.includes("moderation")||target.includes("safety"))router.push("/(manager)/safety" as any);
   else router.push({pathname:"/operations",params:{tab:"notifications"}} as any);
  };
  const card={backgroundColor:colors.card,borderColor:colors.border,borderWidth:1,borderRadius:13,padding:13,gap:7} as const;
