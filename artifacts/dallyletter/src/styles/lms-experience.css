@@ -835,3 +835,108 @@ body {
   .dl-study-group-card-content { padding: 1rem !important; }
   .dl-study-group-card-footer { padding: .85rem 1rem 1rem !important; }
 }
+
+
+/* Study Groups v2 — luminous, legible and genuinely layered.
+   This specifically corrects the excessive black overlay visible in the
+   December 3 mobile preview. Keep all group actions/data contracts unchanged. */
+.dl-study-groups-page {
+  --dl-group-muted: #dce9f6;
+}
+.dl-study-group-card {
+  background:
+    radial-gradient(ellipse at 10% 0%, rgba(118,184,232,.24), transparent 43%),
+    radial-gradient(ellipse at 92% 12%, rgba(245,211,130,.13), transparent 34%),
+    linear-gradient(145deg, #2a5275 0%, #203f60 48%, #193653 100%) !important;
+  border-color: rgba(202,224,246,.42) !important;
+  box-shadow: 0 18px 42px rgba(0,8,22,.19),
+    inset 0 1px 0 rgba(255,255,255,.26),
+    inset 0 -1px 0 rgba(231,198,108,.22) !important;
+}
+.dl-study-group-card-header {
+  min-height: 204px;
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(147,197,231,.25), transparent 56%),
+    linear-gradient(125deg, rgba(255,255,255,.14), rgba(255,255,255,.025) 55%, rgba(231,198,108,.08)),
+    linear-gradient(180deg, rgba(30,69,103,.18), rgba(21,49,77,.06)) !important;
+  border-bottom-color: rgba(218,233,248,.25) !important;
+}
+.dl-study-group-cover img {
+  filter: saturate(1.16) brightness(1.19) contrast(1.025);
+  transform: scale(1.025);
+}
+.dl-study-group-cover > div:last-child {
+  background: linear-gradient(115deg,
+    rgba(15,42,67,.12) 0%,
+    rgba(15,42,67,.035) 46%,
+    rgba(15,42,67,.22) 100%) !important;
+}
+.dl-study-group-card-header [data-slot="card-title"] {
+  color: #fff9e9 !important;
+  font-size: clamp(1.25rem, 4vw, 1.55rem);
+  line-height: 1.2;
+  text-shadow: 0 2px 10px rgba(4,17,31,.24), 0 0 20px rgba(255,230,170,.12);
+}
+.dl-study-group-card-header [data-slot="card-description"] {
+  color: #e3edf7 !important;
+  font-weight: 500;
+}
+.dl-study-group-card-header .dl-study-group-card-meta {
+  color: #e0ebf7 !important;
+}
+.dl-study-group-card-header [data-slot="badge"] {
+  color: #fff7df !important;
+  background: linear-gradient(115deg, rgba(244,216,151,.25), rgba(255,255,255,.11)) !important;
+  border-color: rgba(255,232,178,.55) !important;
+  box-shadow: 0 4px 14px rgba(4,17,31,.12), inset 0 1px 0 rgba(255,255,255,.2);
+}
+.dl-study-group-card-content {
+  color: #f5f8fc !important;
+  background: linear-gradient(135deg, rgba(255,255,255,.045), transparent 58%);
+}
+.dl-study-group-card-content > p:first-child,
+.dl-study-group-card-content .text-muted-foreground {
+  color: #d9e6f3 !important;
+}
+.dl-study-group-card-content details > summary {
+  min-height: 52px;
+  border-color: rgba(218,233,248,.36);
+  color: #fff3d4;
+  background: linear-gradient(110deg, rgba(255,255,255,.12), rgba(231,198,108,.11));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 5px 15px rgba(0,8,20,.08);
+}
+.dl-study-group-capacity {
+  background: linear-gradient(120deg, rgba(231,242,252,.17), rgba(255,255,255,.07)) !important;
+  border-color: rgba(224,237,249,.38) !important;
+  color: #f4f8fd !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 5px 15px rgba(0,8,20,.08);
+}
+.dl-study-group-card-footer {
+  background: linear-gradient(110deg, rgba(11,31,51,.14), rgba(255,255,255,.055)) !important;
+  border-color: rgba(218,233,248,.27) !important;
+}
+.dl-study-group-card-footer button:not([data-variant="ghost"]) {
+  background: linear-gradient(115deg, #f5dfa0 0%, #dfbd68 48%, #cda64e 100%) !important;
+  color: #142e49 !important;
+  border-color: rgba(255,244,207,.8) !important;
+  box-shadow: 0 7px 18px rgba(5,19,34,.18), inset 0 1px 0 rgba(255,255,255,.7) !important;
+}
+.dl-study-group-card-footer button[data-variant="outline"],
+.dl-study-group-card-footer button[data-variant="ghost"] {
+  color: #f3f7fc !important;
+  background: linear-gradient(125deg, rgba(227,240,253,.16), rgba(255,255,255,.07)) !important;
+  border-color: rgba(216,232,248,.34) !important;
+}
+.dl-study-group-card-footer button:focus-visible,
+.dl-study-group-card button:focus-visible {
+  outline: 2px solid #f4d783;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px rgba(244,215,131,.18);
+}
+@media (max-width: 640px) {
+  .dl-study-group-card-header { min-height: 190px; }
+  .dl-study-group-card-footer button { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-study-group-card, .dl-study-group-card * { transition-duration: 0s !important; }
+}
