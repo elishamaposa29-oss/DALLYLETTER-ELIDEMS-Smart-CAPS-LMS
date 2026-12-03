@@ -660,3 +660,178 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .dl-exercise-builder *, .dl-student-exercise *, .dl-marking-workspace * { animation: none !important; transition: none !important; }
 }
+
+
+/* Study Groups — bright, intelligent community cards (without changing actions or data flow). */
+.dl-study-groups-page {
+  --dl-group-ink: #f5f8fc;
+  --dl-group-muted: #d2deec;
+}
+.dl-study-groups-page > .grid > section > div:first-child h2 {
+  color: #f3e5bd;
+  letter-spacing: .015em;
+}
+.dl-study-group-card {
+  isolation: isolate;
+  border: 1px solid rgba(190,214,240,.32) !important;
+  border-radius: 24px !important;
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(114,174,220,.18), transparent 42%),
+    linear-gradient(145deg, #244968 0%, #1a3857 48%, #152e4a 100%) !important;
+  box-shadow: 0 18px 42px rgba(0,8,22,.24),
+    inset 0 1px 0 rgba(255,255,255,.19),
+    inset 0 -1px 0 rgba(231,198,108,.16) !important;
+  transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+.dl-study-group-card::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0 12% auto;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.85), rgba(255,223,131,.8), transparent);
+}
+.dl-study-group-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255,224,151,.62) !important;
+  box-shadow: 0 24px 48px rgba(0,8,22,.28),
+    0 0 24px rgba(231,198,108,.12),
+    inset 0 1px 0 rgba(255,255,255,.22) !important;
+}
+.dl-study-group-card-header {
+  min-height: 190px;
+  padding: 1.25rem !important;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.13), transparent 52%),
+    linear-gradient(180deg, rgba(26,65,99,.24), rgba(14,37,62,.18));
+  border-bottom: 1px solid rgba(206,224,243,.19);
+}
+.dl-study-group-card-header > button:first-child {
+  border-radius: 18px;
+}
+.dl-study-group-card-header > button:first-child > div {
+  border-radius: 18px;
+}
+.dl-study-group-card-header > button:first-child img {
+  filter: saturate(1.12) brightness(1.12);
+  transform: scale(1.015);
+}
+.dl-study-group-card-header > div:first-of-type > div {
+  background: rgba(236,244,252,.92);
+  color: #173653;
+  border: 1px solid rgba(255,255,255,.72);
+  box-shadow: 0 4px 14px rgba(0,10,25,.16), inset 0 1px 0 #fff;
+}
+.dl-study-group-card-header [data-slot="badge"] {
+  border: 1px solid rgba(255,231,174,.42);
+  background: linear-gradient(110deg, rgba(255,225,151,.26), rgba(255,255,255,.12));
+  color: #fff3d4;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
+}
+.dl-study-group-capacity {
+  color: #eaf2fa;
+  border: 1px solid rgba(216,230,246,.26);
+  background: rgba(12,34,57,.48);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
+}
+.dl-study-group-card-header [data-slot="card-title"] {
+  color: #fff8e8;
+  font-weight: 750;
+  letter-spacing: -.025em;
+  text-shadow: 0 2px 14px rgba(0,12,26,.35);
+}
+.dl-study-group-card-meta {
+  color: rgba(237,244,252,.88) !important;
+  line-height: 1.55;
+}
+.dl-study-group-card-header [data-slot="card-description"] {
+  color: rgba(237,244,252,.88) !important;
+}
+.dl-study-group-card-content {
+  padding: 1.25rem !important;
+  color: #edf4fb !important;
+}
+.dl-study-group-card-content > p:first-child {
+  color: #d9e5f1 !important;
+  line-height: 1.65;
+}
+.dl-study-group-card-content .text-muted-foreground {
+  color: #c6d5e5 !important;
+}
+.dl-study-group-card-content .rounded-lg.bg-muted\/60 {
+  background: rgba(231,240,250,.09) !important;
+  border: 1px solid rgba(214,230,246,.18);
+}
+.dl-study-group-card-content .border-t {
+  border-color: rgba(213,229,246,.18) !important;
+}
+.dl-study-group-card-content [aria-label="Group members preview"] > * {
+  border: 2px solid #244968;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgba(255,222,143,.48), 0 5px 14px rgba(0,8,20,.2);
+}
+.dl-study-group-card-content details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: .75rem 1rem;
+  border: 1px solid rgba(213,229,246,.28);
+  border-radius: 14px;
+  color: #fff2d2;
+  background: linear-gradient(110deg, rgba(255,255,255,.09), rgba(231,198,108,.08));
+  letter-spacing: .045em;
+}
+.dl-study-group-card-content details > summary::after {
+  content: "＋";
+  color: #ffdf83;
+  font-size: 1.1rem;
+}
+.dl-study-group-card-content details[open] > summary::after { content: "−"; }
+.dl-study-group-card-content details > div {
+  padding: .85rem;
+  border: 1px solid rgba(213,229,246,.16);
+  border-radius: 14px;
+  background: rgba(8,25,44,.22);
+}
+.dl-study-group-card-content details > div a {
+  color: #f5e8c5 !important;
+}
+.dl-study-group-card-footer {
+  padding: 1rem 1.25rem 1.25rem !important;
+  border-color: rgba(211,228,246,.2) !important;
+  background: linear-gradient(110deg, rgba(8,25,44,.28), rgba(255,255,255,.035));
+}
+.dl-study-group-card-footer button {
+  min-height: 42px;
+  border-radius: 13px;
+  border-color: rgba(213,229,246,.3);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
+}
+.dl-study-group-card-footer button:not([data-variant="ghost"]) {
+  background: linear-gradient(135deg, #e5c778, #c9a64e);
+  border-color: rgba(255,237,188,.72);
+  color: #152d47;
+  font-weight: 700;
+  box-shadow: 0 5px 16px rgba(0,8,20,.16), inset 0 1px 0 rgba(255,255,255,.55);
+}
+.dl-study-group-card-footer button:not([data-variant="ghost"]):hover {
+  background: linear-gradient(135deg, #f2d995, #d9b85f);
+  box-shadow: 0 7px 20px rgba(0,8,20,.2), 0 0 15px rgba(255,223,131,.14);
+}
+.dl-study-group-card-footer button[data-variant="outline"],
+.dl-study-group-card-footer button[data-variant="ghost"] {
+  color: #f0f5fb;
+  background: rgba(226,238,250,.09);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-study-group-card { transition: none; }
+  .dl-study-group-card:hover { transform: none; }
+}
+@media (max-width: 640px) {
+  .dl-study-group-card { border-radius: 21px !important; }
+  .dl-study-group-card-header { min-height: 176px; padding: 1rem !important; }
+  .dl-study-group-card-content { padding: 1rem !important; }
+  .dl-study-group-card-footer { padding: .85rem 1rem 1rem !important; }
+}
