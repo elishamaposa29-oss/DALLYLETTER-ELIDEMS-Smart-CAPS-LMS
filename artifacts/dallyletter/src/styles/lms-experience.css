@@ -536,3 +536,69 @@ canvas.bg-white { background-color: #fff !important; }
   .dl-shell .dl-exercise-builder [class*="min-h-[720px]"] { min-height: 540px; }
   .dl-shell .dl-recordbook-workspace table { min-width: 38rem; }
 }
+
+
+/* Dallyletter luminous metallic refinement: lift the surfaces slightly and
+   add polished reflections without washing out text or learner work. */
+:root {
+  --dl-ink: #0b1d33;
+  --dl-navy: #102844;
+  --dl-panel: #193653;
+  --dl-panel-raised: #204362;
+  --dl-line: rgba(211, 225, 241, .22);
+  --dl-glow: rgba(231, 198, 108, .12);
+}
+html, body, #root { background-color: #0b1d33; }
+body {
+  background-image:
+    radial-gradient(ellipse at 14% 0%, rgba(75, 133, 183, .22), transparent 42%),
+    radial-gradient(ellipse at 88% 5%, rgba(231, 198, 108, .12), transparent 36%),
+    linear-gradient(145deg, rgba(255,255,255,.025), transparent 48%);
+}
+.dl-panel, .dl-surface {
+  background:
+    linear-gradient(132deg, rgba(255,255,255,.075), transparent 34%),
+    linear-gradient(145deg, rgba(31, 62, 94, .94), rgba(13, 34, 58, .96));
+  border-color: rgba(211,225,241,.23);
+  box-shadow: 0 14px 36px rgba(0,7,18,.19),
+    inset 0 1px 0 rgba(255,255,255,.10),
+    inset 0 -1px 0 rgba(231,198,108,.07);
+}
+.dl-panel::before, .dl-surface::before {
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.62), rgba(255,223,131,.78), rgba(201,212,226,.28), transparent);
+}
+.dl-glass {
+  background: rgba(20, 43, 68, .68);
+  border-color: rgba(220,232,246,.25);
+  box-shadow: 0 14px 34px rgba(0,7,18,.18), inset 0 1px 0 rgba(255,255,255,.10);
+}
+.dl-action-glow {
+  box-shadow: 0 0 0 1px rgba(255,223,131,.35),
+    0 0 18px rgba(231,198,108,.11),
+    inset 0 1px 0 rgba(255,255,255,.16);
+}
+.dl-shell [data-slot="card"] {
+  background-image:
+    linear-gradient(135deg, rgba(255,255,255,.055), transparent 48%),
+    linear-gradient(145deg, rgba(31,58,88,.28), rgba(10,29,50,.12));
+  border-color: rgba(211,225,241,.20);
+  box-shadow: 0 10px 28px rgba(0,7,18,.16), inset 0 1px 0 rgba(255,255,255,.055);
+}
+.dl-shell [data-slot="card"]:hover {
+  border-color: rgba(255,223,131,.46);
+  box-shadow: 0 14px 34px rgba(0,7,18,.18), 0 0 20px rgba(231,198,108,.075),
+    inset 0 1px 0 rgba(255,255,255,.12);
+}
+.dl-nav-item-active {
+  background: linear-gradient(105deg, rgba(255,223,131,.22), rgba(231,198,108,.075)) !important;
+  box-shadow: inset 2px 0 0 #ffdf83, 0 5px 18px rgba(0,7,18,.12),
+    inset 0 1px 0 rgba(255,255,255,.14) !important;
+}
+.dl-animated-edge::after {
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.11), rgba(255,223,131,.17), transparent);
+  animation-duration: 7s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-animated-edge::after { animation: none !important; }
+}
