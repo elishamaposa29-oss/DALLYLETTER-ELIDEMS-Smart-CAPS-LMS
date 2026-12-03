@@ -1209,13 +1209,12 @@ body {
   box-shadow: 0 0 0 4px rgba(105,190,235,.045), 0 14px 34px rgba(0,7,18,.18);
 }
 /* Canvas remains true-to-colour paper; only its frame is metallic. */
-.dl-marking-workspace canvas,
-.dl-student-exercise canvas,
-.dl-exercise-builder canvas {
+.dl-marking-workspace canvas:not(.pointer-events-none):not(.absolute),
+.dl-student-exercise canvas:not(.pointer-events-none):not(.absolute),
+.dl-exercise-builder canvas:not(.pointer-events-none):not(.absolute) {
   border: 1px solid rgba(189,207,220,.9);
   border-radius: .42rem;
   box-shadow: 0 0 0 4px rgba(105,190,235,.07), 0 9px 25px rgba(0,7,18,.2);
-  background-color: #fff !important;
 }
 .dl-marking-workspace canvas:focus-visible,
 .dl-student-exercise canvas:focus-visible,
