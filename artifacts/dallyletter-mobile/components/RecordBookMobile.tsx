@@ -3,7 +3,9 @@ import { getApiUrl } from "@workspace/api-client-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { router } from "expo-router";
+import * as FileSystem from "expo-file-system/legacy";
 
 type Row = Record<string, any>;
 type AcademicData = { enrollments?: Row[]; attendance?: Row[]; awards?: Row[]; assignmentMarks?: Row[]; exerciseMarks?: Row[]; pollSubmissions?: Row[]; markSummary?: Row };
@@ -28,6 +30,8 @@ export default function RecordBookMobile() {
   const [end, setEnd] = useState(new Date().toISOString().slice(0, 10));
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -96,6 +100,49 @@ export default function RecordBookMobile() {
     finally { setBusy(false); }
   };
 
+  const refreshDraftStatus = async () => {
+    if (!snapshotId) return;
+    setReviewBusy(true); setError(""); setNotice("");
+    try {
+      const drafts: Row[] = await request("/api/academic-records/reports/drafts");
+      const current = Array.isArray(drafts) ? drafts.find(row => Number(row.id) === snapshotId) : null;
+      if (!current) throw new Error("This report is not available in your permitted review list.");
+      setSnapshotStatus(String(current.status || "draft").toLowerCase());
+      setNotice("Report status refreshed: " + String(current.status || "draft").replace(/_/g, " ") + ".");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not refresh report status."); }
+    finally { setReviewBusy(false); }
+  };
+
+  const downloadApprovedPdf = async () => {
+    if (!snapshotId || snapshotStatus !== "approved" || !token) return;
+    setPdfBusy(true); setError(""); setNotice("");
+    try {
+      const directory = FileSystem.documentDirectory;
+      if (!directory) throw new Error("Secure app document storage is unavailable on this device.");
+      const target = directory + "RecordBook-" + snapshotId + ".pdf";
+      const result = await FileSystem.downloadAsync(getApiUrl("/api/academic-records/reports/drafts/" + snapshotId + "/download/pdf"), target, { headers: { Authorization: "Bearer " + token } });
+      if (result.status < 200 || result.status >= 300) {
+        try { const body = JSON.parse(await FileSystem.readAsStringAsync(result.uri)); throw new Error(body?.error || ("PDF request failed (" + result.status + ").")); }
+        catch (cause) { if (cause instanceof Error && !cause.message.startsWith("Unexpected")) throw cause; throw new Error("PDF request failed (" + result.status + ")."); }
+      }
+      setNotice("Approved PDF saved securely in Dallyletter app storage: RecordBook-" + snapshotId + ".pdf");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not download the approved PDF."); }
+    finally { setPdfBusy(false); }
+  };
+
+  const deleteDraft = () => {
+    if (!snapshotId) return;
+    Alert.alert("Delete report draft?", "This permanently deletes the draft and its review record.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete draft", style: "destructive", onPress: () => { void (async () => {
+        setReviewBusy(true); setError(""); setNotice("");
+        try { await request("/api/academic-records/reports/drafts/" + snapshotId, { method: "DELETE" }); setSnapshot(null); setSnapshotId(null); setSnapshotStatus("draft"); setNotice("Report draft deleted."); }
+        catch (cause) { setError(cause instanceof Error ? cause.message : "Report deletion failed."); }
+        finally { setReviewBusy(false); }
+      })(); } }
+    ]);
+  };
+
   const submitForReview = async () => {
     if (!snapshotId) return;
     setBusy(true); setError(""); setNotice("");
@@ -159,11 +206,32 @@ export default function RecordBookMobile() {
         </View>
       </View>}
       {snapshot && <View style={s.card}>
-        <Text style={s.section}>Report draft · #{snapshotId}</Text><Text style={s.muted}>Status: {snapshotStatus.replace(/_/g," ")}. Drafts are not approved reports.</Text>
-        <TouchableOpacity disabled={busy || snapshotStatus!=="draft"} onPress={()=>void submitForReview()} style={[s.button,{opacity:busy||snapshotStatus!=="draft"?0.5:1}]}><Text style={s.buttonText}>{busy?"Submitting…":"Submit for approval"}</Text></TouchableOpacity>
+        <Text style={s.section}>Report draft · #{snapshotId}</Text>
+        <Text style={s.muted}>Status: {snapshotStatus.replace(/_/g," ")}. PDF access is only available after approval.</Text>
+        <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
+          {snapshotStatus==="draft" && canCreateReports && <TouchableOpacity disabled={busy||reviewBusy} onPress={()=>void submitForReview()} style={[s.button,{flexGrow:1,opacity:busy||reviewBusy?0.5:1}]}><Text style={s.buttonText}>{busy?"Submitting…":"Submit for review"}</Text></TouchableOpacity>}
+          {canViewReports && <TouchableOpacity disabled={reviewBusy} onPress={()=>void refreshDraftStatus()} style={[s.button,{flexGrow:1,backgroundColor:palette.surfaceRaised,borderWidth:1,borderColor:palette.border}]}><Text style={{color:palette.foreground,fontWeight:"800"}}>{reviewBusy?"Refreshing…":"Refresh status"}</Text></TouchableOpacity>}
+          {snapshotStatus==="approved" && canViewReports && <TouchableOpacity disabled={pdfBusy} onPress={()=>void downloadApprovedPdf()} style={[s.button,{flexGrow:1,opacity:pdfBusy?0.5:1}]}><Text style={s.buttonText}>{pdfBusy?"Preparing PDF…":"Download approved PDF"}</Text></TouchableOpacity>}
+          {(canViewReports || Number(snapshot?.created_by)===Number(user?.id)) && <TouchableOpacity disabled={reviewBusy} onPress={deleteDraft} style={[s.button,{flexGrow:1,backgroundColor:palette.destructive}]}><Text style={{color:"#fff",fontWeight:"800"}}>Delete draft</Text></TouchableOpacity>}
+        </View>
+        <Text style={s.muted}>{snapshotStatus==="approved"?"PDF access follows existing report permissions.":snapshotStatus==="pending_review"?"Awaiting Senior Manager / Owner review.":"Submit this draft for Senior Manager / Owner review before PDF download."}</Text>
+      </View>}
+      {staff && snapshot?.factualRecords?.markSummary?.overall && <View style={s.card}>
+        <Text style={s.section}>Saved activity summary</Text>
+        <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
+          {[[ "Marked activities", snapshot.factualRecords.markSummary.overall.markedCount ?? 0 ],[ "Actual marks", snapshot.factualRecords.markSummary.overall.earnedMarks ?? "—" ],[ "Possible marks", snapshot.factualRecords.markSummary.overall.possibleMarks ?? "—" ],[ "Overall", snapshot.factualRecords.markSummary.overall.percentage == null ? "Not available" : snapshot.factualRecords.markSummary.overall.percentage + "%" ]].map(([label,value])=><View key={String(label)} style={s.stat}><Text style={s.muted}>{String(label)}</Text><Text style={s.statValue}>{String(value)}</Text></View>)}
+        </View>
+      </View>}
+      {staff && canView && <View style={s.card}>
+        <Text style={s.section}>Continue in the original activity workspaces</Text>
+        <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
+          <TouchableOpacity onPress={()=>router.push("/(teacher)/work" as any)} style={[s.button,{flexGrow:1}]}><Text style={s.buttonText}>Assignments & exercises</Text></TouchableOpacity>
+          <TouchableOpacity onPress={()=>router.push("/(teacher)/classes" as any)} style={[s.button,{flexGrow:1}]}><Text style={s.buttonText}>Live classes</Text></TouchableOpacity>
+          <TouchableOpacity onPress={()=>router.push("/(teacher)/lessons" as any)} style={[s.button,{flexGrow:1}]}><Text style={s.buttonText}>Lessons</Text></TouchableOpacity>
+        </View>
       </View>}
       {recordRows.map(group=><View key={group.title} style={s.card}><Text style={s.section}>{group.title} ({group.rows.length})</Text>{group.rows.length===0?<Text style={s.muted}>No saved {group.title.toLowerCase()} in this record.</Text>:group.rows.map((row:Row,index:number)=><View key={String(row.submission_id||row.id||index)}><Text style={s.rowTitle}>{row.title || group.title.slice(0,-1)}</Text><Text style={s.muted}>{date(row.graded_at||row.marked_at||row.returned_at||row.completed_at||row.submitted_at)} · {group.actual(row) == null || group.possible(row) == null ? "Not fully marked" : String(group.actual(row))+" / "+String(group.possible(row))} · {String(row.status || "saved result")}</Text>{index!==group.rows.length-1&&<View style={s.divider}/>}</View>)}</View>)}
-      {(record?.attendance || marks.attendance) && <View style={s.card}><Text style={s.section}>Attendance</Text>{(record?.attendance || marks.attendance || []).length ? (record?.attendance || marks.attendance || []).map((row:Row,i:number)=><Text key={row.id||i} style={s.muted}>{date(row.date||row.createdAt)} · {row.status||row.state||"Recorded"}</Text>) : <Text style={s.muted}>No attendance records found.</Text>}</View>}
+      {(record?.attendance || marks.attendance || snapshot?.factualRecords?.attendanceSummary) && <View style={s.card}><Text style={s.section}>Attendance</Text>{(record?.attendance || marks.attendance || []).length ? (record?.attendance || marks.attendance || []).map((row:Row,i:number)=><Text key={row.id||i} style={s.muted}>{date(row.date||row.createdAt)} · {row.status||row.state||"Recorded"}</Text>) : <Text style={s.muted}>No attendance records found.</Text>}</View>}
       {!loading && !staff && !record && <View style={s.card}><Text style={s.muted}>No academic record is currently available.</Text></View>}
     </ScrollView>
   </View>;
