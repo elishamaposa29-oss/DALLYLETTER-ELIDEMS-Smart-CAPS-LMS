@@ -3,7 +3,7 @@ import { getApiUrl } from "@workspace/api-client-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 type Flag = { id:number; contentType:string; contentId:number; contentText?:string|null; reason:string; severity:string; status:string; detectedBy?:string; createdAt?:string; reviewerName?:string|null; reviewNote?:string|null };
 type Filter = "all"|"pending"|"reviewed"|"actioned"|"dismissed";
@@ -54,11 +54,16 @@ export default function ManagerSafetyMobile(){
   catch(e){setError(e instanceof Error?e.message:"Could not save moderation decision.");}
   finally{setBusy(false);}
  };
- const remove=async(id:number)=>{
-  setBusy(true);setError("");setNotice("");
-  try{await request("/api/content-flags/"+id,{method:"DELETE"});setNotice("Flag deleted.");await load();}
-  catch(e){setError(e instanceof Error?e.message:"Could not delete flag.");}
-  finally{setBusy(false);}
+ const remove=(id:number)=>{
+  Alert.alert("Delete content flag?","This permanently removes the moderation flag. The original content is not deleted.",[
+   {text:"Cancel",style:"cancel"},
+   {text:"Delete flag",style:"destructive",onPress:()=>{void (async()=>{
+    setBusy(true);setError("");setNotice("");
+    try{await request("/api/content-flags/"+id,{method:"DELETE"});setNotice("Flag deleted.");await load();}
+    catch(e){setError(e instanceof Error?e.message:"Could not delete flag.");}
+    finally{setBusy(false);}
+   })();}}
+  ]);
  };
  const card={backgroundColor:colors.card,borderColor:colors.border,borderWidth:1,borderRadius:13,padding:13,gap:8} as const;
  const button=(label:string,onPress:()=>void,active=false,disabled=false)=><TouchableOpacity disabled={disabled} onPress={onPress} style={{paddingVertical:9,paddingHorizontal:11,borderRadius:9,borderWidth:1,borderColor:active?colors.primary:colors.border,backgroundColor:active?colors.primary:colors.background,opacity:disabled?0.5:1}}><Text style={{color:active?"#fff":colors.foreground,fontWeight:"700",fontSize:12}}>{label}</Text></TouchableOpacity>;
