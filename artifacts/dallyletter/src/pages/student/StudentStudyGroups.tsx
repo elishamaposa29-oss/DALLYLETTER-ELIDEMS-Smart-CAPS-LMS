@@ -94,7 +94,7 @@ function AuthenticatedGroupCover({ url, name }: { url: string; name: string }) {
       .catch(() => { if (active) setSource(null); });
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [url]);
-  return <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-xl">{source ? <img src={source} alt="" className="h-full w-full object-cover" loading="lazy" /> : <div className="h-full w-full bg-gradient-to-br from-sky-900/30 via-indigo-900/20 to-slate-950/50" />}<div className="absolute inset-0 bg-gradient-to-t from-[#102b49]/65 via-[#102b49]/22 to-[#102b49]/5" /></div>;
+  return <div aria-hidden="true" className="dl-study-group-cover pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-xl">{source ? <img src={source} alt="" className="h-full w-full object-cover" loading="lazy" /> : <div className="h-full w-full bg-gradient-to-br from-[#668eae]/55 via-[#315b7e]/38 to-[#183653]/48" />}<div className="absolute inset-0 bg-gradient-to-t from-[#102b49]/32 via-[#102b49]/09 to-transparent" /></div>;
 }
 
 const defaultSettings = (groupId: number): GroupSettings => ({
