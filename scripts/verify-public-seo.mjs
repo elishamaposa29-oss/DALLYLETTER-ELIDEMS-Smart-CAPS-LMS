@@ -21,6 +21,12 @@ if (appShellOgImages.length !== expectedSocialImages.length || appShellHtml.incl
 if (expectedSocialImages.some((suffix, index) => !appShellOgImages[index][1].endsWith(suffix))) {
   throw new Error("Authenticated app shell social image priority order is incorrect");
 }
+for (const socialImageUrl of expectedSocialImages) {
+  const assetPath = new URL(socialImageUrl, siteUrl).pathname;
+  if (!fs.existsSync(path.join(root, assetPath.slice(1)))) {
+    throw new Error("Social preview alternative asset is missing from the production build: " + assetPath);
+  }
+}
 if (fs.existsSync(path.join(root, "index.html"))) throw new Error("Authenticated SPA shell must not occupy /index.html; Vercel needs the root path for the prerendered public homepage");
 const vercelConfig = JSON.parse(fs.readFileSync(path.join(repoRoot, "vercel.json"), "utf8"));
 const rootRewrite = (vercelConfig.rewrites || []).find((route) => route.source === "/");
