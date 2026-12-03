@@ -8,6 +8,14 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const root = path.join(repoRoot, "artifacts", "dallyletter", "dist", "public");
 const appShellPath = path.join(root, "app.html");
 if (!fs.existsSync(appShellPath)) throw new Error("Authenticated SPA shell app.html is missing from the production build");
+const appShellHtml = fs.readFileSync(appShellPath, "utf8");
+const appShellOgImages = [...appShellHtml.matchAll(/<meta property="og:image" content="([^"]+)"/g)];
+if (appShellOgImages.length !== 1 || appShellHtml.includes('rel="image_src"')) {
+  throw new Error("Authenticated app shell must advertise exactly one Open Graph image and no competing image_src hint");
+}
+if (!appShellOgImages[0][1].includes("/social/dallyletter-user-social-preview.png")) {
+  throw new Error("Authenticated app shell must use the uploaded Dallyletter welcome artwork for social sharing");
+}
 if (fs.existsSync(path.join(root, "index.html"))) throw new Error("Authenticated SPA shell must not occupy /index.html; Vercel needs the root path for the prerendered public homepage");
 const vercelConfig = JSON.parse(fs.readFileSync(path.join(repoRoot, "vercel.json"), "utf8"));
 const rootRewrite = (vercelConfig.rewrites || []).find((route) => route.source === "/");
@@ -135,6 +143,13 @@ for (const url of urls) {
   const robots = html.match(/<meta name="robots" content="([^"]+)"/)?.[1];
   const ogImage = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
   const twitterImage = html.match(/<meta name="twitter:image" content="([^"]+)"/)?.[1];
+  const ogImages = [...html.matchAll(/<meta property="og:image" content="([^"]+)"/g)];
+  if (ogImages.length !== 1 || html.includes('rel="image_src"')) {
+    throw new Error("Public page must advertise exactly one Open Graph image and no competing image_src hint: " + url);
+  }
+  if (!ogImages[0][1].includes("/social/dallyletter-user-social-preview.png")) {
+    throw new Error("Public page must use the uploaded Dallyletter welcome artwork for social sharing: " + url);
+  }
 
   if (!title || !description || !canonical || !robots || !ogImage || !twitterImage) {
     throw new Error("Missing required SEO or social metadata: " + url);
