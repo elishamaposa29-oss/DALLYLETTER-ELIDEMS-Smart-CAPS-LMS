@@ -13,7 +13,7 @@ export default function RecordBookMobile() {
   const colors = useColors();
   const { user, token } = useAuth();
   const role = String(user?.role || "").toLowerCase().replace(/[ -]+/g, "_");
-  const staff = ["teacher", "manager", "senior_manager", "junior_manager", "owner", "platform_owner", "admin"].includes(role);
+  const staff = ["teacher", "manager", "senior_manager", "junior_manager", "owner", "platform_owner"].includes(role);
   const manager = ["manager", "senior_manager", "junior_manager"].includes(role) || Boolean((user as any)?.isManager);
   const [permissions, setPermissions] = useState<Record<string, boolean>>({});
   const [permissionReady, setPermissionReady] = useState(!manager);
@@ -46,17 +46,34 @@ export default function RecordBookMobile() {
     if (!token) { setLoading(false); return; }
     setLoading(true); setError("");
     try {
+      let accessPermissions: Record<string, boolean> = {};
       if (manager) {
         const access = await request("/api/manager-permissions/me");
-        setPermissions(access?.permissions || {});
+        accessPermissions = access?.permissions || {};
+        setPermissions(accessPermissions);
       }
       if (staff) {
-        const rows = await request("/api/academic-records/report-learners");
-        const safe = Array.isArray(rows) ? rows : [];
-        setLearners(safe);
-        setLearnerId(current => current && safe.some((row: Row) => String(row.id) === current) ? current : safe[0] ? String(safe[0].id) : "");
+        const accessAllowed = !manager || role === "owner" || role === "platform_owner" || (accessPermissions["recordbook.view"] === true && accessPermissions["reports.create"] === true);
+        if (accessAllowed) {
+          const rows = await request("/api/academic-records/report-learners");
+          const safe = Array.isArray(rows) ? rows : [];
+          setLearners(safe);
+          setLearnerId(current => current && safe.some((row: Row) => String(row.id) === current) ? current : safe[0] ? String(safe[0].id) : "");
+        }
       } else {
-        const own = await request("/api/academic-records/me");
+        const own: AcademicData = await request("/api/academic-records/me");
+        if ((!Array.isArray(own?.pollSubmissions) || own.pollSubmissions.length === 0) && role === "student") {
+          try {
+            const polls: Row[] = await request("/api/polls");
+            const results = await Promise.all(polls.slice(0, 100).map(async poll => {
+              try {
+                const result = await request("/api/polls/" + poll.id + "/my-results");
+                return result?.submitted ? { submission_id: "poll-" + poll.id, poll_id: poll.id, title: result.poll?.title || poll.title, subject: poll.subject, grade: poll.grade, score: result.score, total_questions: result.totalQuestions, completed_at: result.completedAt, status: "saved result" } : null;
+              } catch { return null; }
+            }));
+            own.pollSubmissions = results.filter(Boolean) as Row[];
+          } catch { /* Preserve other saved records if poll history is unavailable. */ }
+        }
         setRecord(own || {});
       }
     } catch (cause) {
